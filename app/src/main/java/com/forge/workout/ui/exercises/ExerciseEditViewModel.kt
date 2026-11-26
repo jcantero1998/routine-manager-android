@@ -1,0 +1,416 @@
+package com.forge.workout.ui.exercises
+
+import android.net.Uri
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import com.forge.workout.R
+import com.forge.workout.di.AppContainer
+import com.forge.workout.domain.model.AppSettings
+import com.forge.workout.domain.model.Equipment
+import com.forge.workout.domain.model.Exercise
+import com.forge.workout.domain.model.ExerciseKind
+import com.forge.workout.domain.model.MuscleGroup
+import com.forge.workout.domain.model.SetTarget
+import com.forge.workout.domain.model.WeightCountMode
+import com.forge.workout.domain.model.formatRangeInput
+import com.forge.workout.domain.model.parseIntRange
+import com.forge.workout.domain.util.UnitConverter
+import com.forge.workout.ui.i18n.UiText
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.util.UUID
+
+data class SetTargetRowDraft(
+    val weightText: String = "",
+    val repsText: String = "",
+    val timeText: String = "",
+    val distanceText: String = "",
+    val rirText: String = "",
+)
+
+data class ExerciseEditUiState(
+    val isEditing: Boolean = false,
+    val isLoaded: Boolean = false,
+    val name: String = "",
+    val nameError: UiText? = null,
+    val kind: ExerciseKind = ExerciseKind.WEIGHT_REPS,
+    val muscleGroups: Set<MuscleGroup> = emptySet(),
+    val equipment: Set<Equipment> = emptySet(),
+    val unilateral: Boolean = false,
+    val defaultSetsText: String = "3",
+    val defaultWeightText: String = "",
+    val defaultRepsText: String = "8-12",
+    val defaultTimeText: String = "",
+    val defaultDistanceText: String = "",
+    val defaultRestText: String = "90",
+    val defaultRirText: String = "",
+    val weightCountMode: WeightCountMode = WeightCountMode.TOTAL,
+    val weightIncludesBar: Boolean = true,
+    val customBarWeightText: String = "",
+    val perSetEnabled: Boolean = false,
+    val setTargetRows: List<SetTargetRowDraft> = emptyList(),
+    val alternativeIds: List<String> = emptyList(),
+    val allCatalogExercises: List<Exercise> = emptyList(),
+    val notes: String = "",
+    val imagePaths: List<String> = emptyList(),
+    val settings: AppSettings = AppSettings(),
+    val isSaving: Boolean = false,
+)
+
+class ExerciseEditViewModel(
+    private val exerciseId: String?,
+    private val container: AppContainer,
+) : ViewModel() {
+
+    private val _uiState = MutableStateFlow(ExerciseEditUiState(isEditing = exerciseId != null))
+    val uiState: StateFlow<ExerciseEditUiState> = _uiState.asStateFlow()
+
+    private var existingExercise: Exercise? = null
+    private val pendingAddedImages = mutableListOf<String>()
+    private val pendingDeletedImages = mutableListOf<String>()
+
+    init {
+        viewModelScope.launch {
+            val settings = container.settingsRepository.getSettings()
+            val all = container.exerciseRepository.getAll()
+            val existing = exerciseId?.let { id -> all.firstOrNull { it.id == id } }
+            existingExercise = existing
+
+            if (existing != null) {
+                val weightStr = existing.defaultWeightKg?.let {
+                    UnitConverter.formatDecimal(UnitConverter.kgToDisplay(it, settings.weightUnit), 1)
+                }.orEmpty()
+                val barStr = existing.customBarWeightKg?.let {
+                    UnitConverter.formatDecimal(UnitConverter.kgToDisplay(it, settings.weightUnit), 1)
+                }.orEmpty()
+                val perSetRows = existing.defaultSetTargets.map { st ->
+                    SetTargetRowDraft(
+                        weightText = st.weightKg?.let {
+                            UnitConverter.formatDecimal(UnitConverter.kgToDisplay(it, settings.weightUnit), 1)
+                        }.orEmpty(),
+                        repsText = formatRangeInput(st.reps, st.repsMax),
+                        timeText = st.timeSeconds?.toString().orEmpty(),
+                        distanceText = st.distanceMeters?.let { UnitConverter.formatDecimal(it, 2) }.orEmpty(),
+                        rirText = formatRangeInput(st.rir, st.rirMax),
+                    )
+                }
+                _uiState.update {
+                    it.copy(
+                        isLoaded = true,
+                        name = existing.name,
+                        kind = existing.kind,
+                        muscleGroups = existing.muscleGroups.toSet(),
+                        equipment = existing.equipment.toSet(),
+                        unilateral = existing.unilateral,
+                        defaultSetsText = existing.defaultSets?.toString().orEmpty(),
+                        defaultWeightText = weightStr,
+                        defaultRepsText = formatRangeInput(existing.defaultReps, existing.defaultRepsMax),
+                        defaultTimeText = existing.defaultTimeSeconds?.toString().orEmpty(),
+                        defaultDistanceText = existing.defaultDistanceMeters?.let { d ->
+                            UnitConverter.formatDecimal(d, 2)
+                        }.orEmpty(),
+                        defaultRestText = existing.defaultRestSeconds?.toString().orEmpty(),
+                        defaultRirText = formatRangeInput(existing.defaultRir, existing.defaultRirMax),
+                        weightCountMode = existing.weightCountMode,
+                        weightIncludesBar = existing.weightIncludesBar,
+                        customBarWeightText = barStr,
+                        perSetEnabled = existing.defaultSetTargets.isNotEmpty(),
+                        setTargetRows = perSetRows,
+                        alternativeIds = existing.alternativeIds,
+                        allCatalogExercises = all.filterNot { ex -> ex.id == existing.id },
+                        notes = existing.notes,
+                        imagePaths = existing.imagePaths,
+                        settings = settings,
+                    )
+                }
+            } else {
+                _uiState.update {
+                    it.copy(
+                        isLoaded = true,
+                        defaultRestText = settings.defaultRestSeconds.toString(),
+                        allCatalogExercises = all,
+                        settings = settings,
+                    )
+                }
+            }
+        }
+    }
+
+    fun setName(value: String) {
+        _uiState.update { it.copy(name = value, nameError = null) }
+    }
+
+    fun setKind(kind: ExerciseKind) {
+        _uiState.update { it.copy(kind = kind) }
+    }
+
+    fun toggleMuscle(muscle: MuscleGroup) {
+        _uiState.update { s ->
+            val next = if (muscle in s.muscleGroups) s.muscleGroups - muscle else s.muscleGroups + muscle
+            s.copy(muscleGroups = next)
+        }
+    }
+
+    fun toggleEquipment(eq: Equipment) {
+        _uiState.update { s ->
+            val next = if (eq in s.equipment) s.equipment - eq else s.equipment + eq
+            s.copy(equipment = next)
+        }
+    }
+
+    fun setUnilateral(value: Boolean) = _uiState.update { it.copy(unilateral = value) }
+    fun setDefaultSets(value: String) {
+        _uiState.update { s ->
+            val count = value.toIntOrNull()?.coerceIn(1, 20)
+            val rows = if (s.perSetEnabled && count != null) {
+                resizeSetTargetRows(s, count)
+            } else {
+                s.setTargetRows
+            }
+            s.copy(defaultSetsText = value, setTargetRows = rows)
+        }
+    }
+
+    fun setDefaultWeight(value: String) = _uiState.update { it.copy(defaultWeightText = value) }
+    fun setDefaultReps(value: String) = _uiState.update { it.copy(defaultRepsText = value) }
+    fun setDefaultTime(value: String) = _uiState.update { it.copy(defaultTimeText = value) }
+    fun setDefaultDistance(value: String) = _uiState.update { it.copy(defaultDistanceText = value) }
+    fun setDefaultRest(value: String) = _uiState.update { it.copy(defaultRestText = value) }
+    fun setDefaultRir(value: String) = _uiState.update { it.copy(defaultRirText = value) }
+    fun setWeightCountMode(mode: WeightCountMode) = _uiState.update { it.copy(weightCountMode = mode) }
+    fun setWeightIncludesBar(value: Boolean) = _uiState.update { it.copy(weightIncludesBar = value) }
+    fun setCustomBarWeight(value: String) = _uiState.update { it.copy(customBarWeightText = value) }
+    fun setNotes(value: String) = _uiState.update { it.copy(notes = value) }
+
+    fun togglePerSetEnabled(enabled: Boolean) {
+        _uiState.update { s ->
+            if (enabled) {
+                val count = (s.defaultSetsText.toIntOrNull() ?: 3).coerceIn(1, 20)
+                val seeded = if (s.setTargetRows.isEmpty()) {
+                    List(count) {
+                        SetTargetRowDraft(
+                            weightText = s.defaultWeightText,
+                            repsText = s.defaultRepsText,
+                            timeText = s.defaultTimeText,
+                            distanceText = s.defaultDistanceText,
+                            rirText = s.defaultRirText,
+                        )
+                    }
+                } else {
+                    resizeSetTargetRows(s, count)
+                }
+                s.copy(perSetEnabled = true, setTargetRows = seeded)
+            } else {
+                s.copy(perSetEnabled = false)
+            }
+        }
+    }
+
+    fun updateSetTargetRow(index: Int, transform: (SetTargetRowDraft) -> SetTargetRowDraft) {
+        _uiState.update { s ->
+            val next = s.setTargetRows.toMutableList()
+            if (index in next.indices) {
+                next[index] = transform(next[index])
+            }
+            s.copy(setTargetRows = next)
+        }
+    }
+
+    fun addAlternative(id: String) {
+        _uiState.update { s ->
+            if (id in s.alternativeIds) s else s.copy(alternativeIds = s.alternativeIds + id)
+        }
+    }
+
+    fun removeAlternative(id: String) {
+        _uiState.update { s ->
+            s.copy(alternativeIds = s.alternativeIds.filterNot { it == id })
+        }
+    }
+
+    fun addPhotoFromUri(uri: Uri) {
+        viewModelScope.launch {
+            val savedPath = container.imageStorageManager.importFromUri(uri) ?: return@launch
+            pendingAddedImages += savedPath
+            _uiState.update { it.copy(imagePaths = it.imagePaths + savedPath) }
+        }
+    }
+
+    fun removePhoto(path: String) {
+        if (pendingAddedImages.remove(path)) {
+            viewModelScope.launch {
+                container.imageStorageManager.deleteImages(listOf(path))
+            }
+        } else {
+            pendingDeletedImages += path
+        }
+        _uiState.update { s ->
+            s.copy(imagePaths = s.imagePaths.filterNot { it == path })
+        }
+    }
+
+    override fun onCleared() {
+        val orphans = pendingAddedImages.toList()
+        if (orphans.isNotEmpty()) {
+            CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+                container.imageStorageManager.deleteImages(orphans)
+            }
+        }
+        super.onCleared()
+    }
+
+    fun save(onSaved: (String) -> Unit) {
+        val s = _uiState.value
+        val trimmedName = s.name.trim()
+        if (trimmedName.isEmpty()) {
+            _uiState.update { it.copy(nameError = UiText.Res(R.string.ex_edit_name_required)) }
+            return
+        }
+        _uiState.update { it.copy(isSaving = true) }
+
+        viewModelScope.launch {
+            val unit = s.settings.weightUnit
+            val setsCount = s.defaultSetsText.trim().toIntOrNull()?.coerceIn(1, 20)
+
+            val scalarWeightKg = if (s.kind.allowsOptionalWeight) {
+                s.defaultWeightText.replace(',', '.').toDoubleOrNull()
+                    ?.let { raw -> if (s.kind.usesBodyweight) raw else raw.coerceAtLeast(0.0) }
+                    ?.let { UnitConverter.displayToKg(it, unit) }
+            } else {
+                null
+            }
+            val (repsMin, repsMax) = if (s.kind.requiresReps) {
+                parseIntRange(s.defaultRepsText) ?: (null to null)
+            } else {
+                null to null
+            }
+            val scalarTime = if (s.kind.requiresTime) {
+                s.defaultTimeText.trim().toIntOrNull()?.coerceAtLeast(0)
+            } else {
+                null
+            }
+            val scalarDistance = if (s.kind.requiresDistance) {
+                s.defaultDistanceText.replace(',', '.').toDoubleOrNull()?.coerceAtLeast(0.0)
+            } else {
+                null
+            }
+            val (rirMin, rirMax) = parseIntRange(s.defaultRirText) ?: (null to null)
+            val restSec = s.defaultRestText.trim().toIntOrNull()?.coerceAtLeast(0)
+            val customBarKg = if (s.equipment.any { it.usesBar }) {
+                s.customBarWeightText.replace(',', '.').toDoubleOrNull()
+                    ?.takeIf { it > 0.0 }
+                    ?.let { UnitConverter.displayToKg(it, unit) }
+            } else {
+                null
+            }
+
+            val compiledSetTargets = if (s.perSetEnabled && s.setTargetRows.isNotEmpty()) {
+                s.setTargetRows.map { row ->
+                    val rWeight = if (s.kind.allowsOptionalWeight) {
+                        row.weightText.replace(',', '.').toDoubleOrNull()
+                            ?.let { raw -> if (s.kind.usesBodyweight) raw else raw.coerceAtLeast(0.0) }
+                            ?.let { UnitConverter.displayToKg(it, unit) }
+                    } else null
+                    val (rMin, rMax) = if (s.kind.requiresReps) {
+                        parseIntRange(row.repsText) ?: (null to null)
+                    } else null to null
+                    val rTime = if (s.kind.requiresTime) {
+                        row.timeText.trim().toIntOrNull()?.coerceAtLeast(0)
+                    } else null
+                    val rDist = if (s.kind.requiresDistance) {
+                        row.distanceText.replace(',', '.').toDoubleOrNull()?.coerceAtLeast(0.0)
+                    } else null
+                    val (rRir, rRirMax) = parseIntRange(row.rirText) ?: (null to null)
+                    SetTarget(
+                        weightKg = rWeight,
+                        reps = rMin,
+                        repsMax = rMax,
+                        timeSeconds = rTime,
+                        distanceMeters = rDist,
+                        rir = rRir,
+                        rirMax = rRirMax,
+                    )
+                }
+            } else {
+                emptyList()
+            }
+
+            val firstTarget = compiledSetTargets.firstOrNull()
+            val now = System.currentTimeMillis()
+            val id = existingExercise?.id ?: UUID.randomUUID().toString()
+
+            val entity = Exercise(
+                id = id,
+                name = trimmedName,
+                kind = s.kind,
+                muscleGroups = s.muscleGroups.toList(),
+                equipment = s.equipment.toList(),
+                unilateral = s.unilateral,
+                alternativeIds = s.alternativeIds,
+                notes = s.notes.trim(),
+                imagePaths = s.imagePaths,
+                defaultSets = if (s.perSetEnabled) compiledSetTargets.size else setsCount,
+                defaultWeightKg = if (s.perSetEnabled) firstTarget?.weightKg else scalarWeightKg,
+                defaultReps = if (s.perSetEnabled) firstTarget?.reps else repsMin,
+                defaultRepsMax = if (s.perSetEnabled) firstTarget?.repsMax else repsMax,
+                defaultTimeSeconds = if (s.perSetEnabled) firstTarget?.timeSeconds else scalarTime,
+                defaultDistanceMeters = if (s.perSetEnabled) firstTarget?.distanceMeters else scalarDistance,
+                defaultRir = if (s.perSetEnabled) firstTarget?.rir else rirMin,
+                defaultRirMax = if (s.perSetEnabled) firstTarget?.rirMax else rirMax,
+                defaultRestSeconds = restSec,
+                defaultSetTargets = compiledSetTargets,
+                weightCountMode = if (s.kind.allowsOptionalWeight) s.weightCountMode else WeightCountMode.TOTAL,
+                weightIncludesBar = if (s.equipment.any { it.usesBar }) s.weightIncludesBar else true,
+                customBarWeightKg = customBarKg,
+                isArchived = existingExercise?.isArchived ?: false,
+                createdAt = existingExercise?.createdAt ?: now,
+                updatedAt = now,
+            )
+
+            container.exerciseRepository.upsert(entity)
+            pendingAddedImages.clear()
+            if (pendingDeletedImages.isNotEmpty()) {
+                container.imageStorageManager.deleteImages(pendingDeletedImages.toList())
+                pendingDeletedImages.clear()
+            }
+            onSaved(id)
+        }
+    }
+
+    private fun resizeSetTargetRows(
+        state: ExerciseEditUiState,
+        newCount: Int,
+    ): List<SetTargetRowDraft> {
+        val current = state.setTargetRows
+        if (current.size == newCount) return current
+        return if (current.size > newCount) {
+            current.take(newCount)
+        } else {
+            val template = current.lastOrNull() ?: SetTargetRowDraft(
+                weightText = state.defaultWeightText,
+                repsText = state.defaultRepsText,
+                timeText = state.defaultTimeText,
+                distanceText = state.defaultDistanceText,
+                rirText = state.defaultRirText,
+            )
+            current + List(newCount - current.size) { template }
+        }
+    }
+
+    companion object {
+        fun factory(exerciseId: String?, container: AppContainer): ViewModelProvider.Factory =
+            object : ViewModelProvider.Factory {
+                @Suppress("UNCHECKED_CAST")
+                override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                    return ExerciseEditViewModel(exerciseId, container) as T
+                }
+            }
+    }
+}

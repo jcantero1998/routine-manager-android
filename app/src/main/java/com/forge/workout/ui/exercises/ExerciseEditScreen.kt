@@ -1,0 +1,684 @@
+package com.forge.workout.ui.exercises
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AddAPhoto
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import coil.compose.AsyncImage
+import com.forge.workout.R
+import com.forge.workout.di.AppContainer
+import com.forge.workout.domain.model.Equipment
+import com.forge.workout.domain.model.ExerciseKind
+import com.forge.workout.domain.model.MuscleGroup
+import com.forge.workout.domain.model.WeightCountMode
+import com.forge.workout.domain.util.UnitConverter
+import com.forge.workout.ui.components.ForgeHairline
+import com.forge.workout.ui.components.ForgePrimaryButton
+import com.forge.workout.ui.components.ForgeSectionLabel
+import com.forge.workout.ui.components.ForgeSurface
+import com.forge.workout.ui.components.ForgeTonalButton
+import com.forge.workout.ui.components.ForgeTonalChip
+import com.forge.workout.ui.components.ForgeTopBar
+import com.forge.workout.ui.components.forgeFieldColors
+import com.forge.workout.ui.components.forgeSwitchColors
+import com.forge.workout.ui.i18n.asString
+import com.forge.workout.ui.i18n.localizedDescription
+import com.forge.workout.ui.i18n.localizedLabel
+import com.forge.workout.ui.i18n.localizedShortLabel
+import com.forge.workout.ui.theme.ForgeThemeTokens
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun ExerciseEditScreen(
+    exerciseId: String?,
+    container: AppContainer,
+    onBack: () -> Unit,
+    onSaved: (String) -> Unit,
+) {
+    val vm: ExerciseEditViewModel = viewModel(
+        key = "ex_edit_${exerciseId ?: "new"}",
+        factory = ExerciseEditViewModel.factory(exerciseId, container),
+    )
+    val state by vm.uiState.collectAsStateWithLifecycle()
+
+    val c = ForgeThemeTokens.colors
+    var showAdvanced by remember(state.isLoaded) { mutableStateOf(state.perSetEnabled) }
+    var showAlternativePicker by remember { mutableStateOf(false) }
+
+    val photoPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia(),
+    ) { uri ->
+        if (uri != null) vm.addPhotoFromUri(uri)
+    }
+
+    Scaffold(
+        containerColor = c.canvas,
+        topBar = {
+            ForgeTopBar(
+                title = stringResource(if (state.isEditing) R.string.ex_edit_title else R.string.ex_new_title),
+                onBack = onBack,
+            )
+        },
+        bottomBar = {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                ForgeHairline()
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .imePadding()
+                        .padding(horizontal = 20.dp, vertical = 14.dp),
+                ) {
+                    ForgePrimaryButton(
+                        text = stringResource(if (state.isEditing) R.string.ex_edit_save else R.string.ex_edit_create),
+                        enabled = !state.isSaving && state.isLoaded,
+                        onClick = { vm.save(onSaved) },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+        },
+    ) { padding ->
+        if (!state.isLoaded) {
+            Box(modifier = Modifier.fillMaxSize().padding(padding))
+            return@Scaffold
+        }
+
+        val unitSymbol = state.settings.weightUnit.symbol
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+        ) {
+            ForgeSectionLabel(title = stringResource(R.string.ex_edit_basics))
+            Spacer(Modifier.height(10.dp))
+
+            val resolvedNameError = state.nameError?.asString()
+            OutlinedTextField(
+                value = state.name,
+                onValueChange = vm::setName,
+                label = { Text(stringResource(R.string.ex_edit_name_label)) },
+                isError = resolvedNameError != null,
+                supportingText = resolvedNameError?.let { { Text(it) } },
+                singleLine = true,
+                shape = RoundedCornerShape(14.dp),
+                colors = forgeFieldColors(),
+                modifier = Modifier.fillMaxWidth(),
+            )
+
+            Spacer(Modifier.height(18.dp))
+            ForgeSectionLabel(title = stringResource(R.string.exercises_type_label))
+            Spacer(Modifier.height(10.dp))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                ExerciseKind.entries.forEach { kind ->
+                    ForgeTonalChip(
+                        label = kind.localizedShortLabel(),
+                        selected = state.kind == kind,
+                        onClick = { vm.setKind(kind) },
+                    )
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = state.kind.localizedDescription(),
+                style = MaterialTheme.typography.bodySmall,
+                color = c.inkSecondary,
+            )
+
+            Spacer(Modifier.height(22.dp))
+            ForgeHairline()
+            Spacer(Modifier.height(22.dp))
+
+            ForgeSectionLabel(title = stringResource(R.string.exercises_muscle_label))
+            Spacer(Modifier.height(10.dp))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                MuscleGroup.entries.forEach { muscle ->
+                    ForgeTonalChip(
+                        label = muscle.localizedLabel(),
+                        selected = muscle in state.muscleGroups,
+                        onClick = { vm.toggleMuscle(muscle) },
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(20.dp))
+            ForgeSectionLabel(title = stringResource(R.string.exercises_equipment_label))
+            Spacer(Modifier.height(10.dp))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Equipment.entries.forEach { eq ->
+                    ForgeTonalChip(
+                        label = eq.localizedLabel(),
+                        selected = eq in state.equipment,
+                        onClick = { vm.toggleEquipment(eq) },
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(22.dp))
+            ForgeHairline()
+            Spacer(Modifier.height(22.dp))
+
+            ForgeSectionLabel(title = stringResource(R.string.ex_edit_targets_section))
+            Spacer(Modifier.height(10.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                OutlinedTextField(
+                    value = state.defaultSetsText,
+                    onValueChange = vm::setDefaultSets,
+                    label = { Text(stringResource(R.string.ex_edit_sets)) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = forgeFieldColors(),
+                    modifier = Modifier.weight(1f),
+                )
+                OutlinedTextField(
+                    value = state.defaultRestText,
+                    onValueChange = vm::setDefaultRest,
+                    label = { Text(stringResource(R.string.ex_edit_rest_s)) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = forgeFieldColors(),
+                    modifier = Modifier.weight(1f),
+                )
+            }
+
+            if (!state.perSetEnabled) {
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    if (state.kind.allowsOptionalWeight) {
+                        OutlinedTextField(
+                            value = state.defaultWeightText,
+                            onValueChange = vm::setDefaultWeight,
+                            label = {
+                                Text(
+                                    stringResource(
+                                        if (state.kind.usesBodyweight) R.string.ex_edit_added_weight else R.string.ex_edit_weight_unit,
+                                        unitSymbol,
+                                    ),
+                                )
+                            },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            singleLine = true,
+                            shape = RoundedCornerShape(14.dp),
+                            colors = forgeFieldColors(),
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    if (state.kind.requiresReps) {
+                        OutlinedTextField(
+                            value = state.defaultRepsText,
+                            onValueChange = vm::setDefaultReps,
+                            label = { Text(stringResource(R.string.ex_edit_reps_range)) },
+                            placeholder = { Text(stringResource(R.string.ex_edit_reps_placeholder)) },
+                            singleLine = true,
+                            shape = RoundedCornerShape(14.dp),
+                            colors = forgeFieldColors(),
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+                if (state.kind.requiresTime || state.kind.requiresDistance) {
+                    Spacer(Modifier.height(10.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        if (state.kind.requiresTime) {
+                            OutlinedTextField(
+                                value = state.defaultTimeText,
+                                onValueChange = vm::setDefaultTime,
+                                label = { Text(stringResource(R.string.ex_edit_time_s)) },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                singleLine = true,
+                                shape = RoundedCornerShape(14.dp),
+                                colors = forgeFieldColors(),
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        if (state.kind.requiresDistance) {
+                            OutlinedTextField(
+                                value = state.defaultDistanceText,
+                                onValueChange = vm::setDefaultDistance,
+                                label = { Text(stringResource(R.string.ex_edit_distance_m)) },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                singleLine = true,
+                                shape = RoundedCornerShape(14.dp),
+                                colors = forgeFieldColors(),
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(22.dp))
+            ForgeHairline()
+
+            // Progressive Disclosure: Advanced Options collapsed by default
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { showAdvanced = !showAdvanced }
+                    .padding(vertical = 18.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.ex_edit_advanced),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = c.inkPrimary,
+                    )
+                    Text(
+                        text = stringResource(R.string.ex_edit_advanced_sub),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = c.inkSecondary,
+                    )
+                }
+                Icon(
+                    imageVector = if (showAdvanced) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                    contentDescription = null,
+                    tint = c.inkSecondary,
+                )
+            }
+
+            AnimatedVisibility(visible = showAdvanced) {
+                Column(
+                    modifier = Modifier.padding(bottom = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(stringResource(R.string.ex_edit_unilateral_title), style = MaterialTheme.typography.titleSmall, color = c.inkPrimary)
+                            Text(
+                                text = stringResource(R.string.ex_edit_unilateral_sub),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = c.inkSecondary,
+                            )
+                        }
+                        Switch(
+                            checked = state.unilateral,
+                            onCheckedChange = vm::setUnilateral,
+                            colors = forgeSwitchColors(),
+                        )
+                    }
+
+                    if (state.kind.allowsOptionalWeight) {
+                        Text(stringResource(R.string.ex_edit_weight_mode_label), style = MaterialTheme.typography.titleSmall, color = c.inkPrimary)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            WeightCountMode.entries.forEach { mode ->
+                                ForgeTonalChip(
+                                    label = mode.localizedLabel(),
+                                    selected = state.weightCountMode == mode,
+                                    onClick = { vm.setWeightCountMode(mode) },
+                                )
+                            }
+                        }
+
+                        if (state.equipment.any { it.usesBar }) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(stringResource(R.string.ex_edit_includes_bar_title), style = MaterialTheme.typography.titleSmall, color = c.inkPrimary)
+                                    Text(
+                                        text = stringResource(R.string.ex_edit_includes_bar_sub),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = c.inkSecondary,
+                                    )
+                                }
+                                Switch(
+                                    checked = state.weightIncludesBar,
+                                    onCheckedChange = vm::setWeightIncludesBar,
+                                    colors = forgeSwitchColors(),
+                                )
+                            }
+                            OutlinedTextField(
+                                value = state.customBarWeightText,
+                                onValueChange = vm::setCustomBarWeight,
+                                label = { Text(stringResource(R.string.ex_edit_custom_bar, unitSymbol)) },
+                                placeholder = {
+                                    Text(
+                                        stringResource(
+                                            R.string.ex_edit_custom_bar_default,
+                                            UnitConverter.formatWeight(state.settings.defaultBarbellKg, state.settings.weightUnit),
+                                        ),
+                                    )
+                                },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                singleLine = true,
+                                shape = RoundedCornerShape(14.dp),
+                                colors = forgeFieldColors(),
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
+
+                    if (!state.perSetEnabled) {
+                        OutlinedTextField(
+                            value = state.defaultRirText,
+                            onValueChange = vm::setDefaultRir,
+                            label = { Text(stringResource(R.string.ex_edit_target_rir)) },
+                            placeholder = { Text(stringResource(R.string.ex_edit_target_rir_placeholder)) },
+                            singleLine = true,
+                            shape = RoundedCornerShape(14.dp),
+                            colors = forgeFieldColors(),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(stringResource(R.string.ex_edit_per_set_title), style = MaterialTheme.typography.titleSmall, color = c.inkPrimary)
+                            Text(
+                                text = stringResource(R.string.ex_edit_per_set_sub),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = c.inkSecondary,
+                            )
+                        }
+                        Switch(
+                            checked = state.perSetEnabled,
+                            onCheckedChange = vm::togglePerSetEnabled,
+                            colors = forgeSwitchColors(),
+                        )
+                    }
+
+                    if (state.perSetEnabled) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            state.setTargetRows.forEachIndexed { idx, row ->
+                                ForgeSurface(
+                                    cornerRadius = 14.dp,
+                                    contentPadding = PaddingValues(12.dp),
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.ex_edit_set_n, idx + 1),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = c.inkPrimary,
+                                    )
+                                    Spacer(Modifier.height(6.dp))
+                                    if (state.kind.allowsOptionalWeight || state.kind.requiresReps) {
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            if (state.kind.allowsOptionalWeight) {
+                                                OutlinedTextField(
+                                                    value = row.weightText,
+                                                    onValueChange = { v -> vm.updateSetTargetRow(idx) { it.copy(weightText = v) } },
+                                                    label = { Text(unitSymbol) },
+                                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                                    singleLine = true,
+                                                    shape = RoundedCornerShape(12.dp),
+                                                    colors = forgeFieldColors(),
+                                                    modifier = Modifier.weight(1f),
+                                                )
+                                            }
+                                            if (state.kind.requiresReps) {
+                                                OutlinedTextField(
+                                                    value = row.repsText,
+                                                    onValueChange = { v -> vm.updateSetTargetRow(idx) { it.copy(repsText = v) } },
+                                                    label = { Text(stringResource(R.string.ex_edit_col_reps)) },
+                                                    singleLine = true,
+                                                    shape = RoundedCornerShape(12.dp),
+                                                    colors = forgeFieldColors(),
+                                                    modifier = Modifier.weight(1f),
+                                                )
+                                            }
+                                        }
+                                        Spacer(Modifier.height(8.dp))
+                                    }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        if (state.kind.requiresTime) {
+                                            OutlinedTextField(
+                                                value = row.timeText,
+                                                onValueChange = { v -> vm.updateSetTargetRow(idx) { it.copy(timeText = v) } },
+                                                label = { Text(stringResource(R.string.ex_edit_col_sec)) },
+                                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                                singleLine = true,
+                                                shape = RoundedCornerShape(12.dp),
+                                                colors = forgeFieldColors(),
+                                                modifier = Modifier.weight(1f),
+                                            )
+                                        }
+                                        if (state.kind.requiresDistance) {
+                                            OutlinedTextField(
+                                                value = row.distanceText,
+                                                onValueChange = { v -> vm.updateSetTargetRow(idx) { it.copy(distanceText = v) } },
+                                                label = { Text(stringResource(R.string.ex_edit_col_meters)) },
+                                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                                singleLine = true,
+                                                shape = RoundedCornerShape(12.dp),
+                                                colors = forgeFieldColors(),
+                                                modifier = Modifier.weight(1f),
+                                            )
+                                        }
+                                        OutlinedTextField(
+                                            value = row.rirText,
+                                            onValueChange = { v -> vm.updateSetTargetRow(idx) { it.copy(rirText = v) } },
+                                            label = { Text(stringResource(R.string.ex_edit_col_rir)) },
+                                            singleLine = true,
+                                            shape = RoundedCornerShape(12.dp),
+                                            colors = forgeFieldColors(),
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Alternative exercises
+                    Column {
+                        Text(stringResource(R.string.ex_edit_alternatives), style = MaterialTheme.typography.titleSmall, color = c.inkPrimary)
+                        Spacer(Modifier.height(6.dp))
+                        val catalogById = remember(state.allCatalogExercises) {
+                            state.allCatalogExercises.associateBy { it.id }
+                        }
+                        if (state.alternativeIds.isNotEmpty()) {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                state.alternativeIds.forEach { altId ->
+                                    val alt = catalogById[altId]
+                                    if (alt != null) {
+                                        Row(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(percent = 50))
+                                                .background(c.surfaceSubtle)
+                                                .clickable { vm.removeAlternative(altId) }
+                                                .padding(horizontal = 12.dp, vertical = 7.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Text(
+                                                text = if (alt.isArchived) {
+                                                    stringResource(R.string.ex_edit_alt_archived, alt.name)
+                                                } else alt.name,
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = c.inkPrimary,
+                                            )
+                                            Spacer(Modifier.width(6.dp))
+                                            Icon(
+                                                Icons.Default.Close,
+                                                contentDescription = stringResource(R.string.ex_edit_remove_alt_desc),
+                                                tint = c.inkSecondary,
+                                                modifier = Modifier.size(14.dp),
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            Spacer(Modifier.height(10.dp))
+                        }
+                        ForgeTonalButton(
+                            text = stringResource(R.string.ex_edit_add_alternative),
+                            icon = Icons.Default.Add,
+                            onClick = { showAlternativePicker = true },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+
+                    OutlinedTextField(
+                        value = state.notes,
+                        onValueChange = vm::setNotes,
+                        label = { Text(stringResource(R.string.ex_edit_notes_label)) },
+                        minLines = 3,
+                        maxLines = 6,
+                        shape = RoundedCornerShape(14.dp),
+                        colors = forgeFieldColors(),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+
+                    Column {
+                        Text(stringResource(R.string.ex_edit_photos_label), style = MaterialTheme.typography.titleSmall, color = c.inkPrimary)
+                        Spacer(Modifier.height(8.dp))
+                        if (state.imagePaths.isNotEmpty()) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                state.imagePaths.forEach { path ->
+                                    Box(modifier = Modifier.size(92.dp)) {
+                                        AsyncImage(
+                                            model = container.imageStorageManager.fileFor(path),
+                                            contentDescription = stringResource(R.string.ex_edit_photo_thumb_desc),
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .clip(RoundedCornerShape(14.dp)),
+                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .align(Alignment.TopEnd)
+                                                .padding(4.dp)
+                                                .size(24.dp)
+                                                .clip(CircleShape)
+                                                .background(c.destructive)
+                                                .clickable { vm.removePhoto(path) },
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Icon(
+                                                Icons.Default.Close,
+                                                contentDescription = stringResource(R.string.ex_edit_remove_photo_desc),
+                                                tint = c.surfaceSheet,
+                                                modifier = Modifier.size(14.dp),
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            Spacer(Modifier.height(8.dp))
+                        }
+                        ForgeTonalButton(
+                            text = stringResource(R.string.ex_edit_choose_photo),
+                            icon = Icons.Default.AddAPhoto,
+                            onClick = {
+                                photoPicker.launch(
+                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                )
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(32.dp))
+        }
+    }
+
+    if (showAlternativePicker) {
+        val candidates = state.allCatalogExercises.filterNot { it.isArchived || it.id in state.alternativeIds }
+        ExercisePickerSheet(
+            title = stringResource(R.string.ex_edit_select_alternatives),
+            exercises = candidates,
+            multiSelect = true,
+            onConfirmSelection = { chosen ->
+                chosen.forEach { vm.addAlternative(it.id) }
+                showAlternativePicker = false
+            },
+            onDismiss = { showAlternativePicker = false },
+        )
+    }
+}

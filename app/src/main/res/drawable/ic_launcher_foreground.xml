@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Minimalist Monolith F mark in Warm Chalk + Single Kinetic Cobalt block -->
+    <path
+        android:fillColor="#F5F4F0"
+        android:pathData="M33,34 L75,34 L75,42 L42,42 L42,50 L66,50 L66,58 L42,58 L42,74 L33,74 Z" />
+    <path
+        android:fillColor="#2563EB"
+        android:pathData="M65,65 L75,65 L75,74 L65,74 Z" />
+</vector>

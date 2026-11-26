@@ -1,0 +1,1155 @@
+package com.forge.workout.ui.history
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Replay
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.forge.workout.R
+import com.forge.workout.di.AppContainer
+import com.forge.workout.domain.model.AppSettings
+import com.forge.workout.domain.model.ExerciseKind
+import com.forge.workout.domain.model.LoggedSet
+import com.forge.workout.domain.model.SessionEntryWithSets
+import com.forge.workout.domain.model.SetType
+import com.forge.workout.domain.model.Side
+import com.forge.workout.domain.util.UnitConverter
+import com.forge.workout.ui.components.ForgeConfirmDialog
+import com.forge.workout.ui.components.ForgeEmptyBlock
+import com.forge.workout.ui.components.ForgeHairline
+import com.forge.workout.ui.components.ForgePrimaryButton
+import com.forge.workout.ui.components.ForgeSectionLabel
+import com.forge.workout.ui.components.ForgeSurface
+import com.forge.workout.ui.components.ForgeTonalChip
+import com.forge.workout.ui.components.ForgeTopBar
+import com.forge.workout.ui.components.forgeFieldColors
+import com.forge.workout.ui.components.forgeSwitchColors
+import com.forge.workout.ui.exercises.ExercisePickerSheet
+import com.forge.workout.ui.i18n.LocalAppLocale
+import com.forge.workout.ui.i18n.localizedLabel
+import com.forge.workout.ui.theme.ForgeNumericStyles
+import com.forge.workout.ui.theme.ForgeThemeTokens
+import java.text.DateFormat
+import java.time.Instant
+import java.time.ZoneId
+import java.util.Date
+
+@Composable
+fun SessionDetailScreen(
+    sessionId: String,
+    container: AppContainer,
+    onBack: () -> Unit,
+    onRepeated: () -> Unit,
+) {
+    val vm: SessionDetailViewModel = viewModel(
+        key = "ses_detail_$sessionId",
+        factory = SessionDetailViewModel.factory(sessionId, container),
+    )
+    val state by vm.uiState.collectAsStateWithLifecycle()
+    val c = ForgeThemeTokens.colors
+    val locale = LocalAppLocale.current
+
+    var editingPair by remember { mutableStateOf<Pair<SessionEntryWithSets, LoggedSet>?>(null) }
+    var editingSessionNotes by remember { mutableStateOf(false) }
+    var sessionNotesDraft by remember { mutableStateOf("") }
+    var editingEntryNotesId by remember { mutableStateOf<String?>(null) }
+    var entryNotesDraft by remember { mutableStateOf("") }
+    var showDeleteSessionConfirm by remember { mutableStateOf(false) }
+    var showRepeatActiveConfirm by remember { mutableStateOf(false) }
+    var showTopMenu by remember { mutableStateOf(false) }
+    var showEditInfoDialog by remember { mutableStateOf(false) }
+    var showAddExerciseSheet by remember { mutableStateOf(false) }
+    var removingEntryId by remember { mutableStateOf<String?>(null) }
+
+    val details = state.details
+    val dateFormat = remember(locale) { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, locale) }
+
+    Scaffold(
+        containerColor = c.canvas,
+        topBar = {
+            ForgeTopBar(
+                title = "",
+                onBack = onBack,
+                actions = {
+                    if (details != null) {
+                        IconButton(onClick = { showEditInfoDialog = true }) {
+                            Icon(
+                                imageVector = Icons.Default.Edit,
+                                contentDescription = stringResource(R.string.ses_detail_edit_info_desc),
+                                tint = c.inkPrimary,
+                            )
+                        }
+                        Box {
+                            IconButton(onClick = { showTopMenu = true }) {
+                                Icon(
+                                    imageVector = Icons.Default.MoreVert,
+                                    contentDescription = stringResource(R.string.common_more_options),
+                                    tint = c.inkPrimary,
+                                )
+                            }
+                            DropdownMenu(
+                                expanded = showTopMenu,
+                                onDismissRequest = { showTopMenu = false },
+                                containerColor = c.surfaceSheet,
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.workout_add_exercise_cta)) },
+                                    leadingIcon = { Icon(Icons.Default.Add, null) },
+                                    onClick = {
+                                        showTopMenu = false
+                                        showAddExerciseSheet = true
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.ses_detail_edit_info)) },
+                                    leadingIcon = { Icon(Icons.Default.Edit, null) },
+                                    onClick = {
+                                        showTopMenu = false
+                                        showEditInfoDialog = true
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.ses_detail_delete_workout), color = c.destructive) },
+                                    leadingIcon = { Icon(Icons.Outlined.Delete, null, tint = c.destructive) },
+                                    onClick = {
+                                        showTopMenu = false
+                                        showDeleteSessionConfirm = true
+                                    },
+                                )
+                            }
+                        }
+                    }
+                },
+            )
+        },
+        bottomBar = {
+            if (details != null) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(c.canvas)
+                        .navigationBarsPadding(),
+                ) {
+                    ForgeHairline()
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 12.dp),
+                    ) {
+                        ForgePrimaryButton(
+                            text = stringResource(R.string.ses_detail_repeat_workout),
+                            icon = Icons.Default.Replay,
+                            onClick = {
+                                if (state.hasActiveWorkout) {
+                                    showRepeatActiveConfirm = true
+                                } else {
+                                    vm.repeatWorkout(onStarted = onRepeated)
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+            }
+        },
+    ) { padding ->
+        if (state.isLoading) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding),
+                contentAlignment = Alignment.Center,
+            ) {
+                CircularProgressIndicator(color = c.accent)
+            }
+            return@Scaffold
+        }
+
+        if (details == null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .padding(horizontal = 20.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                ForgeEmptyBlock(
+                    title = stringResource(R.string.ses_detail_not_found_title),
+                    description = stringResource(R.string.ses_detail_not_found_desc),
+                    primaryActionLabel = stringResource(R.string.common_go_back),
+                    onPrimaryAction = onBack,
+                )
+            }
+            return@Scaffold
+        }
+
+        val session = details.session
+
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding),
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
+        ) {
+            // Editorial Header
+            item(key = "header") {
+                Text(
+                    text = dateFormat.format(Date(session.startedAt)).uppercase(locale),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = c.inkMuted,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = session.routineNameSnapshot.ifBlank { stringResource(R.string.common_free_workout) },
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = c.inkPrimary,
+                )
+                Spacer(Modifier.height(18.dp))
+
+                ForgeHairline()
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    OverviewStat(
+                        label = stringResource(R.string.summary_stat_duration),
+                        value = UnitConverter.formatDurationMs(session.netDurationMs()),
+                        modifier = Modifier.weight(1f),
+                    )
+                    OverviewStat(
+                        label = stringResource(R.string.summary_stat_volume),
+                        value = UnitConverter.formatVolume(state.totalVolumeKg, state.settings.weightUnit),
+                        modifier = Modifier.weight(1f),
+                    )
+                    OverviewStat(
+                        label = if (state.prCount > 0) stringResource(R.string.ses_detail_sets_pr_header) else stringResource(R.string.ses_detail_sets_header),
+                        value = if (state.prCount > 0) {
+                            "${details.totalCompletedSets} · ${state.prCount}"
+                        } else {
+                            details.totalCompletedSets.toString()
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                ForgeHairline()
+                Spacer(Modifier.height(18.dp))
+            }
+
+            // Session Notes
+            item(key = "session_notes") {
+                if (editingSessionNotes) {
+                    OutlinedTextField(
+                        value = sessionNotesDraft,
+                        onValueChange = { sessionNotesDraft = it },
+                        label = { Text(stringResource(R.string.log_past_notes_label)) },
+                        minLines = 2,
+                        maxLines = 4,
+                        shape = RoundedCornerShape(14.dp),
+                        colors = forgeFieldColors(),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                    ) {
+                        TextButton(onClick = { editingSessionNotes = false }) {
+                            Text(stringResource(R.string.common_cancel), color = c.inkSecondary)
+                        }
+                        TextButton(
+                            onClick = {
+                                vm.updateSessionNotes(sessionNotesDraft)
+                                editingSessionNotes = false
+                            },
+                        ) {
+                            Text(stringResource(R.string.common_save), color = c.accent)
+                        }
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable {
+                                sessionNotesDraft = session.notes
+                                editingSessionNotes = true
+                            }
+                            .padding(vertical = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.ses_detail_notes_header),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = c.inkMuted,
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = session.notes.ifBlank { stringResource(R.string.ses_detail_notes_tap) },
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = if (session.notes.isBlank()) c.inkMuted else c.inkSecondary,
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.Default.Edit,
+                            contentDescription = stringResource(R.string.ses_detail_edit_notes_desc),
+                            tint = c.inkMuted,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                }
+                Spacer(Modifier.height(22.dp))
+            }
+
+            // Warm-up / Cooldown summary if logged
+            val hasWarmup = session.warmupDurationMs != null || session.warmupNotes.isNotBlank()
+            val hasCooldown = session.cooldownDurationMs != null || session.cooldownNotes.isNotBlank()
+            if (hasWarmup || hasCooldown) {
+                item(key = "warmup_cooldown") {
+                    val warmupBadge = stringResource(R.string.ses_detail_warmup_badge)
+                    val cooldownBadge = stringResource(R.string.ses_detail_cooldown_badge)
+                    ForgeSurface(
+                        modifier = Modifier.fillMaxWidth(),
+                        cornerRadius = 16.dp,
+                        contentPadding = PaddingValues(14.dp),
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            if (hasWarmup) {
+                                Text(
+                                    text = buildString {
+                                        append(warmupBadge)
+                                        session.warmupDurationMs?.let {
+                                            append(" · ")
+                                            append(UnitConverter.formatDurationMs(it))
+                                        }
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = c.inkMuted,
+                                )
+                                if (session.warmupNotes.isNotBlank()) {
+                                    Text(
+                                        text = session.warmupNotes,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = c.inkSecondary,
+                                    )
+                                }
+                            }
+                            if (hasWarmup && hasCooldown) {
+                                ForgeHairline()
+                            }
+                            if (hasCooldown) {
+                                Text(
+                                    text = buildString {
+                                        append(cooldownBadge)
+                                        session.cooldownDurationMs?.let {
+                                            append(" · ")
+                                            append(UnitConverter.formatDurationMs(it))
+                                        }
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = c.inkMuted,
+                                )
+                                if (session.cooldownNotes.isNotBlank()) {
+                                    Text(
+                                        text = session.cooldownNotes,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = c.inkSecondary,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(20.dp))
+                }
+            }
+
+            // Exercises & Sets
+            details.entries.forEach { entryWithSets ->
+                val entry = entryWithSets.entry
+                item(key = "entry_header_${entry.id}") {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        ForgeSectionLabel(
+                            title = entry.exerciseNameSnapshot,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(
+                                onClick = {
+                                    if (editingEntryNotesId == entry.id) {
+                                        editingEntryNotesId = null
+                                    } else {
+                                        entryNotesDraft = entry.notes
+                                        editingEntryNotesId = entry.id
+                                    }
+                                },
+                            ) {
+                                Text(
+                                    text = if (entry.notes.isBlank()) stringResource(R.string.common_note) else stringResource(R.string.common_edit_note),
+                                    color = c.accent,
+                                    style = MaterialTheme.typography.labelMedium,
+                                )
+                            }
+                            TextButton(onClick = { removingEntryId = entry.id }) {
+                                Text(
+                                    text = stringResource(R.string.common_remove),
+                                    color = c.destructive,
+                                    style = MaterialTheme.typography.labelMedium,
+                                )
+                            }
+                        }
+                    }
+
+                    if (editingEntryNotesId == entry.id) {
+                        Spacer(Modifier.height(8.dp))
+                        OutlinedTextField(
+                            value = entryNotesDraft,
+                            onValueChange = { entryNotesDraft = it },
+                            label = { Text(stringResource(R.string.ses_detail_ex_note_title)) },
+                            minLines = 2,
+                            maxLines = 3,
+                            shape = RoundedCornerShape(14.dp),
+                            colors = forgeFieldColors(),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End,
+                        ) {
+                            TextButton(onClick = { editingEntryNotesId = null }) {
+                                Text(stringResource(R.string.common_cancel), color = c.inkSecondary)
+                            }
+                            TextButton(
+                                onClick = {
+                                    vm.updateEntryNotes(entry.id, entryNotesDraft)
+                                    editingEntryNotesId = null
+                                },
+                            ) {
+                                Text(stringResource(R.string.common_save), color = c.accent)
+                            }
+                        }
+                    } else if (entry.notes.isNotBlank()) {
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = entry.notes,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = c.inkSecondary,
+                        )
+                    }
+
+                    Spacer(Modifier.height(8.dp))
+                }
+
+                entryWithSets.sets.forEachIndexed { idx, set ->
+                    item(key = "set_${set.id}") {
+                        val sideLabel = set.side.localizedLabel()
+                        val rpeLabel = set.rpe?.let { stringResource(R.string.common_rpe_value, it.toString()) }
+                        val rirLabel = set.rir?.let { stringResource(R.string.common_rir_value, it.toString()) }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { editingPair = entryWithSets to set }
+                                .padding(vertical = 13.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            val badge = when (set.setType) {
+                                SetType.WORKING -> "${idx + 1}"
+                                SetType.WARMUP -> "W"
+                                SetType.DROPSET -> "D"
+                                SetType.FAILURE -> "F"
+                            }
+                            Text(
+                                text = badge,
+                                style = ForgeNumericStyles.metricSmall,
+                                color = if (set.setType == SetType.WORKING) c.inkMuted else c.accent,
+                                modifier = Modifier.width(28.dp),
+                            )
+
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = formatHistoricalSetMetrics(set, entry.exerciseKindSnapshot, state.settings)
+                                        .ifBlank { stringResource(R.string.ses_detail_logged_set) },
+                                    style = ForgeNumericStyles.metricMedium,
+                                    color = c.inkPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                val secondaryParts = buildList {
+                                    if (entry.unilateralSnapshot && set.side != Side.BOTH) {
+                                        add(sideLabel)
+                                    }
+                                    rpeLabel?.let { add(it) }
+                                    rirLabel?.let { add(it) }
+                                    if (set.notes.isNotBlank()) add(set.notes)
+                                }.joinToString(" · ")
+                                if (secondaryParts.isNotEmpty()) {
+                                    Spacer(Modifier.height(2.dp))
+                                    Text(
+                                        text = secondaryParts,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = c.inkSecondary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+
+                            if (set.id in state.prSetIds) {
+                                Box(
+                                    modifier = Modifier
+                                        .padding(end = 8.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(c.accentTint)
+                                        .padding(horizontal = 7.dp, vertical = 2.dp),
+                                ) {
+                                    Text(
+                                        text = "PR",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = c.onAccentTint,
+                                    )
+                                }
+                            }
+                            Text(
+                                text = if (set.isCompleted) stringResource(R.string.common_done) else stringResource(R.string.common_skipped),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (set.isCompleted) c.inkMuted else c.destructive,
+                            )
+                        }
+
+                        if (idx < entryWithSets.sets.lastIndex) {
+                            ForgeHairline()
+                        }
+                    }
+                }
+
+                item(key = "add_set_${entry.id}") {
+                    TextButton(
+                        onClick = { vm.addSet(entry.id) },
+                        modifier = Modifier.padding(top = 4.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = null,
+                            tint = c.accent,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(stringResource(R.string.workout_add_set), color = c.accent, style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+
+                item(key = "entry_spacer_${entry.id}") {
+                    Spacer(Modifier.height(18.dp))
+                }
+            }
+        }
+    }
+
+    editingPair?.let { (entryWithSets, set) ->
+        EditHistoricalSetSheet(
+            entryWithSets = entryWithSets,
+            set = set,
+            defaultCompletedAt = details?.session?.endedAt ?: details?.session?.startedAt ?: System.currentTimeMillis(),
+            settings = state.settings,
+            onSave = { updated ->
+                vm.updateSet(updated)
+                editingPair = null
+            },
+            onDelete = {
+                vm.deleteSet(entryWithSets.entry.id, set.id)
+                editingPair = null
+            },
+            onDismiss = { editingPair = null },
+        )
+    }
+
+    if (showDeleteSessionConfirm) {
+        ForgeConfirmDialog(
+            title = stringResource(R.string.ses_detail_delete_title),
+            message = stringResource(R.string.ses_detail_delete_msg),
+            confirmLabel = stringResource(R.string.common_delete),
+            isDestructive = true,
+            onConfirm = {
+                showDeleteSessionConfirm = false
+                vm.deleteSession(onDeleted = onBack)
+            },
+            onDismiss = { showDeleteSessionConfirm = false },
+        )
+    }
+
+    removingEntryId?.let { targetEntryId ->
+        val exName = details?.entries?.firstOrNull { it.entry.id == targetEntryId }?.entry?.exerciseNameSnapshot
+            ?: stringResource(R.string.common_exercise_fallback)
+        ForgeConfirmDialog(
+            title = stringResource(R.string.ses_detail_remove_ex_title),
+            message = stringResource(R.string.ses_detail_remove_ex_msg, exName),
+            confirmLabel = stringResource(R.string.common_remove),
+            isDestructive = true,
+            onConfirm = {
+                removingEntryId = null
+                vm.removeExercise(targetEntryId)
+            },
+            onDismiss = { removingEntryId = null },
+        )
+    }
+
+    if (showEditInfoDialog && details != null) {
+        EditSessionInfoDialog(
+            initialTitle = details.session.routineNameSnapshot,
+            initialStartedAt = details.session.startedAt,
+            initialDurationMinutes = (details.session.netDurationMs() / 60_000L).toInt().coerceAtLeast(1),
+            onSave = { title, startedAt, mins ->
+                vm.updateSessionInfo(title, startedAt, mins)
+                showEditInfoDialog = false
+            },
+            onDismiss = { showEditInfoDialog = false },
+        )
+    }
+
+    if (showAddExerciseSheet) {
+        ExercisePickerSheet(
+            title = stringResource(R.string.ses_detail_add_ex_title),
+            exercises = state.allExercises,
+            multiSelect = true,
+            onConfirmSelection = { chosen ->
+                vm.addExercises(chosen)
+                showAddExerciseSheet = false
+            },
+            onDismiss = { showAddExerciseSheet = false },
+        )
+    }
+
+    if (showRepeatActiveConfirm) {
+        ForgeConfirmDialog(
+            title = stringResource(R.string.ses_detail_replace_active_title),
+            message = stringResource(R.string.ses_detail_replace_active_msg),
+            confirmLabel = stringResource(R.string.ses_detail_replace_start),
+            isDestructive = true,
+            onConfirm = {
+                showRepeatActiveConfirm = false
+                vm.repeatWorkout(replaceActive = true, onStarted = onRepeated)
+            },
+            onDismiss = { showRepeatActiveConfirm = false },
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+private fun EditHistoricalSetSheet(
+    entryWithSets: SessionEntryWithSets,
+    set: LoggedSet,
+    defaultCompletedAt: Long,
+    settings: AppSettings,
+    onSave: (LoggedSet) -> Unit,
+    onDelete: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val c = ForgeThemeTokens.colors
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val kind = entryWithSets.entry.exerciseKindSnapshot
+    val unit = settings.weightUnit
+
+    var weightText by remember(set.id) {
+        mutableStateOf(
+            set.weightKg?.let {
+                UnitConverter.formatDecimal(UnitConverter.kgToDisplay(it, unit), 1)
+            }.orEmpty(),
+        )
+    }
+    var repsText by remember(set.id) { mutableStateOf(set.reps?.toString().orEmpty()) }
+    var timeText by remember(set.id) { mutableStateOf(set.timeSeconds?.toString().orEmpty()) }
+    var distanceText by remember(set.id) {
+        mutableStateOf(set.distanceMeters?.let { UnitConverter.formatDecimal(it, 2) }.orEmpty())
+    }
+    var setType by remember(set.id) { mutableStateOf(set.setType) }
+    var side by remember(set.id) { mutableStateOf(set.side) }
+    var rpe by remember(set.id) { mutableStateOf(set.rpe) }
+    var rir by remember(set.id) { mutableStateOf(set.rir) }
+    var isCompleted by remember(set.id) { mutableStateOf(set.isCompleted) }
+    var notes by remember(set.id) { mutableStateOf(set.notes) }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = c.surfaceSheet,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .imePadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.ses_detail_edit_set_title, entryWithSets.entry.exerciseNameSnapshot),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = c.inkPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Row {
+                    IconButton(onClick = onDelete) {
+                        Icon(Icons.Default.Delete, stringResource(R.string.set_details_delete_desc), tint = c.destructive)
+                    }
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.Default.Close, stringResource(R.string.common_close), tint = c.inkSecondary)
+                    }
+                }
+            }
+
+            if (kind == ExerciseKind.WEIGHT_REPS_TIME_DISTANCE) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = weightText,
+                            onValueChange = { weightText = it },
+                            label = { Text(stringResource(R.string.ex_edit_weight_unit, unit.symbol)) },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            singleLine = true,
+                            shape = RoundedCornerShape(14.dp),
+                            colors = forgeFieldColors(),
+                            modifier = Modifier.weight(1f),
+                        )
+                        OutlinedTextField(
+                            value = repsText,
+                            onValueChange = { repsText = it },
+                            label = { Text(stringResource(R.string.ex_edit_col_reps)) },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true,
+                            shape = RoundedCornerShape(14.dp),
+                            colors = forgeFieldColors(),
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = timeText,
+                            onValueChange = { timeText = it },
+                            label = { Text(stringResource(R.string.ex_edit_time_s)) },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true,
+                            shape = RoundedCornerShape(14.dp),
+                            colors = forgeFieldColors(),
+                            modifier = Modifier.weight(1f),
+                        )
+                        OutlinedTextField(
+                            value = distanceText,
+                            onValueChange = { distanceText = it },
+                            label = { Text(stringResource(R.string.ses_detail_dist_m)) },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            singleLine = true,
+                            shape = RoundedCornerShape(14.dp),
+                            colors = forgeFieldColors(),
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (kind.allowsOptionalWeight) {
+                        OutlinedTextField(
+                            value = weightText,
+                            onValueChange = { weightText = it },
+                            label = { Text(stringResource(R.string.ex_edit_weight_unit, unit.symbol)) },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            singleLine = true,
+                            shape = RoundedCornerShape(14.dp),
+                            colors = forgeFieldColors(),
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    if (kind.requiresReps) {
+                        OutlinedTextField(
+                            value = repsText,
+                            onValueChange = { repsText = it },
+                            label = { Text(stringResource(R.string.ex_edit_col_reps)) },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true,
+                            shape = RoundedCornerShape(14.dp),
+                            colors = forgeFieldColors(),
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    if (kind.requiresTime) {
+                        OutlinedTextField(
+                            value = timeText,
+                            onValueChange = { timeText = it },
+                            label = { Text(stringResource(R.string.ex_edit_time_s)) },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true,
+                            shape = RoundedCornerShape(14.dp),
+                            colors = forgeFieldColors(),
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    if (kind.requiresDistance) {
+                        OutlinedTextField(
+                            value = distanceText,
+                            onValueChange = { distanceText = it },
+                            label = { Text(stringResource(R.string.ses_detail_dist_m)) },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            singleLine = true,
+                            shape = RoundedCornerShape(14.dp),
+                            colors = forgeFieldColors(),
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.workout_completed_desc),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = c.inkPrimary,
+                )
+                Switch(
+                    checked = isCompleted,
+                    onCheckedChange = { isCompleted = it },
+                    colors = forgeSwitchColors(),
+                )
+            }
+
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                SetType.entries.forEach { t ->
+                    ForgeTonalChip(
+                        label = t.localizedLabel(),
+                        selected = setType == t,
+                        onClick = { setType = t },
+                    )
+                }
+            }
+
+            if (entryWithSets.entry.unilateralSnapshot) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Side.entries.forEach { s ->
+                        ForgeTonalChip(
+                            label = s.localizedLabel(),
+                            selected = side == s,
+                            onClick = { side = s },
+                        )
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("RPE", style = MaterialTheme.typography.labelMedium, color = c.inkSecondary)
+                Spacer(Modifier.width(4.dp))
+                listOf(6.0, 6.5, 7.0, 7.5, 8.0, 8.5, 9.0, 9.5, 10.0).forEach { v ->
+                    val label = if (v % 1.0 == 0.0) v.toInt().toString() else v.toString()
+                    ForgeTonalChip(
+                        label = label,
+                        selected = rpe == v,
+                        onClick = { rpe = if (rpe == v) null else v },
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("RIR", style = MaterialTheme.typography.labelMedium, color = c.inkSecondary)
+                Spacer(Modifier.width(4.dp))
+                (0..5).forEach { v ->
+                    ForgeTonalChip(
+                        label = "$v",
+                        selected = rir == v,
+                        onClick = { rir = if (rir == v) null else v },
+                    )
+                }
+            }
+
+            OutlinedTextField(
+                value = notes,
+                onValueChange = { notes = it },
+                label = { Text(stringResource(R.string.set_details_notes)) },
+                minLines = 2,
+                maxLines = 4,
+                shape = RoundedCornerShape(14.dp),
+                colors = forgeFieldColors(),
+                modifier = Modifier.fillMaxWidth(),
+            )
+
+            ForgePrimaryButton(
+                text = stringResource(R.string.ses_detail_save_set),
+                icon = Icons.Default.Check,
+                onClick = {
+                    val wKg = if (kind.allowsOptionalWeight) {
+                        weightText.trim().replace(',', '.').toDoubleOrNull()
+                            ?.let { w -> if (kind.usesBodyweight) w else w.coerceAtLeast(0.0) }
+                            ?.let { UnitConverter.displayToKg(it, unit) }
+                    } else null
+                    val r = if (kind.requiresReps) repsText.trim().toIntOrNull() else null
+                    val t = if (kind.requiresTime) timeText.trim().toIntOrNull() else null
+                    val d = if (kind.requiresDistance) {
+                        distanceText.trim().replace(',', '.').toDoubleOrNull()
+                    } else null
+                    onSave(
+                        set.copy(
+                            weightKg = wKg,
+                            reps = r,
+                            timeSeconds = t,
+                            distanceMeters = d,
+                            setType = setType,
+                            side = if (entryWithSets.entry.unilateralSnapshot) side else Side.BOTH,
+                            rpe = rpe,
+                            rir = rir,
+                            notes = notes.trim(),
+                            completedAt = if (isCompleted) (set.completedAt ?: defaultCompletedAt) else null,
+                        ),
+                    )
+                },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun EditSessionInfoDialog(
+    initialTitle: String,
+    initialStartedAt: Long,
+    initialDurationMinutes: Int,
+    onSave: (title: String, startedAt: Long, durationMinutes: Int) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val c = ForgeThemeTokens.colors
+    val locale = LocalAppLocale.current
+    val zone = remember { ZoneId.systemDefault() }
+    val initialDateTime = remember(initialStartedAt) {
+        Instant.ofEpochMilli(initialStartedAt).atZone(zone)
+    }
+    var title by remember { mutableStateOf(initialTitle) }
+    var selectedDate by remember { mutableStateOf(initialDateTime.toLocalDate()) }
+    var timeOfDay by remember { mutableStateOf(initialDateTime.toLocalTime()) }
+    var durationText by remember { mutableStateOf(initialDurationMinutes.toString()) }
+    var showDatePicker by remember { mutableStateOf(false) }
+
+    val dateFormatter = remember(locale) { DateFormat.getDateInstance(DateFormat.MEDIUM, locale) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = c.surfaceSheet,
+        title = { Text(stringResource(R.string.ses_detail_edit_info_title), color = c.inkPrimary) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    label = { Text(stringResource(R.string.ses_detail_title_label)) },
+                    placeholder = { Text(stringResource(R.string.common_free_workout)) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = forgeFieldColors(),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+
+                val selectedEpochMs = selectedDate.atTime(timeOfDay).atZone(zone).toInstant().toEpochMilli()
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable { showDatePicker = true }
+                        .padding(vertical = 8.dp, horizontal = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column {
+                        Text(stringResource(R.string.ses_detail_date_label), style = MaterialTheme.typography.labelSmall, color = c.inkMuted)
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = dateFormatter.format(Date(selectedEpochMs)),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = c.inkPrimary,
+                        )
+                    }
+                    Icon(Icons.Default.CalendarMonth, null, tint = c.accent)
+                }
+
+                OutlinedTextField(
+                    value = durationText,
+                    onValueChange = { durationText = it.filter { ch -> ch.isDigit() } },
+                    label = { Text(stringResource(R.string.log_past_duration_label)) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = forgeFieldColors(),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    val mins = durationText.toIntOrNull()?.coerceIn(1, 1440) ?: initialDurationMinutes
+                    val newStartedAt = selectedDate.atTime(timeOfDay).atZone(zone).toInstant().toEpochMilli()
+                    onSave(title, newStartedAt, mins)
+                },
+            ) {
+                Text(stringResource(R.string.common_save), color = c.accent, fontWeight = FontWeight.SemiBold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.common_cancel), color = c.inkSecondary)
+            }
+        },
+    )
+
+    if (showDatePicker) {
+        val pickerState = rememberDatePickerState(
+            initialSelectedDateMillis = selectedDate.atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli(),
+        )
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pickerState.selectedDateMillis?.let { millis ->
+                            selectedDate = Instant.ofEpochMilli(millis).atZone(java.time.ZoneOffset.UTC).toLocalDate()
+                        }
+                        showDatePicker = false
+                    },
+                ) {
+                    Text(stringResource(R.string.common_ok), color = c.accent)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDatePicker = false }) {
+                    Text(stringResource(R.string.common_cancel), color = c.inkSecondary)
+                }
+            },
+        ) {
+            DatePicker(state = pickerState)
+        }
+    }
+}
+
+@Composable
+private fun OverviewStat(label: String, value: String, modifier: Modifier = Modifier) {
+    val c = ForgeThemeTokens.colors
+    Column(modifier = modifier) {
+        Text(label, style = MaterialTheme.typography.labelSmall, color = c.inkMuted)
+        Spacer(Modifier.height(4.dp))
+        Text(value, style = ForgeNumericStyles.metricMedium, color = c.inkPrimary, maxLines = 1)
+    }
+}
+
+fun formatHistoricalSetMetrics(
+    set: LoggedSet,
+    kind: ExerciseKind,
+    settings: AppSettings,
+): String {
+    val parts = mutableListOf<String>()
+    if (kind.requiresWeight || (kind.allowsOptionalWeight && set.weightKg != null)) {
+        set.weightKg?.let { parts += UnitConverter.formatWeight(it, settings.weightUnit) }
+    }
+    if (kind.requiresReps) {
+        set.reps?.let { parts += "$it reps" }
+    }
+    if (kind.requiresTime) {
+        set.timeSeconds?.let { parts += "${it}s" }
+    }
+    if (kind.requiresDistance) {
+        set.distanceMeters?.let { parts += UnitConverter.formatDistanceMeters(it) }
+    }
+    return parts.joinToString(" × ")
+}

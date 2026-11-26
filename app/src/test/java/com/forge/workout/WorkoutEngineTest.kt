@@ -1,0 +1,435 @@
+package com.forge.workout
+
+import com.forge.workout.domain.model.AppSettings
+import com.forge.workout.domain.model.Exercise
+import com.forge.workout.domain.model.ExerciseKind
+import com.forge.workout.domain.model.LoggedSet
+import com.forge.workout.domain.model.Routine
+import com.forge.workout.domain.model.RoutineExercise
+import com.forge.workout.domain.model.SessionEntry
+import com.forge.workout.domain.model.SessionEntryWithSets
+import com.forge.workout.domain.model.SessionStatus
+import com.forge.workout.domain.model.SetTarget
+import com.forge.workout.domain.model.SetType
+import com.forge.workout.domain.model.WorkoutSession
+import com.forge.workout.domain.model.WorkoutSessionWithDetails
+import com.forge.workout.domain.workout.WorkoutEngine
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class WorkoutEngineTest {
+
+    private fun setupEngine(
+        settings: AppSettings = AppSettings(),
+    ): Triple<WorkoutEngine, Triple<FakeExerciseRepository, FakeRoutineRepository, FakeWorkoutRepository>, FakeSettingsRepository> {
+        val exRepo = FakeExerciseRepository()
+        val rtRepo = FakeRoutineRepository(exRepo)
+        val wkRepo = FakeWorkoutRepository()
+        val setRepo = FakeSettingsRepository(settings)
+        val engine = WorkoutEngine(wkRepo, rtRepo, exRepo, setRepo)
+        return Triple(engine, Triple(exRepo, rtRepo, wkRepo), setRepo)
+    }
+
+    @Test
+    fun `startFromRoutine prioritizes routine history over global history and ignores warmups`() = runTest {
+        val (engine, repos, _) = setupEngine()
+        val (exRepo, rtRepo, wkRepo) = repos
+
+        val bench = Exercise(id = "ex-bench", name = "Bench Press", kind = ExerciseKind.WEIGHT_REPS, defaultRestSeconds = 120)
+        exRepo.upsert(bench)
+
+        val heavyRt = Routine(id = "rt-heavy", name = "Heavy")
+        val lightRt = Routine(id = "rt-light", name = "Light")
+        rtRepo.saveRoutineWithExercises(
+            heavyRt,
+            listOf(
+                RoutineExercise(
+                    id = "rx-h",
+                    routineId = heavyRt.id,
+                    exerciseId = bench.id,
+                    position = 0,
+                    targetSets = 2,
+                    targetWeightKg = 100.0,
+                    targetReps = 5,
+                    setTargets = listOf(
+                        SetTarget(weightKg = 100.0, reps = 5),
+                        SetTarget(weightKg = 105.0, reps = 5),
+                    ),
+                )
+            ),
+        )
+        rtRepo.saveRoutineWithExercises(lightRt, emptyList())
+
+        // Earlier Heavy session (102.5kg x 5 in slot 0 after a warmup)
+        val pastHeavy = WorkoutSessionWithDetails(
+            session = WorkoutSession(id = "ses-heavy", routineId = heavyRt.id, status = SessionStatus.COMPLETED, startedAt = 1000L, endedAt = 2000L),
+            entries = listOf(
+                SessionEntryWithSets(
+                    entry = SessionEntry("e1", "ses-heavy", bench.id, 0, "Bench Press", ExerciseKind.WEIGHT_REPS),
+                    sets = listOf(
+                        LoggedSet("s-w", "e1", 0, setType = SetType.WARMUP, weightKg = 40.0, reps = 10, completedAt = 1100L),
+                        LoggedSet("s-1", "e1", 1, setType = SetType.WORKING, weightKg = 102.5, reps = 5, completedAt = 1500L),
+                    ),
+                )
+            ),
+        )
+        // More recent Light session (70kg x 12 in slot 0 and 1)
+        val pastLight = WorkoutSessionWithDetails(
+            session = WorkoutSession(id = "ses-light", routineId = lightRt.id, status = SessionStatus.COMPLETED, startedAt = 5000L, endedAt = 6000L),
+            entries = listOf(
+                SessionEntryWithSets(
+                    entry = SessionEntry("e2", "ses-light", bench.id, 0, "Bench Press", ExerciseKind.WEIGHT_REPS),
+                    sets = listOf(
+                        LoggedSet("s-l0", "e2", 0, setType = SetType.WORKING, weightKg = 70.0, reps = 12, completedAt = 5200L),
+                        LoggedSet("s-l1", "e2", 1, setType = SetType.WORKING, weightKg = 70.0, reps = 11, completedAt = 5400L),
+                    ),
+                )
+            ),
+        )
+        wkRepo.saveFullSession(pastHeavy)
+        wkRepo.saveFullSession(pastLight)
+
+        val started = engine.startFromRoutine(heavyRt.id, nowEpochMs = 10_000L)!!
+        val sets = started.entries[0].sets
+        assertEquals(2, sets.size)
+        // Slot 0 in pastHeavy was WARMUP, so it falls back to pastLight's slot 0 (70kg x 12)
+        assertEquals(70.0, sets[0].weightKg!!, 0.001)
+        assertEquals(12, sets[0].reps)
+        // Slot 1 in pastHeavy was WORKING (102.5kg x 5), preferred over pastLight even though pastLight is newer!
+        assertEquals(102.5, sets[1].weightKg!!, 0.001)
+        assertEquals(5, sets[1].reps)
+        // Target snapshots preserved
+        assertEquals(105.0, sets[1].targetWeightKg!!, 0.001)
+    }
+
+    @Test
+    fun `rest cascade resolves set override then entry default then global default`() = runTest {
+        val (engine, repos, _) = setupEngine(AppSettings(defaultRestSeconds = 90, autoRestTimer = true))
+        val (exRepo, rtRepo, _) = repos
+
+        val ex = Exercise(id = "ex1", name = "Row", kind = ExerciseKind.WEIGHT_REPS, defaultRestSeconds = 75)
+        exRepo.upsert(ex)
+        val rt = Routine(id = "rt1", name = "Pull")
+        rtRepo.saveRoutineWithExercises(
+            rt,
+            listOf(RoutineExercise("rx1", rt.id, ex.id, 0, targetSets = 2, restSeconds = 150)),
+        )
+
+        val active = engine.startFromRoutine(rt.id)!!
+        val entry = active.entries[0].entry
+        val set0 = active.entries[0].sets[0]
+
+        // 1. Entry prescription (150s) overrides exercise default (75s) and global (90s)
+        val out0 = engine.toggleSetCompletion(active.session.id, entry.id, set0.id)!!
+        assertEquals(150, out0.startRestSeconds)
+
+        // 2. Per-set override (45s) overrides entry (150s)
+        val set1 = active.entries[0].sets[1].copy(restOverrideSeconds = 45)
+        engine.updateSet(set1)
+        val out1 = engine.toggleSetCompletion(active.session.id, entry.id, set1.id)!!
+        assertEquals(45, out1.startRestSeconds)
+    }
+
+    @Test
+    fun `unilateral two-tap completes in half then full then resets`() = runTest {
+        val (engine, repos, _) = setupEngine(
+            AppSettings(unilateralHalfSets = true, unilateralHalfRestSeconds = 20, defaultRestSeconds = 90)
+        )
+        val (exRepo, rtRepo, _) = repos
+        val splitSquat = Exercise(id = "ex-bss", name = "Bulgarian Split Squat", kind = ExerciseKind.WEIGHT_REPS, unilateral = true)
+        exRepo.upsert(splitSquat)
+        val rt = Routine(id = "rt-leg", name = "Legs")
+        rtRepo.saveRoutineWithExercises(rt, listOf(RoutineExercise("rx", rt.id, splitSquat.id, 0, targetSets = 1)))
+
+        val active = engine.startFromRoutine(rt.id)!!
+        val entryId = active.entries[0].entry.id
+        val setId = active.entries[0].sets[0].id
+
+        // Tap 1: empty -> half
+        val half = engine.toggleSetCompletion(active.session.id, entryId, setId, 1000L)!!
+        assertTrue(half.updatedSet.isHalfCompleted)
+        assertFalse(half.updatedSet.isCompleted)
+        assertEquals(20, half.startRestSeconds)
+
+        // Tap 2: half -> full
+        val full = engine.toggleSetCompletion(active.session.id, entryId, setId, 2000L)!!
+        assertTrue(full.updatedSet.isCompleted)
+        assertEquals(90, full.startRestSeconds)
+
+        // Tap 3: full -> empty
+        val reset = engine.toggleSetCompletion(active.session.id, entryId, setId, 3000L)!!
+        assertFalse(reset.updatedSet.isCompleted)
+        assertFalse(reset.updatedSet.isHalfCompleted)
+        assertNull(reset.startRestSeconds)
+    }
+
+    @Test
+    fun `truthful swap keeps completed sets on original exercise and inserts replacement after`() = runTest {
+        val (engine, repos, _) = setupEngine()
+        val (exRepo, rtRepo, wkRepo) = repos
+        val bench = Exercise(id = "ex-b", name = "Barbell Bench", kind = ExerciseKind.WEIGHT_REPS)
+        val dbBench = Exercise(id = "ex-db", name = "DB Bench", kind = ExerciseKind.WEIGHT_REPS, defaultSets = 2, defaultWeightKg = 30.0)
+        val fly = Exercise(id = "ex-fly", name = "Cable Fly", kind = ExerciseKind.WEIGHT_REPS)
+        exRepo.upsertAll(listOf(bench, dbBench, fly))
+
+        val rt = Routine(id = "rt-push", name = "Push")
+        rtRepo.saveRoutineWithExercises(
+            rt,
+            listOf(
+                RoutineExercise("rx1", rt.id, bench.id, 0, targetSets = 3, targetWeightKg = 80.0),
+                RoutineExercise("rx2", rt.id, fly.id, 1, targetSets = 3),
+            ),
+        )
+
+        val active = engine.startFromRoutine(rt.id)!!
+        val benchEntry = active.entries[0]
+        // Complete set 0 of Barbell Bench
+        engine.toggleSetCompletion(active.session.id, benchEntry.entry.id, benchEntry.sets[0].id, 1000L)
+
+        // Swap Barbell Bench -> DB Bench
+        val newFocusIdx = engine.swapExerciseInSession(active.session.id, benchEntry.entry.id, dbBench.id)!!
+        assertEquals(1, newFocusIdx)
+
+        val updated = wkRepo.getSessionById(active.session.id)!!
+        assertEquals(3, updated.entries.size)
+        // Entry 0 keeps ONLY the 1 completed set on Barbell Bench
+        assertEquals(bench.id, updated.entries[0].entry.exerciseId)
+        assertEquals(1, updated.entries[0].sets.size)
+        assertTrue(updated.entries[0].sets[0].isCompleted)
+        // Entry 1 is DB Bench with 2 pending sets
+        assertEquals(dbBench.id, updated.entries[1].entry.exerciseId)
+        assertEquals(2, updated.entries[1].sets.size)
+        assertFalse(updated.entries[1].sets[0].isCompleted)
+        // Entry 2 is Cable Fly shifted cleanly to position 2
+        assertEquals(fly.id, updated.entries[2].entry.exerciseId)
+        assertEquals(2, updated.entries[2].entry.position)
+    }
+
+    @Test
+    fun `pause and finish exclude paused intervals from net workout duration`() = runTest {
+        val (engine, repos, _) = setupEngine()
+        val (_, _, wkRepo) = repos
+        val session = engine.startFreeWorkout(nowEpochMs = 10_000L)
+        engine.pauseWorkout(session.session.id, nowEpochMs = 40_000L) // active 30s
+
+        val pausedRead = wkRepo.getSessionById(session.session.id)!!.session
+        assertEquals(SessionStatus.PAUSED, pausedRead.status)
+        assertEquals(30_000L, pausedRead.netDurationMs(nowEpochMs = 100_000L))
+
+        engine.resumeWorkout(session.session.id, nowEpochMs = 100_000L) // paused 60s
+        val finalized = engine.finishWorkout(session.session.id, nowEpochMs = 120_000L)!! // +20s active
+
+        assertEquals(SessionStatus.COMPLETED, finalized.session.status)
+        assertEquals(50_000L, finalized.session.netDurationMs())
+    }
+
+    @Test
+    fun `repeatSession copies edited values and clears completion timestamps`() = runTest {
+        val (engine, repos, _) = setupEngine()
+        val (exRepo, rtRepo, wkRepo) = repos
+        val squat = Exercise(id = "ex-sq", name = "Squat", kind = ExerciseKind.WEIGHT_REPS)
+        exRepo.upsert(squat)
+        val rt = Routine(id = "rt-1", name = "Legs")
+        rtRepo.saveRoutineWithExercises(rt, listOf(RoutineExercise("rx", rt.id, squat.id, 0, targetSets = 2)))
+
+        val s1 = engine.startFromRoutine(rt.id, 1000L)!!
+        val e1 = s1.entries[0]
+        engine.updateSet(e1.sets[0].copy(weightKg = 140.0, reps = 5, completedAt = 1500L, notes = "PR!"))
+        engine.updateSet(e1.sets[1].copy(weightKg = 140.0, reps = 4, completedAt = 2000L))
+        val completed = engine.finishWorkout(s1.session.id, notes = "Great day", nowEpochMs = 3000L)!!
+
+        // Edit historical set after completion (Scenario D)
+        val editedSet = completed.entries[0].sets[0].copy(weightKg = 142.5, reps = 6)
+        wkRepo.upsertSet(editedSet)
+
+        // Repeat session
+        val repeated = engine.repeatSession(completed.session.id, nowEpochMs = 10_000L)
+        assertNotNull(repeated)
+        assertEquals(SessionStatus.IN_PROGRESS, repeated!!.session.status)
+        assertEquals("", repeated.session.notes)
+        assertEquals(2, repeated.entries[0].sets.size)
+        assertEquals(142.5, repeated.entries[0].sets[0].weightKg!!, 0.001)
+        assertEquals(6, repeated.entries[0].sets[0].reps)
+        assertFalse(repeated.entries[0].sets[0].isCompleted)
+        assertFalse(repeated.entries[0].sets[1].isCompleted)
+        assertEquals("", repeated.entries[0].sets[0].notes)
+    }
+
+    @Test
+    fun `recordWarmup mid-session preserves original startedAt and accumulates warmup duration`() = runTest {
+        val (engine, repos, _) = setupEngine()
+        val (exRepo, _, wkRepo) = repos
+        val bench = Exercise(id = "ex-b", name = "Bench", kind = ExerciseKind.WEIGHT_REPS)
+        exRepo.upsert(bench)
+
+        val session = engine.startFreeWorkout(nowEpochMs = 10_000L)
+        engine.addExerciseToSession(session.session.id, bench.id)
+        val populated = wkRepo.getSessionById(session.session.id)!!
+        engine.toggleSetCompletion(session.session.id, populated.entries[0].entry.id, populated.entries[0].sets[0].id, 20_000L)
+
+        engine.recordWarmup(session.session.id, durationMs = 120_000L, notes = "Bike + band", nowEpochMs = 25_000L)
+        val afterFirst = wkRepo.getSessionById(session.session.id)!!.session
+        assertEquals(10_000L, afterFirst.startedAt)
+        assertEquals(120_000L, afterFirst.warmupDurationMs)
+        assertEquals("Bike + band", afterFirst.warmupNotes)
+
+        engine.recordWarmup(session.session.id, durationMs = 30_000L, notes = "", nowEpochMs = 30_000L)
+        val afterSecond = wkRepo.getSessionById(session.session.id)!!.session
+        assertEquals(10_000L, afterSecond.startedAt)
+        assertEquals(150_000L, afterSecond.warmupDurationMs)
+        assertEquals("Bike + band", afterSecond.warmupNotes)
+    }
+
+    @Test
+    fun `repeatSession with replaceActive replaces ongoing session and preserves targets`() = runTest {
+        val (engine, repos, _) = setupEngine()
+        val (exRepo, rtRepo, wkRepo) = repos
+        val row = Exercise(id = "ex-row", name = "Barbell Row", kind = ExerciseKind.WEIGHT_REPS)
+        exRepo.upsert(row)
+        val rt = Routine(id = "rt-row", name = "Back")
+        rtRepo.saveRoutineWithExercises(rt, listOf(RoutineExercise("rx-r", rt.id, row.id, 0, targetSets = 1)))
+
+        val s1 = engine.startFromRoutine(rt.id, 1000L)!!
+        engine.updateSet(s1.entries[0].sets[0].copy(weightKg = 75.0, reps = 8, completedAt = 1500L))
+        val completed = engine.finishWorkout(s1.session.id, nowEpochMs = 2000L)!!
+
+        val activeBlocking = engine.startFreeWorkout(nowEpochMs = 5000L)
+        assertNull(engine.repeatSession(completed.session.id, replaceActive = false, nowEpochMs = 6000L))
+
+        val repeated = engine.repeatSession(completed.session.id, replaceActive = true, nowEpochMs = 6000L)
+        assertNotNull(repeated)
+        assertNull(wkRepo.getSessionById(activeBlocking.session.id))
+        assertEquals(75.0, repeated!!.entries[0].sets[0].weightKg!!, 0.001)
+    }
+
+    @Test
+    fun `startFromRoutine stamps mesocycle metadata and applies weightTransform`() = runTest {
+        val (engine, repos, _) = setupEngine()
+        val (exRepo, rtRepo, _) = repos
+        val deadlift = Exercise(id = "ex-dl", name = "Deadlift", kind = ExerciseKind.WEIGHT_REPS)
+        exRepo.upsert(deadlift)
+        val rt = Routine(id = "rt-dl", name = "Deadlift Day", automatic = true)
+        rtRepo.saveRoutineWithExercises(
+            rt,
+            listOf(RoutineExercise("rx-dl", rt.id, deadlift.id, 0, targetSets = 3, targetWeightKg = 100.0, targetReps = 5)),
+        )
+
+        val started = engine.startFromRoutine(
+            routineId = rt.id,
+            nowEpochMs = 10_000L,
+            mesocycleId = "meso-1",
+            mesoWeekIndex = 2,
+            mesoDay = 4,
+            weightTransform = { base -> base * 1.1 },
+        )!!
+
+        assertEquals("meso-1", started.session.mesocycleId)
+        assertEquals(2, started.session.mesoWeekIndex)
+        assertEquals(4, started.session.mesoDay)
+        assertEquals(110.0, started.entries[0].sets[0].weightKg!!, 0.001)
+    }
+
+    @Test
+    fun `forceCompleteOnly clearSetCompletion autoResume addSetReset and swapPreserveHalf`() = runTest {
+        val (engine, repos, _) = setupEngine(
+            AppSettings(unilateralHalfSets = true, unilateralHalfRestSeconds = 15, autoRestTimer = true, defaultRestSeconds = 90),
+        )
+        val (exRepo, _, wkRepo) = repos
+        val splitSquat = Exercise(id = "ex-ss", name = "Split Squat", kind = ExerciseKind.WEIGHT_REPS, unilateral = true)
+        val legPress = Exercise(id = "ex-lp", name = "Leg Press", kind = ExerciseKind.WEIGHT_REPS, defaultSets = 2)
+        exRepo.upsertAll(listOf(splitSquat, legPress))
+
+        val ses = engine.startFreeWorkout(nowEpochMs = 1000L)
+        engine.addExerciseToSession(ses.session.id, splitSquat.id)!!
+        val entry = wkRepo.getSessionById(ses.session.id)!!.entries.single()
+        val s0 = entry.sets[0]
+
+        // Make s0 dropset with rpe/rir then addSet -> must reset to WORKING with null rpe/rir
+        engine.updateSet(s0.copy(setType = SetType.DROPSET, rpe = 9.0, rir = 1, notes = "Heavy"))
+        val addedSet = engine.addSet(entry.entry.id)!!
+        assertEquals(SetType.WORKING, addedSet.setType)
+        assertNull(addedSet.rpe)
+        assertNull(addedSet.rir)
+        assertEquals("", addedSet.notes)
+
+        // Complete s0 in 2 taps
+        engine.toggleSetCompletion(ses.session.id, entry.entry.id, s0.id, 2000L)
+        val completedOutcome = engine.toggleSetCompletion(ses.session.id, entry.entry.id, s0.id, 3000L)!!
+        assertTrue(completedOutcome.updatedSet.isCompleted)
+
+        // Pause workout; forceCompleteOnly does not uncomplete; toggling addedSet auto-resumes paused session
+        engine.pauseWorkout(ses.session.id, nowEpochMs = 5000L)
+        val noopOutcome = engine.toggleSetCompletion(ses.session.id, entry.entry.id, s0.id, 6000L, forceCompleteOnly = true)!!
+        assertTrue(noopOutcome.updatedSet.isCompleted)
+        assertNull(noopOutcome.startRestSeconds)
+        assertFalse(noopOutcome.cancelActiveRest)
+
+        // Uncomplete s0 sets cancelActiveRest = true and resumes paused session
+        val undoOutcome = engine.toggleSetCompletion(ses.session.id, entry.entry.id, s0.id, 8000L)!!
+        assertFalse(undoOutcome.updatedSet.isCompleted)
+        assertTrue(undoOutcome.cancelActiveRest)
+        val resumedSession = wkRepo.getSessionById(ses.session.id)!!.session
+        assertEquals(SessionStatus.IN_PROGRESS, resumedSession.status)
+        assertNull(resumedSession.pausedAt)
+        assertEquals(3000L, resumedSession.totalPausedMs)
+
+        // Half-complete addedSet, then swapExerciseInSession must preserve addedSet (isHalfCompleted) on original entry
+        engine.toggleSetCompletion(ses.session.id, entry.entry.id, addedSet.id, 9000L)
+        engine.swapExerciseInSession(ses.session.id, entry.entry.id, legPress.id)
+        val afterSwap = wkRepo.getSessionById(ses.session.id)!!
+        assertEquals(1, afterSwap.entries[0].sets.size)
+        assertTrue(afterSwap.entries[0].sets[0].isHalfCompleted)
+
+        // clearSetCompletion clears firstHalfCompletedAt too
+        engine.clearSetCompletion(afterSwap.entries[0].sets[0].id)
+        val cleared = wkRepo.getSetById(afterSwap.entries[0].sets[0].id)!!
+        assertFalse(cleared.isHalfCompleted)
+        assertFalse(cleared.isCompleted)
+    }
+
+    @Test
+    fun `warmup while paused accumulates pauseDelta and weightTransform handles perSide and bodyweight`() = runTest {
+        val (engine, repos, _) = setupEngine()
+        val (exRepo, rtRepo, wkRepo) = repos
+        val dbPress = Exercise(
+            id = "ex-dbp",
+            name = "DB Press",
+            kind = ExerciseKind.WEIGHT_REPS,
+            weightCountMode = com.forge.workout.domain.model.WeightCountMode.PER_SIDE,
+        )
+        val chinUp = Exercise(id = "ex-cu", name = "Chin Up", kind = ExerciseKind.BODYWEIGHT_REPS)
+        exRepo.upsertAll(listOf(dbPress, chinUp))
+
+        val rt = Routine(id = "rt-adapt", name = "Adapt")
+        rtRepo.saveRoutineWithExercises(
+            rt,
+            listOf(
+                RoutineExercise("rx-1", rt.id, dbPress.id, 0, targetSets = 1, targetWeightKg = 20.0, targetReps = 10),
+                RoutineExercise("rx-2", rt.id, chinUp.id, 1, targetSets = 1, targetWeightKg = 0.0, targetReps = 8),
+            ),
+        )
+
+        // Pure additive +10kg total -> +5kg per side for PER_SIDE, and keeps 0.0kg unloaded bodyweight exercise at 0.0kg
+        val started = engine.startFromRoutine(
+            routineId = rt.id,
+            nowEpochMs = 1000L,
+            weightTransform = { base -> base + 10.0 },
+        )!!
+        assertEquals(25.0, started.entries[0].sets[0].weightKg!!, 0.001)
+        assertEquals(0.0, started.entries[1].sets[0].weightKg!!, 0.001)
+
+        // Mark progress then pause and skipWarmup -> startedAt preserved and pauseDelta added
+        engine.toggleSetCompletion(started.session.id, started.entries[0].entry.id, started.entries[0].sets[0].id, 2000L)
+        engine.pauseWorkout(started.session.id, nowEpochMs = 4000L)
+        engine.skipWarmup(started.session.id, nowEpochMs = 9000L)
+        val afterWarmupSkip = wkRepo.getSessionById(started.session.id)!!.session
+        assertEquals(1000L, afterWarmupSkip.startedAt)
+        assertEquals(5000L, afterWarmupSkip.totalPausedMs)
+        assertEquals(SessionStatus.IN_PROGRESS, afterWarmupSkip.status)
+    }
+}

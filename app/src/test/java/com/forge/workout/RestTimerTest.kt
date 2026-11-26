@@ -1,0 +1,94 @@
+package com.forge.workout
+
+import com.forge.workout.domain.model.AppSettings
+import com.forge.workout.domain.workout.RestTimerController
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class RestTimerTest {
+
+    @Test
+    fun `start pause resume adjust overtime and skip lifecycle`() = runTest {
+        val settingsRepo = FakeSettingsRepository()
+        val bridge = FakeRestServiceBridge()
+        val controller = RestTimerController(settingsRepo, bridge)
+
+        // Start 90s rest at t = 1000ms
+        val started = controller.start(90, "Bench Press", "Set 1", nowEpochMs = 1000L)!!
+        assertTrue(started.isActive)
+        assertEquals(91_000L, started.targetEndsAtEpochMs)
+        assertEquals(60_000L, started.remainingMs(nowEpochMs = 31_000L))
+        assertEquals(1, bridge.starts)
+
+        // Pause at t = 31_000ms (60s left)
+        val paused = controller.pause(nowEpochMs = 31_000L)!!
+        assertTrue(paused.isPaused)
+        assertEquals(60_000L, paused.remainingMs(nowEpochMs = 99_000L))
+        assertEquals(1, bridge.pauses)
+
+        // Resume at t = 51_000ms (20s paused) -> ends at 111_000L
+        val resumed = controller.resume(nowEpochMs = 51_000L)!!
+        assertFalse(resumed.isPaused)
+        assertEquals(111_000L, resumed.targetEndsAtEpochMs)
+        assertEquals(60_000L, resumed.remainingMs(nowEpochMs = 51_000L))
+
+        // Adjust +15s and -15s
+        val plus = controller.adjustBy(15, nowEpochMs = 51_000L)!!
+        assertEquals(75_000L, plus.remainingMs(nowEpochMs = 51_000L))
+        val minus = controller.adjustBy(-30, nowEpochMs = 51_000L)!!
+        assertEquals(45_000L, minus.remainingMs(nowEpochMs = 51_000L))
+
+        // Overtime check at t = 110_000ms (14s past 96_000L target)
+        assertTrue(minus.isExpired(nowEpochMs = 110_000L))
+        assertEquals(14_000L, minus.overtimeMs(nowEpochMs = 110_000L))
+
+        // Overtime -15s is a safe no-op; overtime +15s restarts countdown at t + 15s and clears lastAlertedTargetEpochMs
+        settingsRepo.saveRestTimerState(minus.copy(lastAlertedTargetEpochMs = minus.targetEndsAtEpochMs))
+        val overtimeMinus = controller.adjustBy(-15, nowEpochMs = 110_000L)!!
+        assertEquals(minus.targetEndsAtEpochMs, overtimeMinus.targetEndsAtEpochMs)
+        val overtimePlus = controller.adjustBy(15, nowEpochMs = 110_000L)!!
+        assertEquals(125_000L, overtimePlus.targetEndsAtEpochMs)
+        assertNull(overtimePlus.lastAlertedTargetEpochMs)
+
+        // Skip clears state
+        controller.skip()
+        assertFalse(settingsRepo.getRestTimerState().isActive)
+        assertEquals(1, bridge.stops)
+    }
+
+    @Test
+    fun `reattachOnBoot handles missing session autoCloseRest and expired overtime dedup`() = runTest {
+        val settingsRepo = FakeSettingsRepository(AppSettings(autoCloseRest = false))
+        val bridge = FakeRestServiceBridge()
+        val controller = RestTimerController(settingsRepo, bridge)
+
+        // 1. Active timer + no active workout -> skips and stops service
+        controller.start(60, "Squat", "Set 1", nowEpochMs = 1000L)
+        controller.reattachOnBoot(hasActiveSession = false, nowEpochMs = 5000L)
+        assertFalse(settingsRepo.getRestTimerState().isActive)
+        assertEquals(1, bridge.stops)
+
+        // 2. Expired while dead with autoCloseRest=false -> stays active for overtime UI and stamps dedup epoch
+        val s2 = controller.start(30, "Row", "Set 1", nowEpochMs = 10_000L)!!
+        controller.reattachOnBoot(hasActiveSession = true, nowEpochMs = 50_000L)
+        val afterOvertimeBoot = settingsRepo.getRestTimerState()
+        assertTrue(afterOvertimeBoot.isActive)
+        assertEquals(s2.targetEndsAtEpochMs, afterOvertimeBoot.lastAlertedTargetEpochMs)
+
+        // 3. Expired while dead with autoCloseRest=true -> skips immediately
+        settingsRepo.updateSettings { it.copy(autoCloseRest = true) }
+        controller.reattachOnBoot(hasActiveSession = true, nowEpochMs = 55_000L)
+        assertFalse(settingsRepo.getRestTimerState().isActive)
+
+        // 4. Paused timer + active session -> reattaches paused notification
+        controller.start(45, "Curl", "Set 2", nowEpochMs = 60_000L)
+        controller.pause(nowEpochMs = 65_000L)
+        val pausedCallsBefore = bridge.pauses
+        controller.reattachOnBoot(hasActiveSession = true, nowEpochMs = 90_000L)
+        assertEquals(pausedCallsBefore + 1, bridge.pauses)
+    }
+}
