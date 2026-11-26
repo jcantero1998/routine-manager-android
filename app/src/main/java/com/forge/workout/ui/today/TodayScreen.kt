@@ -128,8 +128,8 @@ fun TodayScreen(
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = stringResource(R.string.nav_home),
-                    style = MaterialTheme.typography.displaySmall,
+                    text = stringResource(R.string.app_name),
+                    style = MaterialTheme.typography.headlineMedium,
                     color = c.inkPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
