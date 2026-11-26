@@ -1,8 +1,8 @@
-# Forge — Hands-On Testing Guide
+# Routine Manager — Hands-On Testing Guide
 
-Welcome! **Forge** (`com.forge.workout`) is a native Android strength-training application built with Kotlin and Jetpack Compose under `c:\SetCounter\native-app\`, designed around the **Warm Monolith** editorial minimalism design system (Light: *Warm Paper & Ink*, Dark: *Matte Charcoal & Chalk*, Accent: *Kinetic / Luminous Cobalt*).
+Welcome! **Routine Manager** (`com.forge.workout`) is a native Android strength-training application built with Kotlin and Jetpack Compose under `c:\SetCounter\native-app\`, designed around the **Warm Monolith** editorial minimalism design system (Light: *Warm Paper & Ink*, Dark: *Matte Charcoal & Chalk*, Default Accent: *Kinetic / Luminous Cobalt*).
 
-This guide walks you through launching Forge on the Android emulator, installing it on a physical Android phone, and testing every implemented feature yourself.
+This guide walks you through launching Routine Manager on the Android emulator, installing it on a physical Android phone, and testing every implemented feature yourself.
 
 ---
 
@@ -80,9 +80,9 @@ When you launch Forge with an empty database, the **Home** screen displays a sin
 - **Empty workout** — launch an unscripted session immediately.
 
 Forge uses 4 primary bottom navigation tabs (hidden inside full-screen editors and during active workouts):
-1. **Home** — answers *"What should I do next?"* with a single focal hero (**Continue Workout** when active, or **Start Workout** for today's routine), active **Training Block** week spotlight when running, quick **Start empty workout**, compact routine quick-starts, your latest workout line, plus **Timers** and **Settings** icons in the top-right header.
-2. **Routines** — hairline-separated routine list showing schedule days (`Mon, Thu`), `Today` badge, instant Play button, `⋮` actions (plus header `⋮` menu for **Browse Templates**, **Smart Generator**, **Training Blocks (Mesocycles)**, **Import Shared Routine**, and **Reorder Routines**), search bar, and split group / archived chips.
-3. **Exercises** — modern exercise browser with **Search exercises...**, a compact **Sort & Filter** bottom sheet (type, muscle groups, equipment, archived toggle), `⋮` starter library picker, and inline best metrics.
+1. **Home** — answers *"What should I do next?"* with a 7-day weekly consistency strip (`M T W T F S S`), a single borderless focal hero (**Continue Workout** when active, or **Start Workout** for today's / next split-rotation routine with target muscles, total sets, and last-trained recency), active **Training Block** week spotlight when running, hairline **Start free workout**, human-time **Last Workout** row (`Today` / `Yesterday` / `N days ago`), hairline routine quick-starts, plus **AI Assistant**, **Timers**, and **Settings** icons in the top-right header.
+2. **Routines** — hairline-separated routine list showing schedule days (`Mon, Thu`), `Today` indicator, subtle Play button, `⋮` actions (plus header `⋮` menu for **Browse Templates**, **Smart Generator**, **Training Blocks (Mesocycles)**, **Import Shared Routine**, and **Reorder Routines**), borderless search pill, and split group / archived chips.
+3. **Exercises** — editorial exercise browser with **Search exercises...**, a **Sort & Filter** bottom sheet (type, muscle groups, equipment, archived toggle), `⋮` starter library picker, and muted inline best metrics.
 4. **Progress** — top segmented switcher uniting:
    - **History** (completed workouts, `Search log...`, collapsible Cobalt calendar filter, routine chips, `+` **Log past workout** button, and 2-session **Compare** mode),
    - **Trends** (workouts/streak summary strip, monthly Cobalt consistency calendar with multi-session day picker, 30-day **Muscle Focus** bars, Recent Personal Records, and clickable **Trained Exercises**), and
@@ -112,18 +112,19 @@ Forge uses 4 primary bottom navigation tabs (hidden inside full-screen editors a
 ### C. Executing an Active Workout (Core Priority Flow)
 1. Tap **Start Workout** from **Home**, **Routines**, or **Routine Detail**.
 2. On the distraction-free **Active Workout** screen, verify:
-   - The top bar shows workout status/elapsed clock (tap clock to pause/resume net duration), **Finish**, `⋮` menu, and a thin Cobalt progress line.
-   - Only the **active set** expands into the borderless focus well with `-` / `+` numeric steppers and target context (`Prev ... · Goal ... · RIR ...`); completed and upcoming sets stay compact on `0.5dp` hairlines.
-   - Tap **`Complete Set 1`** (or the set's check circle) to log a set immediately; tap again to undo.
+   - The single-line top bar shows minimize (`⌄`), elapsed net clock, quiet **Finish**, a single unified `⋮` menu, and a segmented Cobalt exercise progress strip.
+   - A horizontal set selector strip (`✓ 1`, `2`, `3`, `4`, `+`) switches between sets cleanly while keeping open-canvas `42sp` numeric inputs (`−` / `+` steppers) focused on one set at a time.
+   - Tap the single bottom CTA **`Complete Set 1`** to log a set immediately (completing the final set of an exercise automatically advances to the next exercise so you can prepare while resting); tap any completed set pill to reopen and **Undo** if needed.
    - For unilateral exercises with **Two-Side Unilateral Logging** enabled in Settings, the CTA walks through **`Complete 1st Side · Set N`** → **`Complete 2nd Side · Set N`**.
-3. Tap **`···`** (`Set options`) on any set to change **Set Type** (`Warm-up`, `Working`, `Dropset`, `Failure`), tap **RPE** / **RIR** pills, enter a **Rest Duration Override**, add **Set Notes**, move the set, or delete it.
-4. Use the `<` / `>` rail or swipe horizontally to switch exercises; tap the dumbbell (`Plate calculator`) icon on barbell exercises or focused sets to compute exact Olympic plate stacks per side and apply the achieved total back to the set; use `⋮` (`Workout menu`) to **Add Exercise**, **Exercises & Reorder**, **Swap Current Exercise**, edit **Session Notes**, open **Warm-up Timer**, start **Hands-Free Mode** (`PREP -> WORK -> REST` with Android TTS cues, final ticks, Pause/Skip/Prev/Next controls, and Wake Lock), or **Discard Workout**.
+   - On first run, a compact tip banner explains the flow and auto-dismisses on the first completed set; the 4-step **How it works** guide remains in `⋮`.
+3. Tap **`RPE · Notes`** (`Set options`) under the numeric inputs to change **Set Type** (`Warm-up`, `Working`, `Dropset`, `Failure`), tap **RPE** / **RIR** pills, enter a **Rest Duration Override**, add **Set Notes**, move the set, or delete it.
+4. Tap the top segmented progress strip (or **`⋮ → Exercises`**) or swipe horizontally to switch exercises; tap **Plates** under the inputs on barbell exercises to compute plate stacks per side; use the unified `⋮` menu for **Technique & info**, **Exercise notes**, **Swap exercise**, **Remove**, **Pause/Resume**, **Start rest**, **Add exercise**, edit **Session notes**, open **Warm-up timer**, start **Hands-free mode**, open **How it works**, or **Discard workout**.
 5. When finished, tap **Finish** (top bar) or **`Finish Workout`** (primary pill CTA) → review **Workout Complete** (duration, sets, volume, PRs, optional cooldown & notes) → tap **Save Workout**.
 
 ### D. Automatic Rest Timer, Timers Hub & Background Alerts
 1. Complete any set while **Auto-start Rest Timer** is enabled in **Settings**.
 2. Observe rest duration resolution priority: **Set Rest Override** → **Exercise / Routine Rest** → **Global Default Rest**.
-3. Verify **-15s**, **Pause** / **Resume**, **+15s**, **Skip**, collapse/expand, and manual timer launch via the circular timer button beside the primary CTA.
+3. Verify the collapsed-by-default rest bar docked above the bottom CTA shows only the `3dp` progress line, `Rest`, `30sp` countdown, and chevron, and tapping it expands `−15`, **Pause** / **Resume**, `+15`, and **Skip** while keeping the next set editable above (or start a manual rest from `⋮`).
 4. Lock the screen or background Forge while a short rest countdown runs (grant notification permission on Android 13+ when prompted) and verify the ongoing notification and finish chime/vibration work reliably off-screen.
 5. Open the **Timers** clock icon (top right of **Home**) to test the standalone **Stopwatch** (laps with split + total time, optional prep countdown & interval cues), **Countdown** (customizable preset chips, `±15s`, ring progress), and **Tabata** (Work/Rest/Rounds + TTS voice cues), with Keep Screen On while active.
 
@@ -145,7 +146,7 @@ Forge uses 4 primary bottom navigation tabs (hidden inside full-screen editors a
 3. **Body segment**: test **Log Weight** (with weigh-in delta) and **Body Measurements → Log** (`Neck`, `Chest`, `Waist`, `Hips`, arms, thighs, calves), including delete confirmation dialogs.
 
 ### H. Offline Operation, Backups, Exports & Maintenance
-1. Enable **Airplane Mode** (`adb shell cmd connectivity airplane-mode enable` — remember to turn it back off afterward) and confirm exercise/routine CRUD, templates, generator, mesocycles, and full workout logging persist locally in Room (`version = 2`) + DataStore with zero network reliance.
+1. Enable **Airplane Mode** (`adb shell cmd connectivity airplane-mode enable` — remember to turn it back off afterward) and confirm exercise/routine CRUD, templates, generator, mesocycles, and full workout logging persist locally in Room (`version = 3`) + DataStore with zero network reliance.
 2. In **Settings → Data & Backup**, test:
    - **Export Forge Backup**, **Restore Forge Backup** (`Merge Missing` vs `Replace All`), and **Import SetCounter Backup (.json)** (imports exercises, routines, mesocycles, completed history including tombstoned item snapshots, body metrics, and v2 settings; note that SetCounter `.json` files exclude IndexedDB exercise photos, and personal backup imports require your manual confirmation),
    - **Export Sessions CSV** (`.csv`), **Export Routines Report** (`.txt`), and **Export Schedule Calendar** (`.ics`, guarded cleanly when no active scheduled routines exist),

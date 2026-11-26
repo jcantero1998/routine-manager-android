@@ -260,12 +260,12 @@ fun RoutinesScreen(
                         modifier = Modifier
                             .size(40.dp)
                             .clip(CircleShape)
-                            .background(c.accent),
+                            .background(c.inkPrimary),
                     ) {
                         Icon(
                             imageVector = Icons.Default.Add,
                             contentDescription = stringResource(R.string.routines_new_desc),
-                            tint = c.onAccent,
+                            tint = c.canvas,
                         )
                     }
                 }
@@ -413,7 +413,6 @@ fun RoutinesScreen(
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 28.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 itemsIndexed(state.items, key = { _, item -> item.detail.routine.id }) { idx, item ->
                     val rwe = item.detail
@@ -422,235 +421,205 @@ fun RoutinesScreen(
                     var menuOpen by remember { mutableStateOf(false) }
                     val isBulkSelected = routine.id in bulkSelectedIds
 
-                    ForgeSurface(
-                        onClick = {
-                            if (selectionMode) {
-                                bulkSelectedIds = if (isBulkSelected) bulkSelectedIds - routine.id else bulkSelectedIds + routine.id
-                            } else {
-                                onOpenRoutine(routine.id)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                if (selectionMode) {
+                                    bulkSelectedIds = if (isBulkSelected) bulkSelectedIds - routine.id else bulkSelectedIds + routine.id
+                                } else {
+                                    onOpenRoutine(routine.id)
+                                }
                             }
-                        },
-                        containerColor = c.surfaceSheet,
-                        cornerRadius = 18.dp,
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 14.dp),
-                        modifier = Modifier.fillMaxWidth(),
+                            .padding(vertical = 15.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            if (selectionMode) {
-                                Checkbox(
-                                    checked = isBulkSelected,
-                                    onCheckedChange = { checked ->
-                                        bulkSelectedIds = if (checked) bulkSelectedIds + routine.id else bulkSelectedIds - routine.id
-                                    },
+                        if (selectionMode) {
+                            Checkbox(
+                                checked = isBulkSelected,
+                                onCheckedChange = { checked ->
+                                    bulkSelectedIds = if (checked) bulkSelectedIds + routine.id else bulkSelectedIds - routine.id
+                                },
+                            )
+                            Spacer(Modifier.width(6.dp))
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Text(
+                                    text = routine.name,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = c.inkPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false),
                                 )
-                                Spacer(Modifier.width(6.dp))
-                            } else {
-                                Box(
-                                    modifier = Modifier
-                                        .size(38.dp)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(if (routine.isArchived) c.surfaceSubtle else c.accentTint),
-                                    contentAlignment = Alignment.Center,
+                                if (isToday && !routine.isArchived) {
+                                    Text(
+                                        text = stringResource(R.string.common_today),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = c.accent,
+                                    )
+                                }
+                                if (routine.isArchived) {
+                                    Text(
+                                        text = stringResource(R.string.common_archived),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = c.inkMuted,
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.height(4.dp))
+                            val exCountStr = localizedPluralsExercises(rwe.items.size)
+                            val daysStr = routine.scheduledDays.sorted().map { localizedWeekdayShort(it) }.joinToString(", ")
+                            val meta = buildList {
+                                add(exCountStr)
+                                if (daysStr.isNotEmpty()) {
+                                    add(daysStr)
+                                } else if (routine.folderGroup.isNotBlank()) {
+                                    add(routine.folderGroup)
+                                }
+                            }.joinToString(" · ")
+                            Text(
+                                text = meta,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = c.inkSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (reorderMode) {
+                                IconButton(
+                                    onClick = { vm.moveRoutine(routine.id, -1) },
+                                    enabled = idx > 0,
+                                    modifier = Modifier.size(38.dp),
                                 ) {
                                     Icon(
-                                        painter = painterResource(R.drawable.ic_brand_dumbbell),
-                                        contentDescription = null,
-                                        tint = if (routine.isArchived) c.inkMuted else c.accent,
+                                        imageVector = Icons.Default.ArrowUpward,
+                                        contentDescription = stringResource(R.string.routines_move_up_desc),
+                                        tint = if (idx > 0) c.inkPrimary else c.inkMuted,
                                         modifier = Modifier.size(18.dp),
                                     )
                                 }
-                                Spacer(Modifier.width(12.dp))
-                            }
-                            Column(modifier = Modifier.weight(1f)) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                IconButton(
+                                    onClick = { vm.moveRoutine(routine.id, 1) },
+                                    enabled = idx < state.items.lastIndex,
+                                    modifier = Modifier.size(38.dp),
                                 ) {
-                                    Text(
-                                        text = routine.name,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = c.inkPrimary,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f, fill = false),
+                                    Icon(
+                                        imageVector = Icons.Default.ArrowDownward,
+                                        contentDescription = stringResource(R.string.routines_move_down_desc),
+                                        tint = if (idx < state.items.lastIndex) c.inkPrimary else c.inkMuted,
+                                        modifier = Modifier.size(18.dp),
                                     )
-                                    if (isToday && !routine.isArchived) {
-                                        Surface(
-                                            shape = RoundedCornerShape(percent = 50),
-                                            color = c.accentTint,
-                                        ) {
-                                            Text(
-                                                text = stringResource(R.string.common_today),
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = c.accent,
-                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                                            )
-                                        }
-                                    }
-                                    if (routine.isArchived) {
-                                        Text(
-                                            text = stringResource(R.string.common_archived),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = c.inkMuted,
-                                        )
-                                    }
                                 }
-                                Spacer(Modifier.height(4.dp))
-                                val exCountStr = localizedPluralsExercises(rwe.items.size)
-                                val daysStr = routine.scheduledDays.sorted().map { localizedWeekdayShort(it) }.joinToString(", ")
-                                val meta = buildList {
-                                    add(exCountStr)
-                                    if (daysStr.isNotEmpty()) {
-                                        add(daysStr)
-                                    } else if (routine.folderGroup.isNotBlank()) {
-                                        add(routine.folderGroup)
-                                    }
-                                }.joinToString(" · ")
-                                Text(
-                                    text = meta,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = c.inkSecondary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
+                            } else if (!state.hasActiveWorkout && !routine.isArchived && rwe.items.isNotEmpty()) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(38.dp)
+                                        .clip(CircleShape)
+                                        .background(c.surfaceSubtle)
+                                        .clickable { vm.startRoutineWorkout(routine.id, onWorkoutStarted) },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.PlayArrow,
+                                        contentDescription = stringResource(R.string.home_start_routine_desc, routine.name),
+                                        tint = c.inkPrimary,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
                             }
-
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                if (reorderMode) {
+                            if (!reorderMode) {
+                                Box {
                                     IconButton(
-                                        onClick = { vm.moveRoutine(routine.id, -1) },
-                                        enabled = idx > 0,
+                                        onClick = { menuOpen = true },
                                         modifier = Modifier.size(38.dp),
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Default.ArrowUpward,
-                                            contentDescription = stringResource(R.string.routines_move_up_desc),
-                                            tint = if (idx > 0) c.inkPrimary else c.inkMuted,
-                                            modifier = Modifier.size(18.dp),
+                                            imageVector = Icons.Default.MoreVert,
+                                            contentDescription = stringResource(R.string.routines_actions_desc),
+                                            tint = c.inkMuted,
+                                            modifier = Modifier.size(20.dp),
                                         )
                                     }
-                                    IconButton(
-                                        onClick = { vm.moveRoutine(routine.id, 1) },
-                                        enabled = idx < state.items.lastIndex,
-                                        modifier = Modifier.size(38.dp),
+                                    DropdownMenu(
+                                        expanded = menuOpen,
+                                        onDismissRequest = { menuOpen = false },
+                                        containerColor = c.surfaceSheet,
                                     ) {
-                                        Icon(
-                                            imageVector = Icons.Default.ArrowDownward,
-                                            contentDescription = stringResource(R.string.routines_move_down_desc),
-                                            tint = if (idx < state.items.lastIndex) c.inkPrimary else c.inkMuted,
-                                            modifier = Modifier.size(18.dp),
+                                        val dupDefaultName = stringResource(R.string.common_copy_suffix, routine.name)
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.common_edit)) },
+                                            leadingIcon = { Icon(Icons.Default.Edit, null) },
+                                            onClick = {
+                                                menuOpen = false
+                                                onEditRoutine(routine.id)
+                                            },
                                         )
-                                    }
-                                } else if (!state.hasActiveWorkout && !routine.isArchived && rwe.items.isNotEmpty()) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(38.dp)
-                                            .clip(CircleShape)
-                                            .background(c.accent)
-                                            .clickable { vm.startRoutineWorkout(routine.id, onWorkoutStarted) },
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.PlayArrow,
-                                            contentDescription = stringResource(R.string.home_start_routine_desc, routine.name),
-                                            tint = c.onAccent,
-                                            modifier = Modifier.size(18.dp),
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.common_duplicate)) },
+                                            leadingIcon = { Icon(Icons.Default.ContentCopy, null) },
+                                            onClick = {
+                                                menuOpen = false
+                                                duplicateTarget = routine
+                                                duplicateName = dupDefaultName
+                                            },
                                         )
-                                    }
-                                }
-                                if (!reorderMode) {
-                                    Box {
-                                        IconButton(
-                                            onClick = { menuOpen = true },
-                                            modifier = Modifier.size(38.dp),
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.MoreVert,
-                                                contentDescription = stringResource(R.string.routines_actions_desc),
-                                                tint = c.inkMuted,
-                                                modifier = Modifier.size(20.dp),
-                                            )
-                                        }
-                                        DropdownMenu(
-                                            expanded = menuOpen,
-                                            onDismissRequest = { menuOpen = false },
-                                            containerColor = c.surfaceSheet,
-                                        ) {
-                                            val dupDefaultName = stringResource(R.string.common_copy_suffix, routine.name)
-                                            DropdownMenuItem(
-                                                text = { Text(stringResource(R.string.common_edit)) },
-                                                leadingIcon = { Icon(Icons.Default.Edit, null) },
-                                                onClick = {
-                                                    menuOpen = false
-                                                    onEditRoutine(routine.id)
-                                                },
-                                            )
-                                            DropdownMenuItem(
-                                                text = { Text(stringResource(R.string.common_duplicate)) },
-                                                leadingIcon = { Icon(Icons.Default.ContentCopy, null) },
-                                                onClick = {
-                                                    menuOpen = false
-                                                    duplicateTarget = routine
-                                                    duplicateName = dupDefaultName
-                                                },
-                                            )
-                                            DropdownMenuItem(
-                                                text = {
-                                                    Text(stringResource(if (routine.isArchived) R.string.common_unarchive else R.string.common_archive))
-                                                },
-                                                leadingIcon = {
-                                                    Icon(
-                                                        if (routine.isArchived) Icons.Default.Unarchive else Icons.Default.Archive,
-                                                        null,
-                                                    )
-                                                },
-                                                onClick = {
-                                                    menuOpen = false
-                                                    val targetArchive = !routine.isArchived
-                                                    vm.setArchived(routine.id, targetArchive)
-                                                    showArchiveUndoSnackbar(setOf(routine.id), archived = targetArchive)
-                                                },
-                                            )
-                                            DropdownMenuItem(
-                                                text = { Text(stringResource(R.string.common_delete), color = c.destructive) },
-                                                leadingIcon = {
-                                                    Icon(Icons.Default.Delete, null, tint = c.destructive)
-                                                },
-                                                onClick = {
-                                                    menuOpen = false
-                                                    deleteTarget = routine
-                                                },
-                                            )
-                                        }
+                                        DropdownMenuItem(
+                                            text = {
+                                                Text(stringResource(if (routine.isArchived) R.string.common_unarchive else R.string.common_archive))
+                                            },
+                                            leadingIcon = {
+                                                Icon(
+                                                    if (routine.isArchived) Icons.Default.Unarchive else Icons.Default.Archive,
+                                                    null,
+                                                )
+                                            },
+                                            onClick = {
+                                                menuOpen = false
+                                                val targetArchive = !routine.isArchived
+                                                vm.setArchived(routine.id, targetArchive)
+                                                showArchiveUndoSnackbar(setOf(routine.id), archived = targetArchive)
+                                            },
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.common_delete), color = c.destructive) },
+                                            leadingIcon = {
+                                                Icon(Icons.Default.Delete, null, tint = c.destructive)
+                                            },
+                                            onClick = {
+                                                menuOpen = false
+                                                deleteTarget = routine
+                                            },
+                                        )
                                     }
                                 }
                             }
                         }
                     }
+                    ForgeHairline()
                 }
 
                 if (!state.hasActiveWorkout) {
                     item(key = "empty_workout_footer") {
-                        ForgeSurface(
-                            onClick = { vm.startFreeWorkout { onWorkoutStarted(false) } },
-                            containerColor = c.surfaceSheet,
-                            cornerRadius = 16.dp,
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 14.dp),
-                            modifier = Modifier.fillMaxWidth(),
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { vm.startFreeWorkout { onWorkoutStarted(false) } }
+                                .padding(vertical = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Bolt,
-                                    contentDescription = null,
-                                tint = c.accent,
+                            Icon(
+                                imageVector = Icons.Default.Bolt,
+                                contentDescription = null,
+                                tint = c.inkSecondary,
                                 modifier = Modifier.size(18.dp),
                             )
                             Spacer(Modifier.width(10.dp))
@@ -659,8 +628,8 @@ fun RoutinesScreen(
                                 style = MaterialTheme.typography.titleSmall,
                                 color = c.inkPrimary,
                             )
-                            }
                         }
+                        ForgeHairline()
                     }
                 }
             }

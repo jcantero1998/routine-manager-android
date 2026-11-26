@@ -293,9 +293,21 @@
     <string name="home_create_routine">Create routine</string>
     <string name="home_empty_workout_short">Empty workout</string>
     <string name="home_active_block_header">ACTIVE BLOCK · WEEK %1$d/%2$d</string>
-    <string name="home_start_empty_workout">Start empty workout</string>
+    <string name="home_start_empty_workout">Start free workout</string>
     <string name="home_routines_section">Routines</string>
+    <string name="home_routines_all">All</string>
     <string name="home_recent_section">Recent</string>
+    <string name="home_last_workout_section">Last Workout</string>
+    <string name="home_done_today_badge">DONE TODAY</string>
+    <string name="home_trained_today_next_badge">TRAINED TODAY · UP NEXT</string>
+    <string name="home_last_done_today">Last done today</string>
+    <string name="home_last_done_yesterday">Last done yesterday</string>
+    <string name="home_last_done_days_ago">Last done %1$d days ago</string>
+    <string name="common_yesterday">Yesterday</string>
+    <string name="common_days_ago">%1$d days ago</string>
+    <string name="common_duration_less_min">&lt;1 min</string>
+    <string name="common_duration_min">%1$d min</string>
+    <string name="common_duration_hr_min">%1$dh %2$dm</string>
     <string name="home_start_routine_desc">Start %1$s</string>
     <string name="home_open_last_session_desc">Open last session</string>
 
@@ -1481,4 +1493,44 @@
     <string name="home_stat_week">This week</string>
     <string name="home_stat_streak">Day streak</string>
     <string name="home_stat_routines">Active</string>
+
+    <!-- Active workout redesign -->
+    <string name="workout_details_short">RPE · Notes</string>
+    <string name="workout_set_pill_desc">Set %1$d</string>
+    <string name="workout_set_of_total">Set %1$d of %2$d</string>
+    <string name="workout_previous_label">Last time</string>
+    <string name="workout_target_label">Target</string>
+    <string name="workout_set_done_status">Set completed</string>
+    <string name="workout_set_undo">Undo</string>
+    <string name="workout_plates_short">Plates</string>
+    <string name="workout_exercise_menu_desc">Exercise options</string>
+    <string name="workout_info_menu">Technique &amp; info</string>
+    <string name="workout_next_named_cta">Next: %1$s</string>
+    <string name="workout_prev_short">Previous</string>
+    <string name="workout_next_short">Next</string>
+    <string name="workout_paused_banner">Workout paused</string>
+    <string name="workout_all_exercises">Exercises</string>
+    <string name="workout_sets_progress">%1$d/%2$d sets</string>
+    <string name="workout_next_set_label">Set %1$d · %2$s</string>
+    <string name="workout_up_next">Up next: %1$s</string>
+    <string name="workout_tip_banner">Adjust weight &amp; reps, then tap Complete below</string>
+    <string name="workout_tip_more">Full guide</string>
+    <string name="workout_guide_menu">How it works</string>
+    <string name="workout_guide_title">How your workout works</string>
+    <string name="workout_guide_step1_title">Adjust weight and reps</string>
+    <string name="workout_guide_step1_body">Use − and + or tap the number to type it. Values from your last session are pre-filled.</string>
+    <string name="workout_guide_step2_title">Complete the set</string>
+    <string name="workout_guide_step2_body">When you finish the set, tap the button at the bottom. Tap any set number above to view or edit it.</string>
+    <string name="workout_guide_step3_title">Rest and repeat</string>
+    <string name="workout_guide_step3_body">The rest timer starts automatically. Tap it anytime if you want to adjust or skip it.</string>
+    <string name="workout_guide_step4_title">Next exercise and finish</string>
+    <string name="workout_guide_step4_body">When all sets are done, move to the next exercise with the button or by swiping. Tap Finish to save your workout.</string>
+    <string name="workout_guide_cta">Got it</string>
+    <string name="rest_panel_title">Rest</string>
+    <string name="rest_panel_paused_title">Rest paused</string>
+    <string name="rest_panel_over_title">Rest complete</string>
+    <string name="rest_panel_skip_cta">Skip rest</string>
+    <string name="rest_panel_start_next">Start next set</string>
+    <string name="rest_panel_minus_desc">Remove 15 seconds</string>
+    <string name="rest_panel_plus_desc">Add 15 seconds</string>
 </resources>

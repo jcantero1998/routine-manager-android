@@ -18,6 +18,7 @@ import com.forge.workout.domain.model.ThemeMode
 import com.forge.workout.domain.model.WeightUnit
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
 private val Context.forgePrefsDataStore: DataStore<Preferences> by preferencesDataStore(
@@ -43,6 +44,10 @@ interface SettingsRepository {
     suspend fun setLastAutoBackupAt(ts: Long) {}
     suspend fun getLastGcAt(): Long? = null
     suspend fun setLastGcAt(ts: Long) {}
+
+    /** Whether the user dismissed the first-run "how it works" tip of the active workout. */
+    val workoutGuideSeenFlow: Flow<Boolean> get() = flowOf(true)
+    suspend fun setWorkoutGuideSeen(seen: Boolean) {}
 }
 
 class DataStoreSettingsRepository(
@@ -91,6 +96,7 @@ class DataStoreSettingsRepository(
         val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
         val LAST_AUTO_BACKUP_AT = longPreferencesKey("last_auto_backup_at")
         val LAST_GC_AT = longPreferencesKey("last_gc_at")
+        val WORKOUT_GUIDE_SEEN = booleanPreferencesKey("workout_guide_seen")
 
         // Persisted Active Rest Timer State
         val REST_ACTIVE = booleanPreferencesKey("rest_active")
@@ -180,6 +186,14 @@ class DataStoreSettingsRepository(
 
     override suspend fun setLastAutoBackupAt(ts: Long) {
         dataStore.edit { prefs -> prefs[Keys.LAST_AUTO_BACKUP_AT] = ts }
+    }
+
+    override val workoutGuideSeenFlow: Flow<Boolean> = dataStore.data.map { prefs ->
+        prefs[Keys.WORKOUT_GUIDE_SEEN] ?: false
+    }
+
+    override suspend fun setWorkoutGuideSeen(seen: Boolean) {
+        dataStore.edit { prefs -> prefs[Keys.WORKOUT_GUIDE_SEEN] = seen }
     }
 
     override suspend fun getLastGcAt(): Long? =

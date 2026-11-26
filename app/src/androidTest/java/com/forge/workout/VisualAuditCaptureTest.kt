@@ -358,12 +358,14 @@ class VisualAuditCaptureTest {
 
         // 11 Active Workout + Rest Timer
         composeRule.onNodeWithText("Complete Set 1").performClick()
-        waitForText("REST TIMER")
+        waitForText("Rest")
         capture("11_active_workout_rest")
 
         // 12 Set Details Sheet
+        composeRule.onNodeWithText("Rest").performClick()
+        waitForText("Skip")
         composeRule.onNodeWithText("Skip").performClick()
-        waitUntilGone("REST TIMER")
+        waitUntilGone("Rest")
         composeRule.onAllNodesWithContentDescription("Set options").onFirst().performClick()
         waitForText("Set 1 Options")
         capture("12_set_details_sheet")

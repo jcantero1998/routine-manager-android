@@ -131,13 +131,13 @@ fun OnboardingScreen(
                             modifier = Modifier
                                 .size(48.dp)
                                 .clip(RoundedCornerShape(14.dp))
-                                .background(Color.White.copy(alpha = 0.18f)),
+                                .background(c.accentTint),
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
                                 painter = painterResource(R.drawable.ic_brand_dumbbell),
                                 contentDescription = null,
-                                tint = Color.White,
+                                tint = c.accent,
                                 modifier = Modifier.size(24.dp),
                             )
                         }
@@ -145,21 +145,19 @@ fun OnboardingScreen(
                         Text(
                             text = stringResource(R.string.onboarding_welcome_title),
                             style = MaterialTheme.typography.headlineMedium,
-                            color = Color.White,
+                            color = c.inkPrimary,
                         )
                         Spacer(Modifier.height(8.dp))
                         Text(
                             text = stringResource(R.string.onboarding_welcome_desc),
                             style = MaterialTheme.typography.bodyMedium,
-                            color = Color.White.copy(alpha = 0.88f),
+                            color = c.inkSecondary,
                         )
                         Spacer(Modifier.height(20.dp))
                         ForgePrimaryButton(
                             text = stringResource(R.string.onboarding_start_wizard),
                             icon = Icons.Outlined.AutoAwesome,
                             onClick = { step = 1 },
-                            containerColor = Color.White,
-                            contentColor = c.heroStart,
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }

@@ -98,9 +98,9 @@ object ForgeNumericStyles {
     val setInputHero = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.Bold,
-        fontSize = 28.sp,
-        lineHeight = 32.sp,
-        letterSpacing = (-0.5).sp,
+        fontSize = 34.sp,
+        lineHeight = 38.sp,
+        letterSpacing = (-0.6).sp,
         fontFeatureSettings = "tnum",
     )
     val metricLarge = TextStyle(

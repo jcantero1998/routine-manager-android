@@ -160,7 +160,7 @@ class LocalizationUiTest {
         }
         composeRule.onNodeWithText("Finalizar").assertIsDisplayed()
         composeRule.onNodeWithText("3 series · 8 reps · 80 kg").assertIsDisplayed()
-        composeRule.onNodeWithText("Añadir serie").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Añadir serie").assertIsDisplayed()
         composeRule.onNodeWithText("Completar serie 1").assertIsDisplayed()
 
         // Verify ModalBottomSheet subcomposition also renders in Spanish

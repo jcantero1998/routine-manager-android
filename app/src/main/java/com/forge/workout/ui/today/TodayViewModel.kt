@@ -19,6 +19,7 @@ import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 
 data class WeekDayStatus(
     val isoDay: Int,
@@ -34,8 +35,14 @@ data class TodayUiState(
     val scheduledTodayRoutines: List<RoutineWithExercises> = emptyList(),
     val fallbackRoutines: List<RoutineWithExercises> = emptyList(),
     val allActiveRoutines: List<RoutineWithExercises> = emptyList(),
+    val suggestedRoutine: RoutineWithExercises? = null,
+    val isSuggestedScheduledToday: Boolean = false,
+    val isSuggestedDoneToday: Boolean = false,
+    val trainedToday: Boolean = false,
     val lastSession: WorkoutSessionWithDetails? = null,
     val lastSessionVolumeKg: Double = 0.0,
+    val lastSessionDaysAgo: Int? = null,
+    val lastDoneDaysByRoutineId: Map<String, Int> = emptyMap(),
     val weekStatus: List<WeekDayStatus> = emptyList(),
     val weekWorkoutCount: Int = 0,
     val currentStreak: Int = 0,
@@ -113,6 +120,55 @@ class TodayViewModel(
             0.0
         }
 
+        val trainedToday = activityByDay.containsKey(today)
+        val trainedTodayRoutineIds = completed
+            .filter { Instant.ofEpochMilli(it.session.startedAt).atZone(zone).toLocalDate() == today }
+            .mapNotNull { it.session.routineId }
+            .toSet()
+
+        val lastDoneDaysByRoutineId = buildMap {
+            completed.forEach { s ->
+                val rId = s.session.routineId ?: return@forEach
+                if (!containsKey(rId)) {
+                    val d = Instant.ofEpochMilli(s.session.startedAt).atZone(zone).toLocalDate()
+                    put(rId, ChronoUnit.DAYS.between(d, today).toInt().coerceAtLeast(0))
+                }
+            }
+        }
+        val lastSessionDaysAgo = last?.let {
+            val d = Instant.ofEpochMilli(it.session.startedAt).atZone(zone).toLocalDate()
+            ChronoUnit.DAYS.between(d, today).toInt().coerceAtLeast(0)
+        }
+
+        val mesoToday = MesocycleProgressionEngine.activeMesoToday(mesocycles, today, zone)
+        val mesoRoutine = mesoToday?.routineId?.let { rId ->
+            activeRoutines.firstOrNull { it.routine.id == rId }
+        }
+        val suggestedRoutine: RoutineWithExercises?
+        val isSuggestedScheduledToday: Boolean
+        when {
+            mesoRoutine != null -> {
+                suggestedRoutine = mesoRoutine
+                isSuggestedScheduledToday = true
+            }
+            scheduledToday.isNotEmpty() -> {
+                suggestedRoutine = scheduledToday.firstOrNull { it.routine.id !in trainedTodayRoutineIds }
+                    ?: scheduledToday.first()
+                isSuggestedScheduledToday = true
+            }
+            else -> {
+                val lastRoutineId = last?.session?.routineId
+                val lastIdx = activeRoutines.indexOfFirst { it.routine.id == lastRoutineId }
+                suggestedRoutine = if (lastIdx >= 0 && activeRoutines.size > 1) {
+                    activeRoutines[(lastIdx + 1) % activeRoutines.size]
+                } else {
+                    activeRoutines.firstOrNull()
+                }
+                isSuggestedScheduledToday = false
+            }
+        }
+        val isSuggestedDoneToday = suggestedRoutine != null && suggestedRoutine.routine.id in trainedTodayRoutineIds
+
         TodayUiState(
             isLoading = false,
             todayDate = today,
@@ -120,14 +176,20 @@ class TodayViewModel(
             scheduledTodayRoutines = scheduledToday,
             fallbackRoutines = fallback,
             allActiveRoutines = activeRoutines,
+            suggestedRoutine = suggestedRoutine,
+            isSuggestedScheduledToday = isSuggestedScheduledToday,
+            isSuggestedDoneToday = isSuggestedDoneToday,
+            trainedToday = trainedToday,
             lastSession = last,
             lastSessionVolumeKg = lastVol,
+            lastSessionDaysAgo = lastSessionDaysAgo,
+            lastDoneDaysByRoutineId = lastDoneDaysByRoutineId,
             weekStatus = weekList,
             weekWorkoutCount = weekCount,
             currentStreak = StatsEngine.currentStreak(activityByDay, today),
             totalRoutinesCount = routines.size,
             totalExercisesCount = exercises.size,
-            activeMesoToday = MesocycleProgressionEngine.activeMesoToday(mesocycles, today, zone),
+            activeMesoToday = mesoToday,
             settings = settings,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), TodayUiState())

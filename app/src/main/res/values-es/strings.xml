@@ -293,9 +293,21 @@
     <string name="home_create_routine">Crear rutina</string>
     <string name="home_empty_workout_short">Entreno vacío</string>
     <string name="home_active_block_header">BLOQUE ACTIVO · SEMANA %1$d/%2$d</string>
-    <string name="home_start_empty_workout">Empezar entreno vacío</string>
+    <string name="home_start_empty_workout">Entreno libre</string>
     <string name="home_routines_section">Rutinas</string>
+    <string name="home_routines_all">Todas</string>
     <string name="home_recent_section">Reciente</string>
+    <string name="home_last_workout_section">Último entreno</string>
+    <string name="home_done_today_badge">COMPLETADO HOY</string>
+    <string name="home_trained_today_next_badge">ENTRENADO HOY · SIGUIENTE</string>
+    <string name="home_last_done_today">Última vez hoy</string>
+    <string name="home_last_done_yesterday">Última vez ayer</string>
+    <string name="home_last_done_days_ago">Última vez hace %1$d días</string>
+    <string name="common_yesterday">Ayer</string>
+    <string name="common_days_ago">Hace %1$d días</string>
+    <string name="common_duration_less_min">&lt;1 min</string>
+    <string name="common_duration_min">%1$d min</string>
+    <string name="common_duration_hr_min">%1$dh %2$dm</string>
     <string name="home_start_routine_desc">Iniciar %1$s</string>
     <string name="home_open_last_session_desc">Abrir última sesión</string>
 
@@ -1481,4 +1493,44 @@
     <string name="home_stat_week">Esta semana</string>
     <string name="home_stat_streak">Racha (días)</string>
     <string name="home_stat_routines">Activas</string>
+
+    <!-- Rediseño del entreno activo -->
+    <string name="workout_details_short">RPE · Notas</string>
+    <string name="workout_set_pill_desc">Serie %1$d</string>
+    <string name="workout_set_of_total">Serie %1$d de %2$d</string>
+    <string name="workout_previous_label">Última vez</string>
+    <string name="workout_target_label">Objetivo</string>
+    <string name="workout_set_done_status">Serie completada</string>
+    <string name="workout_set_undo">Desmarcar</string>
+    <string name="workout_plates_short">Discos</string>
+    <string name="workout_exercise_menu_desc">Opciones del ejercicio</string>
+    <string name="workout_info_menu">Técnica e información</string>
+    <string name="workout_next_named_cta">Siguiente: %1$s</string>
+    <string name="workout_prev_short">Anterior</string>
+    <string name="workout_next_short">Siguiente</string>
+    <string name="workout_paused_banner">Entreno en pausa</string>
+    <string name="workout_all_exercises">Ejercicios</string>
+    <string name="workout_sets_progress">%1$d/%2$d series</string>
+    <string name="workout_next_set_label">Serie %1$d · %2$s</string>
+    <string name="workout_up_next">A continuación: %1$s</string>
+    <string name="workout_tip_banner">Ajusta peso y reps, y pulsa Completar abajo</string>
+    <string name="workout_tip_more">Ver guía</string>
+    <string name="workout_guide_menu">Cómo funciona</string>
+    <string name="workout_guide_title">Cómo funciona el entreno</string>
+    <string name="workout_guide_step1_title">Ajusta peso y repeticiones</string>
+    <string name="workout_guide_step1_body">Usa − y + o toca el número para escribirlo. Se rellenan con lo que hiciste la última vez.</string>
+    <string name="workout_guide_step2_title">Completa la serie</string>
+    <string name="workout_guide_step2_body">Al terminar la serie, pulsa el botón de abajo. Toca cualquier número de serie arriba para verla o editarla.</string>
+    <string name="workout_guide_step3_title">Descansa y repite</string>
+    <string name="workout_guide_step3_body">El temporizador de descanso empieza solo. Tócalo cuando quieras para ajustarlo o saltarlo.</string>
+    <string name="workout_guide_step4_title">Siguiente ejercicio y finalizar</string>
+    <string name="workout_guide_step4_body">Al completar todas las series, pasa al siguiente ejercicio con el botón o deslizando. Pulsa Finalizar para guardar el entreno.</string>
+    <string name="workout_guide_cta">Entendido</string>
+    <string name="rest_panel_title">Descanso</string>
+    <string name="rest_panel_paused_title">Descanso en pausa</string>
+    <string name="rest_panel_over_title">Descanso terminado</string>
+    <string name="rest_panel_skip_cta">Saltar descanso</string>
+    <string name="rest_panel_start_next">Empezar siguiente serie</string>
+    <string name="rest_panel_minus_desc">Quitar 15 segundos</string>
+    <string name="rest_panel_plus_desc">Añadir 15 segundos</string>
 </resources>

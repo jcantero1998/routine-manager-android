@@ -201,12 +201,12 @@ fun ExercisesScreen(
                     modifier = Modifier
                         .size(40.dp)
                         .clip(CircleShape)
-                        .background(c.accent),
+                        .background(c.inkPrimary),
                 ) {
                     Icon(
                         imageVector = Icons.Default.Add,
                         contentDescription = stringResource(R.string.exercises_new_desc),
-                        tint = c.onAccent,
+                        tint = c.canvas,
                     )
                 }
             }
@@ -346,100 +346,73 @@ fun ExercisesScreen(
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 28.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 itemsIndexed(state.items, key = { _, it -> it.exercise.id }) { _, item ->
                     val ex = item.exercise
                     val isSelected = ex.id in bulkSelectedIds
-                    ForgeSurface(
-                        onClick = {
-                            if (selectionMode) {
-                                bulkSelectedIds = if (isSelected) bulkSelectedIds - ex.id else bulkSelectedIds + ex.id
-                            } else {
-                                onOpenExercise(ex.id)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                if (selectionMode) {
+                                    bulkSelectedIds = if (isSelected) bulkSelectedIds - ex.id else bulkSelectedIds + ex.id
+                                } else {
+                                    onOpenExercise(ex.id)
+                                }
                             }
-                        },
-                        containerColor = c.surfaceSheet,
-                        cornerRadius = 18.dp,
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 14.dp),
-                        modifier = Modifier.fillMaxWidth(),
+                            .padding(vertical = 15.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            if (selectionMode) {
-                                Checkbox(
-                                    checked = isSelected,
-                                    onCheckedChange = { checked ->
-                                        bulkSelectedIds = if (checked) bulkSelectedIds + ex.id else bulkSelectedIds - ex.id
-                                    },
-                                )
-                                Spacer(Modifier.width(6.dp))
-                            } else {
-                                Box(
-                                    modifier = Modifier
-                                        .size(38.dp)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(if (ex.isArchived) c.surfaceSubtle else c.accentTint),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.FitnessCenter,
-                                        contentDescription = null,
-                                        tint = if (ex.isArchived) c.inkMuted else c.accent,
-                                        modifier = Modifier.size(18.dp),
-                                    )
+                        if (selectionMode) {
+                            Checkbox(
+                                checked = isSelected,
+                                onCheckedChange = { checked ->
+                                    bulkSelectedIds = if (checked) bulkSelectedIds + ex.id else bulkSelectedIds - ex.id
+                                },
+                            )
+                            Spacer(Modifier.width(6.dp))
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = ex.name,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (ex.isArchived) c.inkMuted else c.inkPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Spacer(Modifier.height(3.dp))
+                            val meta = buildList {
+                                if (ex.muscleGroups.isNotEmpty()) {
+                                    add(ex.muscleGroups.take(2).map { it.localizedLabel() }.joinToString(", "))
                                 }
-                                Spacer(Modifier.width(12.dp))
-                            }
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = ex.name,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = if (ex.isArchived) c.inkMuted else c.inkPrimary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                Spacer(Modifier.height(3.dp))
-                                val meta = buildList {
-                                    if (ex.muscleGroups.isNotEmpty()) {
-                                        add(ex.muscleGroups.take(2).map { it.localizedLabel() }.joinToString(", "))
-                                    }
-                                    if (ex.equipment.isNotEmpty()) {
-                                        add(ex.equipment.first().localizedLabel())
-                                    }
-                                    if (ex.isArchived) add(stringResource(R.string.common_archived))
-                                }.joinToString(" · ")
-                                Text(
-                                    text = meta.ifEmpty { ex.kind.localizedShortLabel() },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = c.inkSecondary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
+                                if (ex.equipment.isNotEmpty()) {
+                                    add(ex.equipment.first().localizedLabel())
+                                }
+                                if (ex.isArchived) add(stringResource(R.string.common_archived))
+                            }.joinToString(" · ")
+                            Text(
+                                text = meta.ifEmpty { ex.kind.localizedShortLabel() },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = c.inkSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
 
-                            val best = item.bestRecord
-                            if (best != null) {
-                                Spacer(Modifier.width(10.dp))
-                                Surface(
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = c.accentTint,
-                                ) {
-                                    Text(
-                                        text = item.bestMetric.localizedValue(best.value, state.settings.weightUnit),
-                                        style = ForgeNumericStyles.metricSmall,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = c.onAccentTint,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                                    )
-                                }
-                            }
+                        val best = item.bestRecord
+                        if (best != null) {
+                            Spacer(Modifier.width(12.dp))
+                            Text(
+                                text = item.bestMetric.localizedValue(best.value, state.settings.weightUnit),
+                                style = ForgeNumericStyles.metricSmall,
+                                fontWeight = FontWeight.Medium,
+                                color = c.inkSecondary,
+                            )
                         }
                     }
+                    ForgeHairline()
                 }
             }
         }

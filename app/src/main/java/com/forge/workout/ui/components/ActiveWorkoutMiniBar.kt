@@ -71,8 +71,8 @@ fun ActiveWorkoutMiniBar(
             .clip(RoundedCornerShape(18.dp))
             .clickable(onClick = onResumeClick),
         shape = RoundedCornerShape(18.dp),
-        color = c.surfaceSheet,
-        shadowElevation = 2.dp,
+        color = c.surfaceSubtle,
+        shadowElevation = 0.dp,
     ) {
         Row(
             modifier = Modifier
@@ -104,9 +104,9 @@ fun ActiveWorkoutMiniBar(
                         overflow = TextOverflow.Ellipsis,
                     )
                     val pausedSuffix = if (sessionDetails.session.status == SessionStatus.PAUSED) {
-                        stringResource(R.string.minibar_paused_suffix)
+                        " " + stringResource(R.string.minibar_paused_suffix).trimStart()
                     } else ""
-                    val setsSuffix = stringResource(R.string.minibar_sets_progress, completedSets, totalSets)
+                    val setsSuffix = " " + stringResource(R.string.minibar_sets_progress, completedSets, totalSets).trimStart()
                     val subtitle = UnitConverter.formatDurationMs(netMs) + pausedSuffix + setsSuffix
                     Text(
                         text = subtitle,
@@ -151,22 +151,19 @@ fun ActiveWorkoutMiniBar(
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(percent = 50))
-                    .background(c.accent)
-                    .padding(horizontal = 12.dp, vertical = 7.dp),
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
             ) {
                 Text(
                     text = stringResource(R.string.common_resume),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = c.onAccent,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = c.accent,
                 )
                 Spacer(Modifier.width(4.dp))
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                     contentDescription = stringResource(R.string.minibar_resume_desc),
-                    tint = c.onAccent,
-                    modifier = Modifier.size(14.dp),
+                    tint = c.accent,
+                    modifier = Modifier.size(15.dp),
                 )
             }
         }

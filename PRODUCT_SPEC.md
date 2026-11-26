@@ -1,3 +1,5 @@
+> **Historical Note (v1 Baseline):** This document captures the initial v1 product audit and "Precision Atelier" visual exploration. For the current UI design system, UX flows, and implemented feature/schema status, see [DESIGN_SYSTEM.md](./DESIGN_SYSTEM.md), [UX_REDESIGN.md](./UX_REDESIGN.md), and [FEATURE_PARITY_MATRIX.md](./FEATURE_PARITY_MATRIX.md).
+
 # Forge — Product Specification & Functional Analysis of SetCounter
 
 ## 1. Executive Summary

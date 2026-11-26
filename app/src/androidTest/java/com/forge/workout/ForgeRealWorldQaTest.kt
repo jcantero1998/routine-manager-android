@@ -273,10 +273,10 @@ class ForgeRealWorldQaTest {
             composeRule.onAllNodesWithContentDescription("WEIGHT (KG) input").fetchSemanticsNodes().isNotEmpty()
         }
 
-        // Type weight and reps cleanly and tap Complete set immediately without dismissing focus/keyboard
+        // Type weight and reps cleanly and tap Complete Set 1 immediately without dismissing focus/keyboard
         composeRule.onNodeWithContentDescription("WEIGHT (KG) input").performTextReplacement("92.5")
         composeRule.onNodeWithContentDescription("REPS input").performTextReplacement("6")
-        composeRule.onNodeWithContentDescription("Complete set").performClick()
+        composeRule.onNodeWithText("Complete Set 1").performClick()
 
         composeRule.waitUntil(5_000) {
             runBlocking {

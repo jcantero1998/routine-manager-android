@@ -83,7 +83,7 @@ private val ForgeShapes = Shapes(
 @Composable
 fun ForgeTheme(
     themeMode: ThemeMode = ThemeMode.SYSTEM,
-    themeColor: ThemeColor = ThemeColor.VIBRANT,
+    themeColor: ThemeColor = ThemeColor.COBALT,
     content: @Composable () -> Unit,
 ) {
     val darkTheme = when (themeMode) {

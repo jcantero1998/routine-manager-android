@@ -1,3 +1,5 @@
+> **Historical Note (v1 Schema Baseline):** This document covers the initial Room `version = 1` schema. The database has since migrated to Room `version = 3` (adding `mesocycles`, mesocycle session columns, `sync_outbox`, `sync_tombstones`, `sync_cursors`, and `user_profiles`); see `ForgeDatabase.kt` and `SyncEntities.kt` for the current schema.
+
 # Forge — Domain Model, Database Schema & Backup Specification
 
 ## 1. Architecture & Persistence Strategy

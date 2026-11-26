@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -42,7 +43,7 @@ data class ActiveWorkoutUiState(
     val sessionDetails: WorkoutSessionWithDetails? = null,
     val currentEntryIndex: Int = 0,
     val restState: ActiveRestTimerState = ActiveRestTimerState(),
-    val isRestCollapsed: Boolean = false,
+    val isRestCollapsed: Boolean = true,
     val settings: AppSettings = AppSettings(),
     val catalogExercises: List<Exercise> = emptyList(),
     val completedSessions: List<WorkoutSessionWithDetails> = emptyList(),
@@ -59,7 +60,7 @@ class ActiveWorkoutViewModel(
 ) : ViewModel() {
 
     private val currentEntryIndexState = MutableStateFlow(0)
-    private val restCollapsedState = MutableStateFlow(false)
+    private val restCollapsedState = MutableStateFlow(true)
     private val tickerMsState = MutableStateFlow(System.currentTimeMillis())
 
     private val _autoOpenSetIds = MutableSharedFlow<String>(extraBufferCapacity = 4)
@@ -141,7 +142,7 @@ class ActiveWorkoutViewModel(
 
         if (rest.isActive && rest.startedAtEpochMs != lastRestStartedAt) {
             lastRestStartedAt = rest.startedAtEpochMs
-            restCollapsedState.value = false
+            restCollapsedState.value = true
         }
 
         val clampedIndex = if (active == null || active.entries.isEmpty()) {
@@ -167,6 +168,15 @@ class ActiveWorkoutViewModel(
             nowEpochMs = flags.nowMs,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), ActiveWorkoutUiState())
+
+    /** `null` while loading so the first-run tip never flashes for returning users. */
+    val workoutGuideSeen: StateFlow<Boolean?> = container.settingsRepository.workoutGuideSeenFlow
+        .map<Boolean, Boolean?> { it }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    fun markWorkoutGuideSeen() {
+        viewModelScope.launch { container.settingsRepository.setWorkoutGuideSeen(true) }
+    }
 
     fun selectEntry(index: Int) {
         val count = uiState.value.sessionDetails?.entries?.size ?: return
@@ -230,6 +240,19 @@ class ActiveWorkoutViewModel(
                 container.alertPlayer.playTapHaptic(settings.vibrationEnabled)
                 if (settings.autoOpenSetDialog && !wasCompleted && outcome.updatedSet.isCompleted) {
                     _autoOpenSetIds.tryEmit(set.id)
+                }
+
+                if (!wasCompleted && outcome.updatedSet.isCompleted) {
+                    val curIdx = currentEntryIndexState.value
+                    val entryAllDone = entryWithSets.sets.all { it.id == set.id || it.isCompleted }
+                    if (entryAllDone) {
+                        val nextPendingIdx = active.entries.indices.firstOrNull { idx ->
+                            idx > curIdx && active.entries[idx].sets.any { s -> !s.isCompleted }
+                        }
+                        if (nextPendingIdx != null) {
+                            currentEntryIndexState.value = nextPendingIdx
+                        }
+                    }
                 }
 
                 val restSec = outcome.startRestSeconds

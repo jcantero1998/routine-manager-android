@@ -168,25 +168,35 @@ class ForgeAcceptanceScenariosTest {
 
         composeRule.onNodeWithText("Complete Set 1").performClick()
         composeRule.waitUntil(5_000) {
-            composeRule.onAllNodesWithText("REST TIMER").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText("Rest").fetchSemanticsNodes().isNotEmpty() &&
+                composeRule.onAllNodesWithText("Barbell Row").fetchSemanticsNodes().isNotEmpty()
         }
 
-        composeRule.onNodeWithText("REST TIMER").assertIsDisplayed()
-        composeRule.onNodeWithText("Pause").performClick()
+        // Completing the final set of Exercise 1 automatically advances to Exercise 2 while resting
+        composeRule.onNodeWithText("Barbell Row").assertIsDisplayed()
+        composeRule.onNodeWithText("Rest").assertIsDisplayed()
+        // Expand collapsed rest bar to access controls
+        composeRule.onNodeWithText("Rest").performClick()
         composeRule.waitUntil(5_000) {
-            composeRule.onAllNodesWithText("REST PAUSED").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithContentDescription("Pause").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithText("REST PAUSED").assertIsDisplayed()
-        composeRule.onNodeWithText("Resume").performClick()
+        composeRule.onNodeWithContentDescription("Pause").performClick()
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText("Rest paused").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Rest paused").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Resume").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("+15s").performClick()
-        composeRule.onNodeWithText("-15s").performClick()
+        composeRule.onNodeWithContentDescription("Add 15 seconds").performClick()
+        composeRule.onNodeWithContentDescription("Remove 15 seconds").performClick()
         composeRule.onNodeWithText("Skip").performClick()
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithText("Next Exercise").performClick()
-        composeRule.waitForIdle()
         composeRule.onNodeWithText("Complete Set 1").performClick()
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText("Rest").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Rest").performClick()
         composeRule.waitUntil(5_000) {
             composeRule.onAllNodesWithText("Skip").fetchSemanticsNodes().isNotEmpty()
         }
@@ -205,6 +215,13 @@ class ForgeAcceptanceScenariosTest {
                 composeRule.onAllNodesWithText("Upper Body Strength").fetchSemanticsNodes().size >= 2
         }
         composeRule.onAllNodesWithText("Upper Body Strength").onLast().assertIsDisplayed()
+
+        // Returning to Home after saving must not restore Workout Complete or stay stuck on Progress
+        composeRule.onNodeWithContentDescription("Home").performClick()
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText("Start Workout").fetchSemanticsNodes().isNotEmpty()
+        }
+        assertTrue(composeRule.onAllNodesWithText("Workout Complete").fetchSemanticsNodes().isEmpty())
     }
 
     @Test

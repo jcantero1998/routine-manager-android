@@ -1,3 +1,5 @@
+> **Historical Note (v1 Baseline):** This document describes the initial v1 navigation and screen flows (`Today | Library | History | Progress` and Precision Atelier styling). For current Warm Monolith flows, see [UX_REDESIGN.md](./UX_REDESIGN.md) and [TESTING_GUIDE.md](./TESTING_GUIDE.md).
+
 # Forge — Information Architecture & User Flows
 
 ## 1. Navigation Architecture

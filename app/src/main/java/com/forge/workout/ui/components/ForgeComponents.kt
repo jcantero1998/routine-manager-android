@@ -71,15 +71,15 @@ import com.forge.workout.ui.theme.ForgeNumericStyles
 import com.forge.workout.ui.theme.ForgeThemeTokens
 
 /**
- * Elevated athletic card container with crisp border and subtle shadow depth.
+ * Borderless Warm Monolith tonal well for focal spotlights and elevated sheets.
  */
 @Composable
 fun ForgeSurface(
     modifier: Modifier = Modifier,
     containerColor: Color = ForgeThemeTokens.colors.surfaceSubtle,
-    borderColor: Color = ForgeThemeTokens.colors.cardBorder,
-    cornerRadius: Dp = 20.dp,
-    elevation: Dp = if (ForgeThemeTokens.colors.isDark) 0.dp else 1.dp,
+    borderColor: Color? = null,
+    cornerRadius: Dp = 22.dp,
+    elevation: Dp = 0.dp,
     onClick: (() -> Unit)? = null,
     contentPadding: PaddingValues = PaddingValues(18.dp),
     content: @Composable ColumnScope.() -> Unit,
@@ -91,7 +91,7 @@ fun ForgeSurface(
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
         shape = shape,
         color = containerColor,
-        border = BorderStroke(1.dp, borderColor),
+        border = borderColor?.let { BorderStroke(1.dp, it) },
         shadowElevation = elevation,
         tonalElevation = 0.dp,
     ) {
@@ -103,7 +103,7 @@ fun ForgeSurface(
 }
 
 /**
- * Rich diagonal gradient hero container for the Home spotlight and primary focus zones.
+ * Calm, borderless Warm Monolith focal container for the Home spotlight and primary onboarding hero.
  */
 @Composable
 fun ForgeHeroCard(
@@ -115,22 +115,18 @@ fun ForgeHeroCard(
 ) {
     val c = ForgeThemeTokens.colors
     val shape = RoundedCornerShape(cornerRadius)
-    val gradient = Brush.linearGradient(
-        colors = listOf(c.heroStart, c.heroEnd),
-    )
     Surface(
         modifier = modifier
             .clip(shape)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
         shape = shape,
-        color = Color.Transparent,
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
-        shadowElevation = if (c.isDark) 2.dp else 6.dp,
+        color = c.surfaceSubtle,
+        border = null,
+        shadowElevation = 0.dp,
+        tonalElevation = 0.dp,
     ) {
         Column(
-            modifier = Modifier
-                .background(gradient)
-                .padding(contentPadding),
+            modifier = Modifier.padding(contentPadding),
             content = content,
         )
     }
@@ -198,27 +194,15 @@ fun ForgeAccentButton(
     icon: ImageVector? = null,
 ) {
     val c = ForgeThemeTokens.colors
-    val shape = RoundedCornerShape(percent = 50)
-    val bgModifier = if (enabled) {
-        Modifier.background(
-            brush = Brush.horizontalGradient(listOf(c.heroStart, c.accent)),
-            shape = shape,
-        )
-    } else {
-        Modifier.background(c.surfaceSubtle, shape)
-    }
     Button(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier
-            .heightIn(min = 54.dp)
-            .clip(shape)
-            .then(bgModifier),
-        shape = shape,
+        modifier = modifier.heightIn(min = 54.dp),
+        shape = RoundedCornerShape(percent = 50),
         colors = ButtonDefaults.buttonColors(
-            containerColor = Color.Transparent,
-            contentColor = Color.White,
-            disabledContainerColor = Color.Transparent,
+            containerColor = c.accent,
+            contentColor = c.onAccent,
+            disabledContainerColor = c.surfaceSubtle,
             disabledContentColor = c.inkMuted,
         ),
         elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp),
@@ -322,7 +306,17 @@ fun ForgeSearchBar(
         },
         singleLine = true,
         shape = RoundedCornerShape(16.dp),
-        colors = forgeFieldColors(),
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedContainerColor = c.surfaceSubtle,
+            unfocusedContainerColor = c.surfaceSubtle,
+            focusedBorderColor = c.accent.copy(alpha = 0.35f),
+            unfocusedBorderColor = Color.Transparent,
+            cursorColor = c.accent,
+            focusedTextColor = c.inkPrimary,
+            unfocusedTextColor = c.inkPrimary,
+            focusedLabelColor = c.accent,
+            unfocusedLabelColor = c.inkSecondary,
+        ),
         modifier = modifier,
     )
 }
@@ -368,23 +362,11 @@ fun ForgeSectionLabel(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Box(
-                modifier = Modifier
-                    .width(3.dp)
-                    .height(13.dp)
-                    .clip(RoundedCornerShape(percent = 50))
-                    .background(c.accent),
-            )
-            Text(
-                text = title.uppercase(LocalAppLocale.current),
-                style = MaterialTheme.typography.labelSmall,
-                color = c.inkSecondary,
-            )
-        }
+        Text(
+            text = title.uppercase(LocalAppLocale.current),
+            style = MaterialTheme.typography.labelSmall,
+            color = c.inkMuted,
+        )
         if (actionLabel != null && onActionClick != null) {
             Text(
                 text = actionLabel,
@@ -460,17 +442,14 @@ fun ForgeTonalChip(
             .clip(RoundedCornerShape(percent = 50))
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(percent = 50),
-        color = if (selected) c.accentTint else c.surfaceSheet,
-        border = BorderStroke(
-            width = 1.dp,
-            color = if (selected) c.accent.copy(alpha = 0.45f) else c.cardBorder,
-        ),
+        color = if (selected) c.accentTint else c.surfaceSubtle,
+        border = null,
     ) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-            color = if (selected) c.accent else c.inkSecondary,
+            color = if (selected) c.onAccentTint else c.inkSecondary,
             maxLines = 1,
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
         )

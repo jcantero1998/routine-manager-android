@@ -1,3 +1,5 @@
+> **Historical Note (v1 Baseline):** This document records the initial Phase 0–5 implementation schedule (AGP 8.5, Room v1, Precision Atelier). The project now uses Room v3, Warm Monolith UI, and full feature parity documented in [FEATURE_PARITY_MATRIX.md](./FEATURE_PARITY_MATRIX.md) and [DESIGN_SYSTEM.md](./DESIGN_SYSTEM.md).
+
 # Forge — Phased Implementation Plan
 
 ## 1. Environment & Project Structure

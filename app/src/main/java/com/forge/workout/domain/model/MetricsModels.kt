@@ -93,7 +93,7 @@ enum class ThemeColor {
 @Serializable
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
-    val themeColor: ThemeColor = ThemeColor.VIBRANT,
+    val themeColor: ThemeColor = ThemeColor.COBALT,
     val language: AppLanguage = AppLanguage.SYSTEM,
     val weightUnit: WeightUnit = WeightUnit.KG,
     val defaultBarbellKg: Double = 20.0,

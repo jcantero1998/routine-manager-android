@@ -262,7 +262,7 @@ fun ForgeAppShell(
                 "dashboard" -> navController.navigate(ForgeRoutes.HOME) {
                     popUpTo(navController.graph.findStartDestination().id) { saveState = true }
                     launchSingleTop = true
-                    restoreState = true
+                    restoreState = false
                 }
                 "routines" -> navController.navigate(ForgeRoutes.ROUTINES) {
                     popUpTo(navController.graph.findStartDestination().id) { saveState = true }
@@ -313,7 +313,7 @@ fun ForgeAppShell(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(c.surfaceSheet)
+                        .background(c.canvas)
                         .navigationBarsPadding(),
                 ) {
                     if (activeSession != null) {
@@ -327,7 +327,7 @@ fun ForgeAppShell(
                             },
                         )
                     }
-                    ForgeHairline(color = c.cardBorder)
+                    ForgeHairline(color = c.hairline)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -352,29 +352,21 @@ fun ForgeAppShell(
                                                     saveState = true
                                                 }
                                                 launchSingleTop = true
-                                                restoreState = true
+                                                restoreState = tab.route != ForgeRoutes.COACH_CLIENTS
                                             }
                                         }
-                                        .padding(vertical = 6.dp),
+                                        .padding(vertical = 8.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.Center,
                                 ) {
                                     val tabLabel = tab.localizedLabel()
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(percent = 50))
-                                            .background(if (selected) c.accentTint else c.surfaceSheet)
-                                            .padding(horizontal = 14.dp, vertical = 4.dp),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Icon(
-                                            imageVector = tab.icon,
-                                            contentDescription = tabLabel,
-                                            tint = if (selected) c.accent else c.inkMuted,
-                                            modifier = Modifier.size(21.dp),
-                                        )
-                                    }
-                                    Spacer(Modifier.height(2.dp))
+                                    Icon(
+                                        imageVector = tab.icon,
+                                        contentDescription = tabLabel,
+                                        tint = if (selected) c.accent else c.inkMuted,
+                                        modifier = Modifier.size(22.dp),
+                                    )
+                                    Spacer(Modifier.height(3.dp))
                                     Text(
                                         text = tabLabel,
                                         fontSize = 11.sp,
@@ -401,29 +393,21 @@ fun ForgeAppShell(
                                                     saveState = true
                                                 }
                                                 launchSingleTop = true
-                                                restoreState = true
+                                                restoreState = tab.route != ForgeRoutes.HOME
                                             }
                                         }
-                                        .padding(vertical = 6.dp),
+                                        .padding(vertical = 8.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.Center,
                                 ) {
                                     val tabLabel = tab.localizedLabel()
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(percent = 50))
-                                            .background(if (selected) c.accentTint else c.surfaceSheet)
-                                            .padding(horizontal = 14.dp, vertical = 4.dp),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Icon(
-                                            imageVector = tab.icon,
-                                            contentDescription = tabLabel,
-                                            tint = if (selected) c.accent else c.inkMuted,
-                                            modifier = Modifier.size(21.dp),
-                                        )
-                                    }
-                                    Spacer(Modifier.height(2.dp))
+                                    Icon(
+                                        imageVector = tab.icon,
+                                        contentDescription = tabLabel,
+                                        tint = if (selected) c.accent else c.inkMuted,
+                                        modifier = Modifier.size(22.dp),
+                                    )
+                                    Spacer(Modifier.height(3.dp))
                                     Text(
                                         text = tabLabel,
                                         fontSize = 11.sp,
@@ -666,7 +650,9 @@ fun ForgeAppShell(
                     onDone = {
                         progressSelectedSegment = 0
                         navController.navigate(ForgeRoutes.PROGRESS) {
-                            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                            popUpTo(navController.graph.findStartDestination().id) {
+                                saveState = false
+                            }
                             launchSingleTop = true
                         }
                     },
