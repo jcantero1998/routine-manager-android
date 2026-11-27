@@ -14,6 +14,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
+import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
 enum class BestMetric(val label: String) {
@@ -524,6 +525,67 @@ object StatsEngine {
                     share = count.toFloat() / maxSets.toFloat(),
                 )
             }
+    }
+
+    data class VolumeDelta(
+        val deltaKg: Double,
+        val percentChange: Int,
+    )
+
+    fun muscleFocusForSession(
+        session: WorkoutSessionWithDetails,
+        exercisesById: Map<String, Exercise>,
+        limit: Int = 5,
+    ): List<MuscleFocusSummary> {
+        val counts = mutableMapOf<MuscleGroup, Int>()
+        for (entry in session.entries) {
+            val completedWorking = entry.sets.count { it.isCompleted && it.setType.countsForStats }
+            if (completedWorking == 0) continue
+            val primary = exercisesById[entry.entry.exerciseId]?.muscleGroups?.firstOrNull() ?: continue
+            counts[primary] = (counts[primary] ?: 0) + completedWorking
+        }
+        val maxSets = counts.values.maxOrNull()?.coerceAtLeast(1) ?: 1
+        return counts.entries
+            .sortedByDescending { it.value }
+            .take(limit)
+            .map { (muscle, count) ->
+                MuscleFocusSummary(
+                    muscle = muscle,
+                    setCount = count,
+                    share = count.toFloat() / maxSets.toFloat(),
+                )
+            }
+    }
+
+    fun previousRoutineVolumeDelta(
+        target: WorkoutSessionWithDetails,
+        allCompletedSessions: List<WorkoutSessionWithDetails>,
+        exercisesById: Map<String, Exercise>,
+        settings: AppSettings,
+        latestBodyweightKg: Double?,
+    ): VolumeDelta? {
+        val routineId = target.session.routineId?.takeIf { it.isNotBlank() } ?: return null
+        val prevSession = allCompletedSessions
+            .filter {
+                it.session.id != target.session.id &&
+                    it.session.status == SessionStatus.COMPLETED &&
+                    it.session.routineId == routineId &&
+                    it.session.startedAt < target.session.startedAt
+            }
+            .maxByOrNull { it.session.startedAt }
+            ?: return null
+
+        val currentVol = volumeOfSession(target) { entry ->
+            normalizationForEntry(entry, exercisesById, settings, latestBodyweightKg)
+        }
+        val prevVol = volumeOfSession(prevSession) { entry ->
+            normalizationForEntry(entry, exercisesById, settings, latestBodyweightKg)
+        }
+        if (currentVol <= 0.0 || prevVol <= 0.0) return null
+
+        val delta = currentVol - prevVol
+        val pct = ((delta / prevVol) * 100.0).roundToInt()
+        return VolumeDelta(deltaKg = delta, percentChange = pct)
     }
 
     fun recentPrs(

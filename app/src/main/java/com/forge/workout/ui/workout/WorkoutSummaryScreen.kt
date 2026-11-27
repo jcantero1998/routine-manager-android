@@ -2,7 +2,9 @@ package com.forge.workout.ui.workout
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,22 +12,29 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -40,25 +49,45 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.forge.workout.R
 import com.forge.workout.di.AppContainer
 import com.forge.workout.domain.model.AppSettings
+import com.forge.workout.domain.model.Exercise
+import com.forge.workout.domain.model.ExerciseKind
+import com.forge.workout.domain.model.LoggedSet
+import com.forge.workout.domain.model.SessionEntryWithSets
+import com.forge.workout.domain.model.SetType
+import com.forge.workout.domain.model.WeightUnit
+import com.forge.workout.domain.stats.PrAchievement
 import com.forge.workout.domain.stats.StatsEngine
 import com.forge.workout.domain.util.UnitConverter
 import com.forge.workout.ui.components.ForgeHairline
+import com.forge.workout.ui.components.ForgeHeroCard
 import com.forge.workout.ui.components.ForgePrimaryButton
 import com.forge.workout.ui.components.ForgeSectionLabel
+import com.forge.workout.ui.components.ForgeSurface
 import com.forge.workout.ui.components.ForgeTonalChip
 import com.forge.workout.ui.components.forgeFieldColors
+import com.forge.workout.ui.i18n.LocalAppLocale
+import com.forge.workout.ui.i18n.localizeTargetSummary
 import com.forge.workout.ui.i18n.localizedLabel
 import com.forge.workout.ui.i18n.localizedPluralsSets
 import com.forge.workout.ui.i18n.localizedValue
 import com.forge.workout.ui.theme.ForgeNumericStyles
 import com.forge.workout.ui.theme.ForgeThemeTokens
+import java.time.DayOfWeek
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.temporal.TemporalAdjusters
+import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -97,6 +126,8 @@ fun WorkoutSummaryScreen(
     var cooldownNotes by remember { mutableStateOf("") }
     var recordCooldown by remember { mutableStateOf(false) }
     var isSaving by remember { mutableStateOf(false) }
+    var expandedEntryIds by remember(details.session.id) { mutableStateOf(emptySet<String>()) }
+    var showShareSheet by remember { mutableStateOf(false) }
 
     LaunchedEffect(cooldownExpanded, recordCooldown) {
         if ((cooldownExpanded || recordCooldown) && cooldownStartMs == null) {
@@ -119,6 +150,16 @@ fun WorkoutSummaryScreen(
         }
     }
 
+    val volumeDelta = remember(details, allSessions, exercisesById, settings, latestBw) {
+        StatsEngine.previousRoutineVolumeDelta(
+            target = details,
+            allCompletedSessions = allSessions,
+            exercisesById = exercisesById,
+            settings = settings,
+            latestBodyweightKg = latestBw,
+        )
+    }
+
     val prs = remember(details, allSessions, exercisesById, settings, latestBw) {
         StatsEngine.prsAchievedInSession(
             target = details,
@@ -128,6 +169,47 @@ fun WorkoutSummaryScreen(
             latestBodyweightKg = latestBw,
         )
     }
+    val prsByExerciseId = remember(prs) { prs.associateBy { it.exerciseId } }
+    val prSetIds = remember(details, allSessions, exercisesById, settings, latestBw) {
+        StatsEngine.prSetIdsForSession(
+            target = details,
+            allCompletedSessions = allSessions,
+            exercisesById = exercisesById,
+            settings = settings,
+            latestBodyweightKg = latestBw,
+        )
+    }
+
+    val muscleFocus = remember(details, exercisesById) {
+        StatsEngine.muscleFocusForSession(details, exercisesById, limit = 6)
+    }
+
+    val totalCompletedReps = remember(details) {
+        details.entries.sumOf { entry ->
+            entry.sets
+                .filter { it.isCompleted && it.setType.countsForStats }
+                .sumOf { it.reps ?: 0 }
+        }
+    }
+
+    val sessionNumberAndWeek = remember(details, allSessions, settings.firstDayOfWeek) {
+        val uniqueSessions = (allSessions.map { it.session } + details.session).distinctBy { it.id }
+        val zone = ZoneId.systemDefault()
+        val firstDay = DayOfWeek.of(settings.firstDayOfWeek.coerceIn(1, 7))
+        val targetDate = Instant.ofEpochMilli(details.session.startedAt).atZone(zone).toLocalDate()
+        val weekStart = targetDate.with(TemporalAdjusters.previousOrSame(firstDay))
+        val weekEnd = weekStart.plusDays(6)
+        val weekCount = uniqueSessions.count { s ->
+            val d = Instant.ofEpochMilli(s.startedAt).atZone(zone).toLocalDate()
+            !d.isBefore(weekStart) && !d.isAfter(weekEnd)
+        }
+        uniqueSessions.size to weekCount.coerceAtLeast(1)
+    }
+
+    val emptyWorkoutLabel = stringResource(R.string.common_empty_workout)
+    val routineDisplayName = details.session.routineNameSnapshot.ifBlank { emptyWorkoutLabel }
+    val durationFormatted = UnitConverter.formatDurationMs(details.session.netDurationMs())
+    val shareHeaderText = stringResource(R.string.summary_share_header, routineDisplayName)
 
     val cooldownElapsedMs = cooldownStartMs?.let { (cooldownNow - it).coerceAtLeast(0L) } ?: 0L
     val cooldownTags = listOf(
@@ -188,118 +270,344 @@ fun WorkoutSummaryScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp),
         ) {
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(14.dp))
 
-            Icon(
-                imageVector = Icons.Default.Check,
-                contentDescription = null,
-                tint = c.accent,
-                modifier = Modifier.size(30.dp),
-            )
-            Spacer(Modifier.height(10.dp))
-            Text(
-                text = stringResource(R.string.summary_complete_badge),
-                style = MaterialTheme.typography.displaySmall,
-                color = c.inkPrimary,
-            )
-            Spacer(Modifier.height(4.dp))
-            val emptyWorkoutLabel = stringResource(R.string.common_empty_workout)
-            Text(
-                text = details.session.routineNameSnapshot.ifBlank { emptyWorkoutLabel },
-                style = MaterialTheme.typography.titleMedium,
-                color = c.inkSecondary,
-            )
-
-            Spacer(Modifier.height(24.dp))
-            ForgeHairline()
-            Spacer(Modifier.height(18.dp))
-
-            // Borderless 3-column typographic metric strip
+            // Top celebratory badge + share trigger
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                SummaryStatColumn(
-                    label = stringResource(R.string.summary_stat_duration),
-                    value = UnitConverter.formatDurationMs(details.session.netDurationMs()),
-                    modifier = Modifier.weight(1f),
-                )
-                SummaryStatColumn(
-                    label = stringResource(R.string.summary_stat_sets),
-                    value = "${details.totalCompletedSets}/${details.totalSets}",
-                    modifier = Modifier.weight(1f),
-                )
-                if (totalVolumeKg > 0.0) {
-                    SummaryStatColumn(
-                        label = stringResource(R.string.summary_stat_volume),
-                        value = UnitConverter.formatVolume(totalVolumeKg, settings.weightUnit),
-                        modifier = Modifier.weight(1f),
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(c.accentTint),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = if (prs.isNotEmpty()) Icons.Outlined.EmojiEvents else Icons.Default.Check,
+                        contentDescription = null,
+                        tint = c.accent,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+                IconButton(
+                    onClick = { showShareSheet = true },
+                    modifier = Modifier.size(44.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Share,
+                        contentDescription = stringResource(R.string.summary_share_desc),
+                        tint = c.inkSecondary,
                     )
                 }
             }
 
-            Spacer(Modifier.height(18.dp))
-            ForgeHairline()
+            Spacer(Modifier.height(14.dp))
 
+            // 1. Focal Summary Hero Card
+            ForgeHeroCard(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = stringResource(
+                        R.string.summary_session_context,
+                        sessionNumberAndWeek.first,
+                        sessionNumberAndWeek.second,
+                    ).uppercase(),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = c.accent,
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = stringResource(R.string.summary_complete_badge),
+                    style = MaterialTheme.typography.displaySmall,
+                    color = c.inkPrimary,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = routineDisplayName,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = c.inkSecondary,
+                )
+
+                Spacer(Modifier.height(18.dp))
+                ForgeHairline()
+                Spacer(Modifier.height(16.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    SummaryStatColumn(
+                        label = stringResource(R.string.summary_stat_duration),
+                        value = durationFormatted,
+                        modifier = Modifier.weight(1f),
+                    )
+                    SummaryStatColumn(
+                        label = stringResource(R.string.summary_stat_sets),
+                        value = "${details.totalCompletedSets}/${details.totalSets}",
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+
+                if (totalVolumeKg > 0.0 || totalCompletedReps > 0 || prs.isNotEmpty()) {
+                    Spacer(Modifier.height(16.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        if (totalVolumeKg > 0.0) {
+                            val deltaText = volumeDelta?.let { vd ->
+                                val sign = if (vd.deltaKg >= 0.0) "+" else "-"
+                                val formattedDelta = UnitConverter.formatVolume(abs(vd.deltaKg), settings.weightUnit)
+                                val pctText = if (vd.percentChange >= 0) "+${vd.percentChange}%" else "${vd.percentChange}%"
+                                "$sign$formattedDelta ($pctText) ${stringResource(R.string.summary_vs_last)}"
+                            }
+                            SummaryStatColumn(
+                                label = stringResource(R.string.summary_stat_volume),
+                                value = UnitConverter.formatVolume(totalVolumeKg, settings.weightUnit),
+                                supporting = deltaText,
+                                supportingColor = if ((volumeDelta?.deltaKg ?: 0.0) >= 0.0) c.accent else c.inkSecondary,
+                                modifier = Modifier.weight(1f),
+                            )
+                        } else if (totalCompletedReps > 0) {
+                            SummaryStatColumn(
+                                label = stringResource(R.string.summary_stat_reps),
+                                value = "$totalCompletedReps",
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+
+                        if (prs.isNotEmpty()) {
+                            SummaryStatColumn(
+                                label = stringResource(R.string.summary_stat_prs),
+                                value = "${prs.size} PR",
+                                valueColor = c.accent,
+                                modifier = Modifier.weight(1f),
+                            )
+                        } else if (totalVolumeKg > 0.0 && totalCompletedReps > 0) {
+                            SummaryStatColumn(
+                                label = stringResource(R.string.summary_stat_reps),
+                                value = "$totalCompletedReps",
+                                modifier = Modifier.weight(1f),
+                            )
+                        } else {
+                            Spacer(Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+
+            // 2a. Compact Horizontal Personal Records Strip
             if (prs.isNotEmpty()) {
-                Spacer(Modifier.height(22.dp))
+                Spacer(Modifier.height(24.dp))
                 ForgeSectionLabel(title = stringResource(R.string.summary_prs_header, prs.size))
-                Spacer(Modifier.height(6.dp))
-                prs.forEachIndexed { idx, pr ->
-                    val formatted = pr.metric.localizedValue(pr.value, settings.weightUnit)
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    prs.forEach { pr ->
+                        SummaryPrCard(
+                            pr = pr,
+                            unit = settings.weightUnit,
+                        )
+                    }
+                }
+            }
+
+            // 3. Muscles Worked Breakdown
+            if (muscleFocus.isNotEmpty()) {
+                Spacer(Modifier.height(24.dp))
+                ForgeSectionLabel(title = stringResource(R.string.summary_muscles_header))
+                Spacer(Modifier.height(10.dp))
+                ForgeSurface(
+                    modifier = Modifier.fillMaxWidth(),
+                    cornerRadius = 18.dp,
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        muscleFocus.forEach { item ->
+                            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = item.muscle.localizedLabel(),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = c.inkPrimary,
+                                    )
+                                    Text(
+                                        text = localizedPluralsSets(item.setCount),
+                                        style = ForgeNumericStyles.metricSmall,
+                                        color = c.inkSecondary,
+                                    )
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(5.dp)
+                                        .clip(RoundedCornerShape(percent = 50))
+                                        .background(c.hairline),
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxHeight()
+                                            .fillMaxWidth(item.share.coerceIn(0.08f, 1f))
+                                            .clip(RoundedCornerShape(percent = 50))
+                                            .background(c.accent),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 2b. Expandable Completed Exercises Breakdown
+            Spacer(Modifier.height(24.dp))
+            ForgeSectionLabel(title = stringResource(R.string.summary_completed_header, details.entries.size))
+            Spacer(Modifier.height(6.dp))
+            details.entries.forEachIndexed { idx, entryWithSets ->
+                val doneCount = entryWithSets.sets.count { it.isCompleted }
+                val catalogExercise = exercisesById[entryWithSets.entry.exerciseId]
+                val norm = StatsEngine.normalizationForEntry(entryWithSets, exercisesById, settings, latestBw)
+                val entryVolumeKg = StatsEngine.volumeOfEntry(entryWithSets, norm)
+                val bestSetText = bestSetSummaryForEntry(
+                    entryWithSets = entryWithSets,
+                    exercise = catalogExercise,
+                    settings = settings,
+                    latestBodyweightKg = latestBw,
+                )
+                val prAchievement = prsByExerciseId[entryWithSets.entry.exerciseId]
+                val isExpanded = entryWithSets.entry.id in expandedEntryIds
+
+                val subtitle = buildList {
+                    if (bestSetText != null) {
+                        add(stringResource(R.string.summary_best_set_prefix, bestSetText))
+                    } else if (doneCount == 0) {
+                        add(stringResource(R.string.summary_no_sets_completed))
+                    }
+                    if (entryVolumeKg > 0.0) {
+                        add(UnitConverter.formatVolume(entryVolumeKg, settings.weightUnit))
+                    }
+                }.joinToString(" · ")
+
+                Column(modifier = Modifier.fillMaxWidth()) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable(role = Role.Button) {
+                                expandedEntryIds = if (isExpanded) {
+                                    expandedEntryIds - entryWithSets.entry.id
+                                } else {
+                                    expandedEntryIds + entryWithSets.entry.id
+                                }
+                            }
                             .padding(vertical = 12.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Text(
+                                    text = entryWithSets.entry.exerciseNameSnapshot,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = c.inkPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false),
+                                )
+                                if (prAchievement != null) {
+                                    Text(
+                                        text = "PR",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = c.accent,
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(6.dp))
+                                            .background(c.accentTint)
+                                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                                    )
+                                }
+                            }
+                            if (subtitle.isNotEmpty()) {
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    text = subtitle,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = c.inkSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
                             Text(
-                                text = pr.exerciseName,
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = c.inkPrimary,
+                                text = "$doneCount/${entryWithSets.sets.size}",
+                                style = ForgeNumericStyles.metricSmall,
+                                color = if (doneCount > 0) c.inkSecondary else c.inkMuted,
                             )
-                            Text(
-                                text = pr.metric.localizedLabel(),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = c.inkSecondary,
+                            Icon(
+                                imageVector = if (isExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                contentDescription = null,
+                                tint = c.inkMuted,
+                                modifier = Modifier.size(18.dp),
                             )
                         }
-                        Text(
-                            text = formatted,
-                            style = ForgeNumericStyles.metricMedium,
-                            color = c.accent,
-                        )
                     }
-                    if (idx < prs.lastIndex) ForgeHairline()
-                }
-            }
 
-            Spacer(Modifier.height(22.dp))
-            ForgeSectionLabel(title = stringResource(R.string.summary_completed_header, details.entries.size))
-            Spacer(Modifier.height(6.dp))
-            details.entries.forEachIndexed { idx, entryWithSets ->
-                val doneCount = entryWithSets.sets.count { it.isCompleted }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = entryWithSets.entry.exerciseNameSnapshot,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = c.inkPrimary,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Text(
-                        text = "$doneCount/${localizedPluralsSets(entryWithSets.sets.size)}",
-                        style = ForgeNumericStyles.metricSmall,
-                        color = if (doneCount > 0) c.inkSecondary else c.inkMuted,
-                    )
+                    AnimatedVisibility(visible = isExpanded) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 12.dp, bottom = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            entryWithSets.sets.forEachIndexed { setIdx, set ->
+                                val setValues = formatLoggedSetSummary(set, settings.weightUnit)
+                                val metaSuffix = buildList {
+                                    set.rpe?.let { add("RPE $it") }
+                                    set.rir?.let { add("RIR $it") }
+                                }.joinToString(" · ")
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = if (metaSuffix.isNotEmpty()) {
+                                            "${setIdx + 1}. $setValues · $metaSuffix"
+                                        } else {
+                                            "${setIdx + 1}. $setValues"
+                                        },
+                                        style = ForgeNumericStyles.metricSmall,
+                                        color = if (set.isCompleted) c.inkSecondary else c.inkMuted,
+                                    )
+                                    if (set.id in prSetIds) {
+                                        Text(
+                                            text = "PR",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = c.accent,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
                 if (idx < details.entries.lastIndex) ForgeHairline()
             }
@@ -405,6 +713,30 @@ fun WorkoutSummaryScreen(
             Spacer(Modifier.height(28.dp))
         }
     }
+
+    if (showShareSheet) {
+        val activeCooldownMs = when {
+            recordCooldown && cooldownElapsedMs > 0L -> cooldownElapsedMs
+            (details.session.cooldownDurationMs ?: 0L) > 0L -> details.session.cooldownDurationMs!!
+            else -> 0L
+        }
+        val shareData = rememberWorkoutShareCardData(
+            details = details,
+            allSessions = allSessions,
+            exercisesById = exercisesById,
+            settings = settings,
+            latestBodyweightKg = latestBw,
+            sessionNotesOverride = notes,
+            cooldownDurationMsOverride = activeCooldownMs,
+        )
+        WorkoutSharePreviewSheet(
+            data = shareData,
+            themeColor = settings.themeColor,
+            initialDarkMode = c.isDark,
+            shareSubject = shareHeaderText,
+            onDismiss = { showShareSheet = false },
+        )
+    }
 }
 
 @Composable
@@ -412,11 +744,110 @@ private fun SummaryStatColumn(
     label: String,
     value: String,
     modifier: Modifier = Modifier,
+    valueColor: androidx.compose.ui.graphics.Color = ForgeThemeTokens.colors.inkPrimary,
+    supporting: String? = null,
+    supportingColor: androidx.compose.ui.graphics.Color = ForgeThemeTokens.colors.inkSecondary,
 ) {
     val c = ForgeThemeTokens.colors
     Column(modifier = modifier) {
         Text(text = label, style = MaterialTheme.typography.labelSmall, color = c.inkMuted)
         Spacer(Modifier.height(4.dp))
-        Text(text = value, style = ForgeNumericStyles.metricLarge, color = c.inkPrimary, maxLines = 1)
+        Text(text = value, style = ForgeNumericStyles.metricLarge, color = valueColor, maxLines = 1)
+        if (!supporting.isNullOrBlank()) {
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = supporting,
+                style = MaterialTheme.typography.labelSmall,
+                color = supportingColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
+}
+
+@Composable
+private fun SummaryPrCard(
+    pr: PrAchievement,
+    unit: WeightUnit,
+) {
+    val c = ForgeThemeTokens.colors
+    val formattedVal = pr.metric.localizedValue(pr.value, unit)
+    val improvement = pr.previousValue?.let { prev ->
+        val diff = (pr.value - prev).coerceAtLeast(0.0)
+        if (diff > 0.0) "+${pr.metric.localizedValue(diff, unit)}" else null
+    }
+    Column(
+        modifier = Modifier
+            .widthIn(min = 148.dp, max = 210.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(c.accentTint)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.EmojiEvents,
+                contentDescription = null,
+                tint = c.accent,
+                modifier = Modifier.size(14.dp),
+            )
+            Text(
+                text = pr.metric.localizedLabel().uppercase(),
+                style = MaterialTheme.typography.labelSmall,
+                color = c.accent,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = formattedVal,
+            style = ForgeNumericStyles.metricLarge,
+            color = c.inkPrimary,
+            maxLines = 1,
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = improvement ?: stringResource(R.string.summary_first_pr_label),
+            style = MaterialTheme.typography.labelSmall,
+            color = c.accent,
+            maxLines = 1,
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = pr.exerciseName,
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = FontWeight.Medium,
+            color = c.inkSecondary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+private fun bestSetSummaryForEntry(
+    entryWithSets: SessionEntryWithSets,
+    exercise: Exercise?,
+    settings: AppSettings,
+    latestBodyweightKg: Double?,
+): String? {
+    val completedSets = entryWithSets.sets.filter { it.isCompleted }
+    if (completedSets.isEmpty()) return null
+    val norm = StatsEngine.normalizationForEntry(
+        entry = entryWithSets,
+        exercisesById = if (exercise != null) mapOf(exercise.id to exercise) else emptyMap(),
+        settings = settings,
+        latestBodyweightKg = latestBodyweightKg,
+    )
+    val bwActive = norm?.bodyweightKg != null
+    val kind = entryWithSets.entry.exerciseKindSnapshot
+    val metric = StatsEngine.defaultBestMetric(kind, bwActive)
+    val workingBest = completedSets
+        .filter { it.setType.countsForStats }
+        .maxByOrNull { StatsEngine.scoreSet(it, metric, norm) ?: -1.0 }
+    val chosen = workingBest ?: completedSets.last()
+    return formatLoggedSetSummary(chosen, settings.weightUnit)
 }

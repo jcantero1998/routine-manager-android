@@ -168,7 +168,7 @@ fun RoutinesScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp),
+                .padding(start = 20.dp, end = 10.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -179,20 +179,27 @@ fun RoutinesScreen(
             )
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 if (reorderMode) {
                     TextButton(onClick = { reorderMode = false }) {
                         Text(stringResource(R.string.common_done), color = c.accent, fontWeight = FontWeight.SemiBold)
                     }
                 } else {
+                    IconButton(
+                        onClick = onCreateRoutine,
+                        modifier = Modifier.size(44.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = stringResource(R.string.routines_new_desc),
+                            tint = c.inkPrimary,
+                        )
+                    }
                     Box {
                         IconButton(
                             onClick = { headerMenuOpen = true },
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clip(CircleShape)
-                                .background(c.surfaceSubtle),
+                            modifier = Modifier.size(44.dp),
                         ) {
                             Icon(
                                 imageVector = Icons.Default.MoreVert,
@@ -254,19 +261,6 @@ fun RoutinesScreen(
                                 )
                             }
                         }
-                    }
-                    IconButton(
-                        onClick = onCreateRoutine,
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .background(c.inkPrimary),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Add,
-                            contentDescription = stringResource(R.string.routines_new_desc),
-                            tint = c.canvas,
-                        )
                     }
                 }
             }
@@ -612,7 +606,7 @@ fun RoutinesScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { vm.startFreeWorkout { onWorkoutStarted(false) } }
+                                .clickable { vm.startFreeWorkout(onWorkoutStarted) }
                                 .padding(vertical = 16.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {

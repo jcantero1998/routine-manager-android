@@ -351,4 +351,71 @@ class StatsEngineTest {
         assertTrue(focus.isNotEmpty())
         assertTrue("Expected benchmark < 2000ms but took ${elapsedMs}ms", elapsedMs < 2000L)
     }
+
+    @Test
+    fun `muscleFocusForSession counts primary muscles of completed working sets`() {
+        val bench = Exercise("ex-bench", "Bench", ExerciseKind.WEIGHT_REPS, muscleGroups = listOf(MuscleGroup.CHEST, MuscleGroup.TRICEPS))
+        val row = Exercise("ex-row", "Row", ExerciseKind.WEIGHT_REPS, muscleGroups = listOf(MuscleGroup.BACK, MuscleGroup.BICEPS))
+        val exercisesById = listOf(bench, row).associateBy { it.id }
+
+        val session = WorkoutSessionWithDetails(
+            session = WorkoutSession("ses-1", "rt-1", "Upper", SessionStatus.COMPLETED, 1_000_000L, 1_003_600L),
+            entries = listOf(
+                SessionEntryWithSets(
+                    SessionEntry("e1", "ses-1", "ex-bench", 0, "Bench", ExerciseKind.WEIGHT_REPS),
+                    listOf(
+                        LoggedSet("s1", "e1", 0, setType = SetType.WARMUP, weightKg = 40.0, reps = 8, completedAt = 1_000_100L),
+                        LoggedSet("s2", "e1", 1, setType = SetType.WORKING, weightKg = 80.0, reps = 6, completedAt = 1_000_200L),
+                        LoggedSet("s3", "e1", 2, setType = SetType.WORKING, weightKg = 80.0, reps = 6, completedAt = 1_000_300L),
+                    ),
+                ),
+                SessionEntryWithSets(
+                    SessionEntry("e2", "ses-1", "ex-row", 1, "Row", ExerciseKind.WEIGHT_REPS),
+                    listOf(
+                        LoggedSet("s4", "e2", 0, setType = SetType.WORKING, weightKg = 70.0, reps = 8, completedAt = 1_000_400L),
+                        LoggedSet("s5", "e2", 1, setType = SetType.WORKING, weightKg = 70.0, reps = 8, completedAt = null),
+                    ),
+                ),
+            ),
+        )
+
+        val focus = StatsEngine.muscleFocusForSession(session, exercisesById)
+        assertEquals(2, focus.size)
+        assertEquals(MuscleGroup.CHEST, focus[0].muscle)
+        assertEquals(2, focus[0].setCount)
+        assertEquals(1.0f, focus[0].share, 0.001f)
+        assertEquals(MuscleGroup.BACK, focus[1].muscle)
+        assertEquals(1, focus[1].setCount)
+        assertEquals(0.5f, focus[1].share, 0.001f)
+    }
+
+    @Test
+    fun `previousRoutineVolumeDelta compares against most recent earlier session of same routine`() {
+        val ex = Exercise("ex-bench", "Bench", ExerciseKind.WEIGHT_REPS, muscleGroups = listOf(MuscleGroup.CHEST))
+        val exercisesById = mapOf(ex.id to ex)
+        val settings = AppSettings(showEffectiveWeight = false)
+
+        val older = WorkoutSessionWithDetails(
+            session = WorkoutSession("s1", "rt-push", "Push", SessionStatus.COMPLETED, 1_000_000L, 1_003_600L),
+            entries = listOf(
+                SessionEntryWithSets(
+                    SessionEntry("e1", "s1", ex.id, 0, "Bench", ExerciseKind.WEIGHT_REPS),
+                    listOf(LoggedSet("st1", "e1", 0, weightKg = 100.0, reps = 10, completedAt = 1_001_000L)),
+                ),
+            ),
+        )
+        val current = WorkoutSessionWithDetails(
+            session = WorkoutSession("s2", "rt-push", "Push", SessionStatus.COMPLETED, 2_000_000L, 2_003_600L),
+            entries = listOf(
+                SessionEntryWithSets(
+                    SessionEntry("e2", "s2", ex.id, 0, "Bench", ExerciseKind.WEIGHT_REPS),
+                    listOf(LoggedSet("st2", "e2", 0, weightKg = 110.0, reps = 10, completedAt = 2_001_000L)),
+                ),
+            ),
+        )
+
+        val delta = StatsEngine.previousRoutineVolumeDelta(current, listOf(older, current), exercisesById, settings, null)!!
+        assertEquals(100.0, delta.deltaKg, 0.001)
+        assertEquals(10, delta.percentChange)
+    }
 }

@@ -28,6 +28,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material.icons.outlined.MonitorWeight
@@ -104,6 +105,12 @@ fun ProgressScreen(
     val vm: ProgressViewModel = viewModel(factory = ProgressViewModel.factory(container))
     val state by vm.uiState.collectAsStateWithLifecycle()
     val c = ForgeThemeTokens.colors
+    var showShareSheet by remember { mutableStateOf(false) }
+    val hasShareableData = !state.isLoading && (
+        state.totalWorkouts > 0 ||
+            state.bodyweightEntries.isNotEmpty() ||
+            state.measurementEntries.isNotEmpty()
+        )
 
     Column(
         modifier = Modifier
@@ -111,12 +118,31 @@ fun ProgressScreen(
             .statusBarsPadding(),
     ) {
         Spacer(Modifier.height(14.dp))
-        Text(
-            text = stringResource(R.string.progress_title),
-            style = MaterialTheme.typography.displaySmall,
-            color = c.inkPrimary,
-            modifier = Modifier.padding(horizontal = 20.dp),
-        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.progress_title),
+                style = MaterialTheme.typography.displaySmall,
+                color = c.inkPrimary,
+            )
+            if (hasShareableData) {
+                IconButton(
+                    onClick = { showShareSheet = true },
+                    modifier = Modifier.size(44.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Share,
+                        contentDescription = stringResource(R.string.progress_share_desc),
+                        tint = c.inkPrimary,
+                    )
+                }
+            }
+        }
         Spacer(Modifier.height(14.dp))
 
         ForgeSegmentedControl(
@@ -163,6 +189,17 @@ fun ProgressScreen(
                 )
             }
         }
+    }
+
+    if (showShareSheet) {
+        val shareData = rememberProgressShareCardData(state)
+        ProgressSharePreviewSheet(
+            data = shareData,
+            themeColor = state.settings.themeColor,
+            initialDarkMode = c.isDark,
+            shareSubject = stringResource(R.string.progress_share_subject),
+            onDismiss = { showShareSheet = false },
+        )
     }
 }
 

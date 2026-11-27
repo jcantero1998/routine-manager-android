@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Replay
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -92,6 +93,8 @@ import com.forge.workout.ui.i18n.LocalAppLocale
 import com.forge.workout.ui.i18n.localizedLabel
 import com.forge.workout.ui.theme.ForgeNumericStyles
 import com.forge.workout.ui.theme.ForgeThemeTokens
+import com.forge.workout.ui.workout.WorkoutSharePreviewSheet
+import com.forge.workout.ui.workout.rememberWorkoutShareCardData
 import java.text.DateFormat
 import java.time.Instant
 import java.time.ZoneId
@@ -123,6 +126,7 @@ fun SessionDetailScreen(
     var showEditInfoDialog by remember { mutableStateOf(false) }
     var showAddExerciseSheet by remember { mutableStateOf(false) }
     var removingEntryId by remember { mutableStateOf<String?>(null) }
+    var showShareSheet by remember { mutableStateOf(false) }
 
     val details = state.details
     val dateFormat = remember(locale) { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, locale) }
@@ -135,6 +139,13 @@ fun SessionDetailScreen(
                 onBack = onBack,
                 actions = {
                     if (details != null) {
+                        IconButton(onClick = { showShareSheet = true }) {
+                            Icon(
+                                imageVector = Icons.Default.Share,
+                                contentDescription = stringResource(R.string.summary_share_desc),
+                                tint = c.inkPrimary,
+                            )
+                        }
                         IconButton(onClick = { showEditInfoDialog = true }) {
                             Icon(
                                 imageVector = Icons.Default.Edit,
@@ -700,6 +711,27 @@ fun SessionDetailScreen(
                 vm.repeatWorkout(replaceActive = true, onStarted = onRepeated)
             },
             onDismiss = { showRepeatActiveConfirm = false },
+        )
+    }
+
+    if (showShareSheet && details != null) {
+        val shareData = rememberWorkoutShareCardData(
+            details = details,
+            allSessions = state.allCompletedSessions,
+            exercisesById = state.exercisesById,
+            settings = state.settings,
+            latestBodyweightKg = state.latestBodyweightKg,
+            completedTitleOverride = stringResource(R.string.progress_share_session_badge),
+        )
+        val routineDisplayName = details.session.routineNameSnapshot.ifBlank {
+            stringResource(R.string.common_empty_workout)
+        }
+        WorkoutSharePreviewSheet(
+            data = shareData,
+            themeColor = state.settings.themeColor,
+            initialDarkMode = c.isDark,
+            shareSubject = stringResource(R.string.summary_share_header, routineDisplayName),
+            onDismiss = { showShareSheet = false },
         )
     }
 }

@@ -44,26 +44,17 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.FitnessCenter
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material.icons.filled.SelfImprovement
 import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Timer
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -139,6 +130,7 @@ fun ActiveWorkoutScreen(
     onWorkoutFinished: (String) -> Unit,
     onWorkoutDiscarded: () -> Unit,
     onCreateNewExercise: () -> Unit,
+    onOpenExerciseDetail: (String) -> Unit = {},
 ) {
     val vm: ActiveWorkoutViewModel = viewModel(factory = ActiveWorkoutViewModel.factory(container))
     val state by vm.uiState.collectAsStateWithLifecycle()
@@ -337,103 +329,12 @@ fun ActiveWorkoutScreen(
                     )
                 }
 
-                Box {
-                    IconButton(onClick = { showTopMenu = true }) {
-                        Icon(
-                            Icons.Default.MoreVert,
-                            contentDescription = stringResource(R.string.workout_menu_desc),
-                            tint = c.inkPrimary,
-                        )
-                    }
-                    DropdownMenu(
-                        expanded = showTopMenu,
-                        onDismissRequest = { showTopMenu = false },
-                        containerColor = c.surfaceSheet,
-                    ) {
-                        if (currentEntryWithSets != null) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.workout_all_exercises)) },
-                                leadingIcon = { Icon(Icons.AutoMirrored.Filled.List, null) },
-                                onClick = { showTopMenu = false; showExercisesSheet = true },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.workout_info_menu)) },
-                                leadingIcon = { Icon(Icons.Default.Info, null) },
-                                onClick = { showTopMenu = false; showInfoSheet = true },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.workout_ex_notes_title)) },
-                                leadingIcon = { Icon(Icons.Default.EditNote, null) },
-                                onClick = { showTopMenu = false; showEntryNotesDialog = true },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.workout_swap_exercise_title)) },
-                                leadingIcon = { Icon(Icons.Default.SwapHoriz, null) },
-                                onClick = { showTopMenu = false; showSwapPicker = true },
-                            )
-                            if (entries.size > 1) {
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.rt_builder_remove_exercise), color = c.destructive) },
-                                    leadingIcon = { Icon(Icons.Default.Delete, null, tint = c.destructive) },
-                                    onClick = {
-                                        showTopMenu = false
-                                        if (currentEntryWithSets.sets.any { it.isCompleted || it.isHalfCompleted }) {
-                                            pendingRemoveEntry = currentEntryWithSets
-                                        } else {
-                                            vm.removeEntry(currentEntryWithSets.entry.id)
-                                        }
-                                    },
-                                )
-                            }
-                            HorizontalDivider(color = c.hairline)
-                        }
-                        DropdownMenuItem(
-                            text = { Text(if (isPaused) stringResource(R.string.workout_resume) else stringResource(R.string.workout_pause)) },
-                            leadingIcon = { Icon(if (isPaused) Icons.Default.PlayArrow else Icons.Default.Pause, null) },
-                            onClick = { showTopMenu = false; vm.togglePauseWorkout() },
-                        )
-                        if (currentEntryWithSets != null) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.workout_start_rest_desc)) },
-                                leadingIcon = { Icon(Icons.Default.Timer, null) },
-                                onClick = { showTopMenu = false; vm.startManualRest(currentEntryWithSets) },
-                            )
-                        }
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.workout_add_exercise_cta)) },
-                            leadingIcon = { Icon(Icons.Default.Add, null) },
-                            onClick = { showTopMenu = false; showAddExercisePicker = true },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.workout_session_notes_title)) },
-                            leadingIcon = { Icon(Icons.Default.EditNote, null) },
-                            onClick = { showTopMenu = false; showSessionNotesDialog = true },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.workout_warmup_timer)) },
-                            leadingIcon = { Icon(Icons.Default.SelfImprovement, null) },
-                            onClick = { showTopMenu = false; onOpenWarmup() },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.workout_hands_free_mode)) },
-                            leadingIcon = { Icon(Icons.Default.PlayArrow, null) },
-                            onClick = {
-                                showTopMenu = false
-                                container.autoWorkoutRunner.start(state.currentEntryIndex)
-                            },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.workout_guide_menu)) },
-                            leadingIcon = { Icon(Icons.Default.Lightbulb, null) },
-                            onClick = { showTopMenu = false; showGuideSheet = true },
-                        )
-                        HorizontalDivider(color = c.hairline)
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.workout_discard_menu), color = c.destructive) },
-                            leadingIcon = { Icon(Icons.Default.Delete, null, tint = c.destructive) },
-                            onClick = { showTopMenu = false; showDiscardConfirm = true },
-                        )
-                    }
+                IconButton(onClick = { showTopMenu = true }) {
+                    Icon(
+                        Icons.Default.MoreVert,
+                        contentDescription = stringResource(R.string.workout_menu_desc),
+                        tint = c.inkPrimary,
+                    )
                 }
             }
         }
@@ -577,14 +478,33 @@ fun ActiveWorkoutScreen(
                             }
 
                             Spacer(Modifier.height(4.dp))
-                            Text(
-                                text = entry.exerciseNameSnapshot,
-                                style = MaterialTheme.typography.headlineMedium,
-                                color = c.inkPrimary,
+                            val infoMenuLabel = stringResource(R.string.workout_info_menu)
+                            Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .semantics { heading() },
-                            )
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable(role = Role.Button, onClickLabel = infoMenuLabel) {
+                                        showInfoSheet = true
+                                    }
+                                    .padding(vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = currentCatalogExercise?.name ?: entry.exerciseNameSnapshot,
+                                    style = MaterialTheme.typography.headlineMedium,
+                                    color = c.inkPrimary,
+                                    modifier = Modifier
+                                        .weight(1f, fill = false)
+                                        .semantics { heading() },
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Icon(
+                                    imageVector = Icons.Outlined.Info,
+                                    contentDescription = null,
+                                    tint = c.inkMuted,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
 
                             val unilateralLabel = stringResource(R.string.common_unilateral)
                             val perSideLabel = stringResource(R.string.common_per_side_short)
@@ -784,6 +704,25 @@ fun ActiveWorkoutScreen(
     }
 
     // Sheets & Dialogs
+    if (showTopMenu) {
+        WorkoutActionsSheet(
+            hasCurrentExercise = currentEntryWithSets != null,
+            isPaused = isPaused,
+            onOpenExercises = { showExercisesSheet = true },
+            onTogglePause = vm::togglePauseWorkout,
+            onStartManualRest = { currentEntryWithSets?.let(vm::startManualRest) },
+            onOpenSessionNotes = { showSessionNotesDialog = true },
+            onSwapExercise = { showSwapPicker = true },
+            onOpenExerciseNotes = { showEntryNotesDialog = true },
+            onAddExercise = { showAddExercisePicker = true },
+            onOpenWarmup = onOpenWarmup,
+            onStartHandsFree = { container.autoWorkoutRunner.start(state.currentEntryIndex) },
+            onOpenGuide = { showGuideSheet = true },
+            onDiscardWorkout = { showDiscardConfirm = true },
+            onDismiss = { showTopMenu = false },
+        )
+    }
+
     if (showGuideSheet) {
         WorkoutGuideSheet(
             onDismiss = {
@@ -863,6 +802,7 @@ fun ActiveWorkoutScreen(
             entry = currentEntryWithSets,
             alternatives = altExercises,
             imageFileProvider = container.imageStorageManager::fileFor,
+            onOpenExerciseDetail = onOpenExerciseDetail,
             onDismiss = { showInfoSheet = false },
         )
     }

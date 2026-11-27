@@ -106,7 +106,7 @@ data class AppSettings(
     val soundEnabled: Boolean = true,
     val vibrationEnabled: Boolean = true,
     val notificationsEnabled: Boolean = true,
-    val warmupScreenEnabled: Boolean = false,
+    val warmupScreenEnabled: Boolean = true,
     val cooldownScreenEnabled: Boolean = true,
     val unilateralHalfSets: Boolean = true,
     val unilateralHalfRestSeconds: Int = 0,

@@ -636,6 +636,7 @@ fun ForgeAppShell(
                     },
                     onWorkoutDiscarded = { navController.popBackStack() },
                     onCreateNewExercise = { navController.navigate(ForgeRoutes.exerciseEdit(null)) },
+                    onOpenExerciseDetail = { exId -> navController.navigate(ForgeRoutes.exerciseDetail(exId)) },
                 )
             }
 
@@ -733,7 +734,20 @@ fun ForgeAppShell(
                 RoutineTemplatesScreen(
                     container = container,
                     onBack = { navController.popBackStack() },
-                    onApplied = { navController.popBackStack() },
+                    onApplied = {
+                        val cameFromOnboarding =
+                            navController.previousBackStackEntry?.destination?.route == ForgeRoutes.ONBOARDING
+                        if (cameFromOnboarding) {
+                            navController.navigate(ForgeRoutes.ROUTINES) {
+                                popUpTo(navController.graph.findStartDestination().id) {
+                                    saveState = false
+                                }
+                                launchSingleTop = true
+                            }
+                        } else {
+                            navController.popBackStack()
+                        }
+                    },
                 )
             }
 

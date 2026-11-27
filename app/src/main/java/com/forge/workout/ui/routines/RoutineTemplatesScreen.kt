@@ -237,6 +237,7 @@ fun RoutineTemplatesScreen(
                                 exerciseRepo = container.exerciseRepository,
                                 routineRepo = container.routineRepository,
                             )
+                            container.settingsRepository.updateSettings { it.copy(onboardingCompleted = true) }
                             withContext(Dispatchers.Main.immediate) {
                                 isApplying = false
                                 previewProgram = null

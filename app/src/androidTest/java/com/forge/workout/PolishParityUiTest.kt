@@ -139,4 +139,29 @@ class PolishParityUiTest {
             }
         }
     }
+
+    @Test
+    fun onboardingTemplates_appliesProgramAndExitsWizardToRoutines() {
+        composeRule.onNodeWithText(str(R.string.onboarding_open_from_home)).performScrollTo().performClick()
+        composeRule.waitUntil(3_000) {
+            composeRule.onAllNodesWithText(str(R.string.onboarding_welcome_title)).fetchSemanticsNodes().isNotEmpty()
+        }
+
+        composeRule.onNodeWithText(str(R.string.routines_browse_templates)).performScrollTo().performClick()
+        composeRule.waitUntil(3_000) {
+            composeRule.onAllNodesWithText(str(R.string.tpl_ppl_6_name)).fetchSemanticsNodes().isNotEmpty()
+        }
+
+        composeRule.onNodeWithText(str(R.string.tpl_ppl_6_name)).performScrollTo().performClick()
+        composeRule.waitUntil(3_000) {
+            composeRule.onAllNodesWithText(str(R.string.tpl_add_program)).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText(str(R.string.tpl_add_program)).performClick()
+
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText("Push").fetchSemanticsNodes().isNotEmpty() &&
+                runBlocking { app.container.settingsRepository.getSettings().onboardingCompleted }
+        }
+        assertTrue(composeRule.onAllNodesWithText(str(R.string.onboarding_welcome_title)).fetchSemanticsNodes().isEmpty())
+    }
 }

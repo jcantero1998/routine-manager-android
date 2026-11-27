@@ -370,35 +370,22 @@ fun TodayScreen(
                     )
                     Spacer(Modifier.height(20.dp))
                     ForgePrimaryButton(
-                        text = stringResource(R.string.home_load_starter_pack),
-                        onClick = vm::loadStarterPack,
+                        text = stringResource(R.string.home_create_routine),
+                        onClick = onCreateRoutine,
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(Modifier.height(14.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.home_create_routine),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = c.inkPrimary,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .clickable(onClick = onCreateRoutine)
-                                .padding(horizontal = 8.dp, vertical = 6.dp),
-                        )
-                        Text(
-                            text = stringResource(R.string.home_empty_workout_short),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = c.inkSecondary,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .clickable { vm.startFreeWorkout { onWorkoutStarted(false) } }
-                                .padding(horizontal = 8.dp, vertical = 6.dp),
-                        )
-                    }
-                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = stringResource(R.string.home_empty_workout_short),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = c.inkSecondary,
+                        modifier = Modifier
+                            .align(Alignment.CenterHorizontally)
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { vm.startFreeWorkout(onWorkoutStarted) }
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                    )
+                    Spacer(Modifier.height(4.dp))
                     Text(
                         text = stringResource(R.string.onboarding_open_from_home),
                         style = MaterialTheme.typography.labelMedium,
@@ -504,7 +491,7 @@ fun TodayScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { vm.startFreeWorkout { onWorkoutStarted(false) } }
+                    .clickable { vm.startFreeWorkout(onWorkoutStarted) }
                     .padding(vertical = 15.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,

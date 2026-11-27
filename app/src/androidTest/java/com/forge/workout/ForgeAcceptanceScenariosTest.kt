@@ -166,6 +166,20 @@ class ForgeAcceptanceScenariosTest {
             composeRule.onAllNodesWithText("Complete Set 1").fetchSemanticsNodes().isNotEmpty()
         }
 
+        // Tapping the current exercise title opens Technique & info, with a link to the full detail screen
+        composeRule.onNodeWithText("Barbell Bench Press").performClick()
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText("View exercise details").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("View exercise details").performClick()
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithContentDescription("Edit exercise").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithContentDescription("Back").performClick()
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodesWithText("Complete Set 1").fetchSemanticsNodes().isNotEmpty()
+        }
+
         composeRule.onNodeWithText("Complete Set 1").performClick()
         composeRule.waitUntil(5_000) {
             composeRule.onAllNodesWithText("Rest").fetchSemanticsNodes().isNotEmpty() &&

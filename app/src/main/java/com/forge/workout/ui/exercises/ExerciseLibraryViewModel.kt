@@ -186,12 +186,6 @@ class ExerciseLibraryViewModel(
         showArchived.value = false
     }
 
-    fun loadStarterExercises() {
-        viewModelScope.launch {
-            container.loadStarterCatalog(includeSampleRoutines = false)
-        }
-    }
-
     fun importStarterExercises(selected: List<Exercise>) {
         if (selected.isEmpty()) return
         viewModelScope.launch {

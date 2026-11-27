@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -147,7 +146,7 @@ fun ExercisesScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp),
+                .padding(start = 20.dp, end = 10.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -156,14 +155,22 @@ fun ExercisesScreen(
                 style = MaterialTheme.typography.displaySmall,
                 color = c.inkPrimary,
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(
+                    onClick = onCreateExercise,
+                    modifier = Modifier.size(44.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = stringResource(R.string.exercises_new_desc),
+                        tint = c.inkPrimary,
+                    )
+                }
+
                 Box {
                     IconButton(
                         onClick = { showOverflowMenu = true },
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .background(c.surfaceSubtle),
+                        modifier = Modifier.size(44.dp),
                     ) {
                         Icon(
                             imageVector = Icons.Default.MoreVert,
@@ -194,20 +201,6 @@ fun ExercisesScreen(
                             )
                         }
                     }
-                }
-
-                IconButton(
-                    onClick = onCreateExercise,
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .background(c.inkPrimary),
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Add,
-                        contentDescription = stringResource(R.string.exercises_new_desc),
-                        tint = c.canvas,
-                    )
                 }
             }
         }
@@ -329,8 +322,6 @@ fun ExercisesScreen(
                     description = stringResource(R.string.exercises_empty_desc),
                     primaryActionLabel = stringResource(R.string.exercises_new_desc),
                     onPrimaryAction = onCreateExercise,
-                    secondaryActionLabel = stringResource(R.string.exercises_load_starter),
-                    onSecondaryAction = vm::loadStarterExercises,
                 )
             }
         } else if (state.items.isEmpty()) {

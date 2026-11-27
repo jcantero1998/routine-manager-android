@@ -10,23 +10,35 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.window.Dialog
 import coil.compose.AsyncImage
 import java.io.File
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.EditNote
+import androidx.compose.material.icons.filled.Lightbulb
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.SelfImprovement
+import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -47,14 +59,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.forge.workout.R
 import com.forge.workout.domain.model.Exercise
 import com.forge.workout.domain.model.SessionEntryWithSets
 import com.forge.workout.ui.components.ForgeHairline
+import com.forge.workout.ui.components.ForgeSectionLabel
 import com.forge.workout.ui.components.ForgeTonalButton
 import com.forge.workout.ui.components.forgeFieldColors
 import com.forge.workout.ui.i18n.localizeTargetSummary
@@ -194,6 +211,7 @@ fun ExerciseInfoSheet(
     entry: SessionEntryWithSets,
     alternatives: List<Exercise> = emptyList(),
     imageFileProvider: ((String) -> File)? = null,
+    onOpenExerciseDetail: ((String) -> Unit)? = null,
     onDismiss: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -208,6 +226,7 @@ fun ExerciseInfoSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 24.dp),
@@ -219,7 +238,7 @@ fun ExerciseInfoSheet(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = entry.entry.exerciseNameSnapshot,
+                    text = exercise?.name ?: entry.entry.exerciseNameSnapshot,
                     style = MaterialTheme.typography.titleLarge,
                     color = c.inkPrimary,
                     modifier = Modifier.weight(1f),
@@ -304,6 +323,19 @@ fun ExerciseInfoSheet(
                     color = c.inkSecondary,
                 )
             }
+
+            if (exercise != null && onOpenExerciseDetail != null) {
+                Spacer(Modifier.height(4.dp))
+                ForgeTonalButton(
+                    text = stringResource(R.string.rx_sheet_view_details),
+                    icon = Icons.AutoMirrored.Filled.OpenInNew,
+                    onClick = {
+                        onDismiss()
+                        onOpenExerciseDetail(exercise.id)
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         }
     }
 
@@ -365,4 +397,205 @@ fun NotesEditDialog(
             }
         },
     )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun WorkoutActionsSheet(
+    hasCurrentExercise: Boolean,
+    isPaused: Boolean,
+    onOpenExercises: () -> Unit,
+    onTogglePause: () -> Unit,
+    onStartManualRest: () -> Unit,
+    onOpenSessionNotes: () -> Unit,
+    onSwapExercise: () -> Unit,
+    onOpenExerciseNotes: () -> Unit,
+    onAddExercise: () -> Unit,
+    onOpenWarmup: () -> Unit,
+    onStartHandsFree: () -> Unit,
+    onOpenGuide: () -> Unit,
+    onDiscardWorkout: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val c = ForgeThemeTokens.colors
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = c.surfaceSheet,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 24.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (hasCurrentExercise) {
+                    QuickActionTile(
+                        icon = Icons.AutoMirrored.Filled.List,
+                        label = stringResource(R.string.workout_all_exercises),
+                        onClick = { onDismiss(); onOpenExercises() },
+                        modifier = Modifier.weight(1f),
+                    )
+                } else {
+                    QuickActionTile(
+                        icon = Icons.Default.Add,
+                        label = stringResource(R.string.common_add),
+                        onClick = { onDismiss(); onAddExercise() },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                QuickActionTile(
+                    icon = if (isPaused) Icons.Default.PlayArrow else Icons.Default.Pause,
+                    label = stringResource(if (isPaused) R.string.common_resume else R.string.workout_quick_pause),
+                    containerColor = if (isPaused) c.accentTint else c.surfaceSubtle,
+                    contentColor = if (isPaused) c.onAccentTint else c.inkPrimary,
+                    onClick = { onDismiss(); onTogglePause() },
+                    modifier = Modifier.weight(1f),
+                )
+                if (hasCurrentExercise) {
+                    QuickActionTile(
+                        icon = Icons.Default.Timer,
+                        label = stringResource(R.string.workout_quick_rest),
+                        onClick = { onDismiss(); onStartManualRest() },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                QuickActionTile(
+                    icon = Icons.Default.EditNote,
+                    label = stringResource(R.string.workout_quick_notes),
+                    onClick = { onDismiss(); onOpenSessionNotes() },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+
+            if (hasCurrentExercise) {
+                Spacer(Modifier.height(20.dp))
+                ForgeSectionLabel(title = stringResource(R.string.workout_actions_exercise_section))
+                Spacer(Modifier.height(4.dp))
+                ActionSheetRow(
+                    icon = Icons.Default.SwapHoriz,
+                    label = stringResource(R.string.workout_swap_exercise_title),
+                    onClick = { onDismiss(); onSwapExercise() },
+                )
+                ForgeHairline()
+                ActionSheetRow(
+                    icon = Icons.Default.EditNote,
+                    label = stringResource(R.string.workout_ex_notes_title),
+                    onClick = { onDismiss(); onOpenExerciseNotes() },
+                )
+            }
+
+            Spacer(Modifier.height(18.dp))
+            ForgeSectionLabel(title = stringResource(R.string.workout_actions_session_section))
+            Spacer(Modifier.height(4.dp))
+            ActionSheetRow(
+                icon = Icons.Default.Add,
+                label = stringResource(R.string.workout_add_exercise_cta),
+                onClick = { onDismiss(); onAddExercise() },
+            )
+            ForgeHairline()
+            ActionSheetRow(
+                icon = Icons.Default.PlayArrow,
+                label = stringResource(R.string.workout_hands_free_mode),
+                onClick = { onDismiss(); onStartHandsFree() },
+            )
+            ForgeHairline()
+            ActionSheetRow(
+                icon = Icons.Default.SelfImprovement,
+                label = stringResource(R.string.workout_warmup_timer),
+                onClick = { onDismiss(); onOpenWarmup() },
+            )
+            ForgeHairline()
+            ActionSheetRow(
+                icon = Icons.Default.Lightbulb,
+                label = stringResource(R.string.workout_guide_menu),
+                onClick = { onDismiss(); onOpenGuide() },
+            )
+
+            Spacer(Modifier.height(12.dp))
+            ForgeHairline()
+            Spacer(Modifier.height(4.dp))
+            ActionSheetRow(
+                icon = Icons.Default.Delete,
+                label = stringResource(R.string.workout_discard_menu),
+                tint = c.destructive,
+                onClick = { onDismiss(); onDiscardWorkout() },
+            )
+        }
+    }
+}
+
+@Composable
+private fun QuickActionTile(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    containerColor: Color = ForgeThemeTokens.colors.surfaceSubtle,
+    contentColor: Color = ForgeThemeTokens.colors.inkPrimary,
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(containerColor)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(vertical = 12.dp, horizontal = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = contentColor,
+            modifier = Modifier.size(20.dp),
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = contentColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+@Composable
+private fun ActionSheetRow(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    tint: Color = ForgeThemeTokens.colors.inkPrimary,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 4.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(20.dp),
+        )
+        Spacer(Modifier.width(14.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyLarge,
+            color = tint,
+            modifier = Modifier.weight(1f),
+        )
+    }
 }

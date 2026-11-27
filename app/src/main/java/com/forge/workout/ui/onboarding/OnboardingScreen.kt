@@ -26,7 +26,6 @@ import androidx.compose.material.icons.outlined.ViewModule
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -179,20 +178,6 @@ fun OnboardingScreen(
                         onClick = onOpenHelp,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    OutlinedButton(
-                        onClick = {
-                            scope.launch {
-                                container.loadStarterCatalog(includeSampleRoutines = true)
-                                withContext(Dispatchers.Main.immediate) {
-                                    onCompletedDashboard()
-                                }
-                            }
-                        },
-                        shape = RoundedCornerShape(percent = 50),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(stringResource(R.string.home_load_starter_pack), color = c.inkPrimary)
-                    }
                 }
 
                 1 -> {

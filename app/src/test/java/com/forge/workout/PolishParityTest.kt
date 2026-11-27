@@ -1,6 +1,7 @@
 package com.forge.workout
 
 import com.forge.workout.data.backup.SetCounterBackupImporter
+import com.forge.workout.domain.model.AppSettings
 import com.forge.workout.domain.model.ThemeColor
 import com.forge.workout.domain.workout.IdleSessionPolicy
 import com.forge.workout.ui.theme.forgeColorsFor
@@ -63,5 +64,10 @@ class PolishParityTest {
         assertEquals(3, s.autoBackupKeepCopies)
         assertFalse(s.gcAutoEnabled)
         assertEquals(45, s.gcIntervalDays)
+    }
+
+    @Test
+    fun `warmup screen is enabled by default in AppSettings`() {
+        assertTrue(AppSettings().warmupScreenEnabled)
     }
 }

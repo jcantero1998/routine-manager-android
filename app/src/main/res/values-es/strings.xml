@@ -288,8 +288,7 @@
     <string name="home_start_workout">Iniciar entreno</string>
     <string name="home_get_started_badge">PRIMEROS PASOS</string>
     <string name="home_ready_to_train">Listo para entrenar</string>
-    <string name="home_ready_to_train_desc">Carga el catálogo inicial, crea tus propias rutinas o empieza directamente un entreno vacío.</string>
-    <string name="home_load_starter_pack">Cargar pack inicial</string>
+    <string name="home_ready_to_train_desc">Crea tu propia rutina, empieza directamente un entreno vacío o sigue la configuración guiada.</string>
     <string name="home_create_routine">Crear rutina</string>
     <string name="home_empty_workout_short">Entreno vacío</string>
     <string name="home_active_block_header">BLOQUE ACTIVO · SEMANA %1$d/%2$d</string>
@@ -411,8 +410,7 @@
     <string name="exercises_search_hint">Buscar ejercicios…</string>
     <string name="exercises_filters_desc">Filtros</string>
     <string name="exercises_empty_title">Sin ejercicios aún</string>
-    <string name="exercises_empty_desc">Crea tus propios ejercicios o carga nuestro catálogo inicial.</string>
-    <string name="exercises_load_starter">Cargar pack inicial</string>
+    <string name="exercises_empty_desc">Crea tus propios ejercicios para empezar a montar tus rutinas.</string>
     <string name="exercises_not_found_title">Sin resultados</string>
     <string name="exercises_not_found_desc">Prueba a limpiar la búsqueda o los filtros.</string>
     <string name="exercises_clear_filters">Limpiar filtros</string>
@@ -811,6 +809,28 @@
     <string name="summary_include_cooldown">Incluir vuelta a la calma</string>
     <string name="summary_cooldown_notes">Notas de vuelta a la calma</string>
     <string name="summary_session_notes_hint">¿Qué tal te sentiste en la sesión?</string>
+    <string name="summary_share_desc">Compartir resumen del entreno</string>
+    <string name="summary_share_chooser">Compartir entreno</string>
+    <string name="summary_session_context">Sesión #%1$d · %2$d esta semana</string>
+    <string name="summary_stat_reps">REPS</string>
+    <string name="summary_stat_prs">RÉCORDS</string>
+    <string name="summary_vs_last">vs anterior</string>
+    <string name="summary_muscles_header">Músculos trabajados</string>
+    <string name="summary_best_set_prefix">Mejor: %1$s</string>
+    <string name="summary_no_sets_completed">Sin series completadas</string>
+    <string name="summary_first_pr_label">Primer récord</string>
+    <string name="summary_share_header">Entreno completado: %1$s</string>
+    <string name="summary_share_preview_title">Compartir entreno</string>
+    <string name="summary_share_as_image">Compartir imagen</string>
+    <string name="summary_share_as_pdf">Compartir informe PDF</string>
+    <string name="summary_share_card_dark">Oscuro</string>
+    <string name="summary_share_card_light">Claro</string>
+    <string name="summary_share_avg_rpe">RPE MEDIO</string>
+    <string name="summary_share_warmup_prefix">Calentamiento: %1$s</string>
+    <string name="summary_share_cooldown_prefix">Vuelta a la calma: %1$s</string>
+    <string name="summary_share_page_footer">Página %1$d</string>
+    <string name="summary_share_session_notes">Notas de la sesión</string>
+    <string name="summary_share_pr_highlights">Récords personales</string>
 
     <!-- History & Comparison & Manual Log -->
     <string name="history_search_hint">Buscar en historial…</string>
@@ -924,6 +944,25 @@
     <string name="progress_part_cm_field">%1$s (cm)</string>
     <string name="progress_edit_weight_title">Editar pesaje</string>
     <string name="progress_edit_meas_title">Editar medidas</string>
+    <string name="progress_share_desc">Compartir informe de progreso</string>
+    <string name="progress_share_preview_title">Compartir progreso</string>
+    <string name="progress_share_chooser">Compartir informe de progreso</string>
+    <string name="progress_share_subject">Routine Manager · Informe de progreso</string>
+    <string name="progress_share_badge">Informe de progreso · %1$s</string>
+    <string name="progress_share_report_title">Progreso de entrenamiento</string>
+    <string name="progress_share_this_month">%1$d este mes</string>
+    <string name="progress_share_best_streak">Mejor: %1$s</string>
+    <string name="progress_share_month_volume">VOLUMEN DEL MES</string>
+    <string name="progress_share_active_days_short">%1$d días activos</string>
+    <string name="progress_share_active_days_label">DÍAS ACTIVOS</string>
+    <string name="progress_share_exercises_label">EJERCICIOS</string>
+    <string name="progress_share_bodyweight_label">PESO CORPORAL</string>
+    <string name="progress_share_recent_prs_label">RÉCORDS RECIENTES</string>
+    <string name="progress_share_body_section">Métricas corporales</string>
+    <string name="progress_share_measurements_section">Últimas medidas</string>
+    <string name="progress_share_more_exercises_pdf">+%1$d ejercicios más en el PDF</string>
+    <string name="progress_share_session_badge">Informe de entreno</string>
+    <string name="progress_share_pr_count_value">%1$d PR</string>
 
     <string name="ex_prog_title">Progreso del ejercicio</string>
     <string name="ex_prog_all_time_best">Mejor marca (%1$s)</string>
@@ -1533,4 +1572,9 @@
     <string name="rest_panel_start_next">Empezar siguiente serie</string>
     <string name="rest_panel_minus_desc">Quitar 15 segundos</string>
     <string name="rest_panel_plus_desc">Añadir 15 segundos</string>
+    <string name="workout_quick_pause">Pausar</string>
+    <string name="workout_quick_rest">Descanso</string>
+    <string name="workout_quick_notes">Notas</string>
+    <string name="workout_actions_exercise_section">Ejercicio actual</string>
+    <string name="workout_actions_session_section">Sesión</string>
 </resources>

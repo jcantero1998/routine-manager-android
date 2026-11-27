@@ -227,10 +227,16 @@ class TodayViewModel(
         }
     }
 
-    fun startFreeWorkout(onStarted: () -> Unit) {
+    fun startFreeWorkout(onStarted: (withWarmup: Boolean) -> Unit) {
         viewModelScope.launch {
+            val activeBefore = container.workoutRepository.getActiveSession()
+            if (activeBefore != null) {
+                onStarted(false)
+                return@launch
+            }
             container.workoutEngine.startFreeWorkout()
-            onStarted()
+            val settings = container.settingsRepository.getSettings()
+            onStarted(settings.warmupScreenEnabled)
         }
     }
 
@@ -240,12 +246,6 @@ class TodayViewModel(
             if (repeated != null) {
                 onStarted()
             }
-        }
-    }
-
-    fun loadStarterPack() {
-        viewModelScope.launch {
-            container.loadStarterCatalog(includeSampleRoutines = true)
         }
     }
 
