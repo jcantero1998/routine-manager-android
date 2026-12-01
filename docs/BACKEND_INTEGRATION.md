@@ -65,7 +65,7 @@ Declarados en `app/src/main/AndroidManifest.xml` sobre `MainActivity`:
 | HTTPS App Link (`autoVerify="true"`) | `https://gym-setcounter.netlify.app/` | Apertura general de enlaces de la PWA |
 | `ACTION_SEND` (`text/plain`) | Texto compartido hacia la app | Importación directa de rutinas compartidas |
 
-> **Nota sobre App Links**: para que Android verifique automáticamente los enlaces `https://gym-setcounter.netlify.app/*` sin mostrar selector de navegador, el host web debe servir `/.well-known/assetlinks.json` incluyendo el `package_name: "com.forge.workout"` y el fingerprint SHA-256 de la clave de firma de la app (ver [RELEASE_AND_SIGNING.md](./RELEASE_AND_SIGNING.md)).
+> **Nota sobre App Links**: el `applicationId` de la app es `com.routinemanager.app`, que ya coincide con el declarado en `https://gym-setcounter.netlify.app/.well-known/assetlinks.json` (servido por el host web de la PWA). Con eso, Android verifica automáticamente los enlaces `https://gym-setcounter.netlify.app/*` cuando la app está firmada con la clave de Play App Signing (ver [RELEASE_AND_SIGNING.md](./RELEASE_AND_SIGNING.md)). Los custom schemes internos (`com.forge.workout://auth` y `com.forge.workout://invite`) se mantienen para compatibilidad con OAuth y enlaces de invitación antiguos.
 
 ---
 

@@ -4,9 +4,9 @@
 
 Aplicación nativa Android offline-first para gestión de entrenamiento de fuerza, construida con **Kotlin**, **Jetpack Compose** y **Material 3** siguiendo el sistema de diseño **Warm Monolith**.
 
-- **Application ID / Package**: `com.forge.workout`
+- **Application ID (Play Store)**: `com.routinemanager.app` *(namespace Kotlin interno: `com.forge.workout`)*
 - **Nombre visible**: Routine Manager
-- **SDK**: `minSdk = 26` (Android 8.0) · `targetSdk = 34` · `compileSdk = 34`
+- **SDK**: `minSdk = 26` (Android 8.0) · `targetSdk = 36` · `compileSdk = 36`
 - **Almacenamiento local**: Room SQLite (`ForgeDatabase`, `version = 5`, `exportSchema = true`) + Jetpack DataStore + almacenamiento interno de imágenes
 - **Backend compartido (opcional / multi-dispositivo)**: Supabase (Auth, PostgREST, Realtime) y proxy Gemini en Netlify
 
@@ -27,7 +27,7 @@ Aplicación nativa Android offline-first para gestión de entrenamiento de fuerz
 
 ## Requisitos del entorno
 
-- **Android Studio** (con SDK Platform 34 y Build-Tools instalados) o Android SDK CLI.
+- **Android Studio** (con SDK Platform 36 y Build-Tools instalados) o Android SDK CLI.
 - **JDK 17+** (para compilación local se recomienda el JBR incluido en Android Studio; los workflows de GitHub Actions usan Temurin JDK 21; `compileOptions` / `jvmTarget` apuntan a bytecode Java 17).
 - **Gradle**: incluido vía wrapper (`./gradlew` / `.\gradlew.bat`, Gradle `9.9.2`, AGP `9.5.3`, Kotlin `2.2.10`).
 
@@ -141,4 +141,4 @@ routine-manager-android/
 ## CI y Releases
 
 - **CI**: cada `push` y `pull_request` sobre `main` ejecuta tests unitarios JVM, `lintDebug` y `assembleDebug` en [GitHub Actions](https://github.com/jcantero1998/routine-manager-android/actions).
-- **Releases**: los tags `v*` o ejecuciones manuales (`workflow_dispatch`) generan `.aab`, `.apk` y `mapping.txt` vía [`.github/workflows/release.yml`](./.github/workflows/release.yml). Para configurar la firma automática y las claves, consulta [docs/RELEASE_AND_SIGNING.md](./docs/RELEASE_AND_SIGNING.md).
+- **Releases**: los tags `v*` o ejecuciones manuales (`workflow_dispatch`) generan `.aab`, `.apk` y `mapping.txt` vía [`.github/workflows/release.yml`](./.github/workflows/release.yml), y permiten subir el AAB firmado a Google Play mediante [`scripts/play-publish.mjs`](./scripts/play-publish.mjs). Para configurar la firma automática y las claves, consulta [docs/RELEASE_AND_SIGNING.md](./docs/RELEASE_AND_SIGNING.md).

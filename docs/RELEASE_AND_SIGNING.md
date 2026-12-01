@@ -1,12 +1,24 @@
-# Release, Firma y Publicación
+# Release, Firma y Publicación en Google Play
 
-Guía para compilar artefactos de release (`APK` y `AAB`), configurar la firma en local o en GitHub Actions y verificar App Links.
+Guía para compilar artefactos de release (`APK` y `AAB`), configurar la firma en local o en GitHub Actions y publicar actualizaciones para la ficha **`com.routinemanager.app`** en Google Play Console (sustituyendo a la TWA anterior de la PWA).
 
 ---
 
-## 1. Generar una keystore de subida (una sola vez)
+## 1. Sustitución de la TWA de Play Store (`com.routinemanager.app`)
 
-Guarda la keystore **fuera del repositorio** (nunca la commitees) y realiza copia de seguridad en un lugar seguro.
+- **Application ID**: `com.routinemanager.app` (en `app/build.gradle.kts`, manteniendo el `namespace` Kotlin interno `com.forge.workout`).
+- **Misma keystore de subida**: debes firmar el `.aab` con la **misma upload keystore** (`routine-manager-upload.keystore`, alias `android`) usada al crear la app en Play Console.
+- **`versionCode` estrictamente creciente**: la TWA anterior usaba `1000 + github.run_number`. Esta app usa por defecto el offset `2000` (`2000 + github.run_number` en CI; `2000` por defecto en local) para quedar por encima de cualquier versión previa de la TWA. Si en Play Console ya hubieras superado ese número, pasa un `-PversionCode` / input `version_code` mayor.
+- **Permisos nuevos a declarar en Play Console (App content)** antes de pasar a producción:
+  - `FOREGROUND_SERVICE_SPECIAL_USE` (`workout_rest_timer`): temporizador de descanso en primer plano con notificación activa.
+  - `SCHEDULE_EXACT_ALARM`: disparo puntual de la alerta de fin de descanso con pantalla bloqueada / Doze.
+- **Workflow antiguo de TWA en `SetCounter`**: una vez empieces a publicar desde este repositorio, desactiva o elimina `.github/workflows/release-android.yml` en `SetCounter` para evitar que un futuro merge web vuelva a subir una TWA encima de la app nativa.
+
+---
+
+## 2. Generar una keystore (solo si es una ficha nueva)
+
+Si ya tienes la upload keystore (`routine-manager-upload.keystore`), **reutilízala** y no generes otra. Para una app nueva:
 
 ```powershell
 $KEYSTORE = "$env:USERPROFILE\keystores\routine-manager-upload.keystore"
@@ -22,9 +34,11 @@ keytool -genkeypair `
   -storetype PKCS12
 ```
 
+Guarda la keystore **fuera del repositorio** y realiza copia de seguridad segura.
+
 ---
 
-## 2. Configurar la firma local (opcional)
+## 3. Configurar la firma local (opcional)
 
 `app/build.gradle.kts` lee la configuración de firma desde `local.properties` o variables de entorno:
 
@@ -39,15 +53,15 @@ Si `RELEASE_STORE_FILE` no está definido o el archivo no existe, el build de re
 
 ---
 
-## 3. Compilar y verificar Release localmente
+## 4. Compilar y verificar Release localmente
 
 ```powershell
 $env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
 $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
 
 .\gradlew.bat assembleRelease bundleRelease `
-  -PversionName="1.0.0" `
-  -PversionCode=1 `
+  -PversionName="2.0.0" `
+  -PversionCode=2000 `
   --console=plain
 ```
 
@@ -60,50 +74,38 @@ El build `release` tiene `isMinifyEnabled = true` e `isShrinkResources = true` u
 
 ---
 
-## 4. Verificar huella SHA-256 para Android App Links (`assetlinks.json`)
+## 5. Android App Links (`assetlinks.json`)
 
-Si distribuyes por Google Play (Play App Signing) o mediante APK firmado directo, obtén el SHA-256 del certificado final de distribución:
-
-```powershell
-keytool -list -v -keystore $KEYSTORE -alias android
-```
-
-En el servidor web que aloja `https://gym-setcounter.netlify.app/.well-known/assetlinks.json` (en el repositorio de la PWA), asegúrate de incluir la entrada para `com.forge.workout` si quieres que los enlaces `https://gym-setcounter.netlify.app/invite`, `/routines` y `/` abran la app nativa directamente sin barra ni diálogo de selección:
-
-```json
-{
-  "relation": ["delegate_permission/common.handle_all_urls"],
-  "target": {
-    "namespace": "android_app",
-    "package_name": "com.forge.workout",
-    "sha256_cert_fingerprints": [
-      "AA:BB:CC:..."
-    ]
-  }
-}
-```
+El dominio `https://gym-setcounter.netlify.app/.well-known/assetlinks.json` (servido desde el repo de la PWA) **ya incluye** `package_name: "com.routinemanager.app"` con la huella SHA-256 de Play App Signing. Al mantener `applicationId = "com.routinemanager.app"` y la misma ficha de Play Store, los enlaces `https://gym-setcounter.netlify.app/invite`, `/routines` y `/` seguirán abriendo directamente la app nativa sin selector de navegador.
 
 ---
 
-## 5. Releases automatizados en GitHub Actions (`.github/workflows/release.yml`)
+## 6. Releases y subida automática a Google Play (`.github/workflows/release.yml`)
 
-El workflow `.github/workflows/release.yml` se ejecuta al crear un tag `v*` o manualmente mediante **Run workflow (`workflow_dispatch`)** con parámetros opcionales `version_name` y `version_code`.
+El workflow `.github/workflows/release.yml`:
+- Se ejecuta en tags `v*` (compila y publica en `internal`) o manualmente mediante **Run workflow (`workflow_dispatch`)** con inputs `version_name`, `version_code`, `publish_to_play`, `track` (`internal`/`alpha`/`beta`/`production`) y `dry_run`.
+- Usa [`scripts/play-publish.mjs`](../scripts/play-publish.mjs) para subir el `.aab` vía Google Play Android Publisher API v3 imprimiendo cualquier error real de la API.
 
-### Secrets recomendados en GitHub
+### Los 5 Secrets en GitHub
 
-Codifica tu keystore en Base64 (PowerShell):
+Codifica tu upload keystore en Base64 (PowerShell):
 
 ```powershell
 [Convert]::ToBase64String([IO.File]::ReadAllBytes("$env:USERPROFILE\keystores\routine-manager-upload.keystore")) | Set-Clipboard
 ```
 
-Añade en **GitHub → Settings → Secrets and variables → Actions**:
+Añade en **GitHub → Settings → Secrets and variables → Actions** los 5 secrets (puedes reutilizar exactamente los mismos valores que ya usabas en `SetCounter`):
 
 | Secret | Uso |
 |---|---|
-| `ANDROID_KEYSTORE_BASE64` | Keystore codificada en base64 |
+| `ANDROID_KEYSTORE_BASE64` | Upload keystore codificada en base64 |
 | `ANDROID_KEYSTORE_PASSWORD` | Contraseña del keystore |
-| `ANDROID_KEY_ALIAS` | Alias de firma |
+| `ANDROID_KEY_ALIAS` | Alias de firma (`android`) |
 | `ANDROID_KEY_PASSWORD` | Contraseña del alias |
+| `PLAY_SERVICE_ACCOUNT_JSON` | JSON (o base64 de JSON) de la Service Account invitada en Play Console |
 
-Si `ANDROID_KEYSTORE_BASE64` no está configurado aún, el workflow compila los artefactos sin firmar para verificación de build y R8; si está presente, firma tanto el `.aab` como el `.apk` y publica los artefactos junto con `mapping.txt`.
+### Flujo recomendado para el primer release nativo
+
+1. Ejecuta **Run workflow** con `publish_to_play: true`, `track: internal` y `dry_run: true` para validar credenciales, firma y AAB sin publicar nada.
+2. Vuelve a ejecutar con `publish_to_play: true`, `track: internal` y `dry_run: false`.
+3. Prueba la actualización real en tu dispositivo desde Play Store (pista *Internal testing*) sobre una instalación previa de la TWA antes de promover a *Production*.

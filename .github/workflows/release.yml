@@ -7,15 +7,35 @@ on:
   workflow_dispatch:
     inputs:
       version_name:
-        description: 'Version name (e.g. 1.0.1)'
+        description: 'Version name (e.g. 2.0.1)'
         required: false
         default: ''
         type: string
       version_code:
-        description: 'Integer version code (defaults to 1000 + github.run_number)'
+        description: 'Integer version code (defaults to 2000 + github.run_number)'
         required: false
         default: ''
         type: string
+      publish_to_play:
+        description: 'Upload signed AAB to Google Play Console'
+        required: false
+        default: false
+        type: boolean
+      track:
+        description: 'Google Play Console track'
+        required: false
+        default: 'internal'
+        type: choice
+        options:
+          - internal
+          - alpha
+          - beta
+          - production
+      dry_run:
+        description: 'Validate credentials and AAB against Play API without publishing'
+        required: false
+        default: false
+        type: boolean
 
 concurrency:
   group: ${{ github.workflow }}
@@ -37,6 +57,11 @@ jobs:
           distribution: temurin
           java-version: '21'
 
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
@@ -53,13 +78,13 @@ jobs:
           elif [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
             VERSION_NAME="${TAG_VERSION}"
           else
-            VERSION_NAME="1.0.${{ github.run_number }}"
+            VERSION_NAME="2.0.${{ github.run_number }}"
           fi
 
           if [ -n "${INPUT_VC}" ]; then
             VERSION_CODE="${INPUT_VC}"
           else
-            VERSION_CODE=$(( 1000 + ${{ github.run_number }} ))
+            VERSION_CODE=$(( 2000 + ${{ github.run_number }} ))
           fi
 
           echo "version_name=${VERSION_NAME}" >> "$GITHUB_OUTPUT"
@@ -77,6 +102,10 @@ jobs:
           if [ -n "${ANDROID_KEYSTORE_BASE64}" ]; then
             KEYSTORE_PATH="${{ runner.temp }}/release.keystore"
             echo "${ANDROID_KEYSTORE_BASE64}" | base64 -d > "${KEYSTORE_PATH}"
+            keytool -list \
+              -keystore "${KEYSTORE_PATH}" \
+              -storepass "${ANDROID_KEYSTORE_PASSWORD}" \
+              -alias "${ANDROID_KEY_ALIAS}" > /dev/null
             {
               echo "RELEASE_STORE_FILE=${KEYSTORE_PATH}"
               echo "RELEASE_STORE_PASSWORD=${ANDROID_KEYSTORE_PASSWORD}"
@@ -99,6 +128,7 @@ jobs:
             --stacktrace --console=plain
 
       - name: Upload release artifacts
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: routine-manager-release-${{ steps.version.outputs.version_name }}
@@ -108,3 +138,25 @@ jobs:
             app/build/outputs/mapping/release/mapping.txt
           if-no-files-found: warn
           retention-days: 14
+
+      - name: Publish AAB to Google Play
+        if: (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) || github.event.inputs.publish_to_play == 'true'
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          set -euo pipefail
+          if [ -z "${ANDROID_KEYSTORE_BASE64}" ]; then
+            echo "::error::Falta el secret ANDROID_KEYSTORE_BASE64. No se puede subir un AAB sin firmar a Google Play."
+            exit 1
+          fi
+          if [ -z "${SERVICE_ACCOUNT_JSON}" ]; then
+            echo "::error::Falta el secret PLAY_SERVICE_ACCOUNT_JSON."
+            exit 1
+          fi
+          node scripts/play-publish.mjs \
+            --package com.routinemanager.app \
+            --aab app/build/outputs/bundle/release/app-release.aab \
+            --track "${{ github.event.inputs.track || 'internal' }}" \
+            --status completed \
+            ${{ github.event.inputs.dry_run == 'true' && '--dry-run' || '' }}

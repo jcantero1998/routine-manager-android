@@ -1,12 +1,12 @@
 # AGENTS.md — Routine Manager (Android)
 
-Guidelines for contributors and AI coding agents working in this standalone Android repository (`com.forge.workout`).
+Guidelines for contributors and AI coding agents working in this standalone Android repository (`applicationId = "com.routinemanager.app"`, Kotlin `namespace = "com.forge.workout"`).
 
 ## Stack & Toolchain
 
 - **Language / UI**: Kotlin `2.2.10`, Jetpack Compose (Material 3, Compose BOM `2024.09.03`), Navigation Compose `2.8.3`
 - **Build System**: Gradle `9.9.2`, Android Gradle Plugin `9.5.3`, KSP `2.3.6` (`gradle/libs.versions.toml`)
-- **SDK Targets**: `minSdk = 26`, `targetSdk = 34`, `compileSdk = 34`, Java/Kotlin bytecode target `17`
+- **SDK Targets**: `minSdk = 26`, `targetSdk = 36`, `compileSdk = 36`, Java/Kotlin bytecode target `17`
 - **Persistence & Networking**: Room `2.8.5` (`exportSchema = true`), Jetpack DataStore `1.1.1`, Kotlinx Serialization `1.8.1`, OkHttp `4.12.0`, Coil `2.7.0`, AndroidX Browser `1.8.0`
 
 ## Architecture & Dependency Injection

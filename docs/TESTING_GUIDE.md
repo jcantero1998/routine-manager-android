@@ -1,6 +1,6 @@
 # Routine Manager — Hands-On Testing Guide
 
-Welcome! **Routine Manager** (`com.forge.workout`) is a native Android strength-training application built with Kotlin and Jetpack Compose in this standalone repository, designed around the **Warm Monolith** editorial minimalism design system (Light: *Warm Paper & Ink*, Dark: *Matte Charcoal & Chalk*, Default Accent: *Kinetic / Luminous Cobalt*).
+Welcome! **Routine Manager** (`applicationId`: `com.routinemanager.app`, Kotlin `namespace`: `com.forge.workout`) is a native Android strength-training application built with Kotlin and Jetpack Compose in this standalone repository, designed around the **Warm Monolith** editorial minimalism design system (Light: *Warm Paper & Ink*, Dark: *Matte Charcoal & Chalk*, Default Accent: *Kinetic / Luminous Cobalt*).
 
 This guide walks you through launching Routine Manager on the Android emulator, installing it on a physical Android phone, and testing every implemented feature yourself.
 
@@ -29,7 +29,7 @@ This guide walks you through launching Routine Manager on the Android emulator, 
 
    Set-Location "C:\routine-manager-android"
    .\gradlew.bat installDebug --console=plain
-   & $adb shell am start -n com.forge.workout/.MainActivity
+   & $adb shell am start -n com.routinemanager.app/com.forge.workout.MainActivity
    ```
 
 ### Option B — Using Android Studio (GUI)
@@ -67,7 +67,7 @@ app\build\outputs\apk\debug\app-debug.apk
 
    ```powershell
    & "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" install -r "app\build\outputs\apk\debug\app-debug.apk"
-   & "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" shell am start -n com.forge.workout/.MainActivity
+   & "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" shell am start -n com.routinemanager.app/com.forge.workout.MainActivity
    ```
 
 ---

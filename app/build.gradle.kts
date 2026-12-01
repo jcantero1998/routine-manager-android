@@ -25,8 +25,8 @@ val supabasePublishableKey: String = configProp(
 )
 val aiChatBaseUrl: String = configProp("AI_CHAT_BASE_URL", "https://gym-setcounter.netlify.app")
 
-val appVersionCode: Int = (project.findProperty("versionCode") as String?)?.toIntOrNull() ?: 1
-val appVersionName: String = (project.findProperty("versionName") as String?)?.takeIf { it.isNotBlank() } ?: "1.0.0"
+val appVersionCode: Int = (project.findProperty("versionCode") as String?)?.toIntOrNull() ?: 2000
+val appVersionName: String = (project.findProperty("versionName") as String?)?.takeIf { it.isNotBlank() } ?: "2.0.0"
 
 val releaseStoreFilePath: String = configProp("RELEASE_STORE_FILE")
 val releaseStoreFile = releaseStoreFilePath.takeIf { it.isNotEmpty() }?.let { rootProject.file(it) }
@@ -34,12 +34,12 @@ val hasReleaseSigning: Boolean = releaseStoreFile != null && releaseStoreFile.ex
 
 android {
     namespace = "com.forge.workout"
-    compileSdk = 34
+    compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.forge.workout"
+        applicationId = "com.routinemanager.app"
         minSdk = 26
-        targetSdk = 34
+        targetSdk = 36
         versionCode = appVersionCode
         versionName = appVersionName
 
