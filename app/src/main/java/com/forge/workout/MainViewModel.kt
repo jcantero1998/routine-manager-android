@@ -1,10 +1,18 @@
 package com.forge.workout
 
+import android.content.Context
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.forge.workout.R
 import com.forge.workout.data.auth.AuthCallbackOutcome
+import com.forge.workout.data.backup.ImportMode
+import com.forge.workout.data.backup.LegacyMigrationCodec
+import com.forge.workout.data.backup.LegacyMigrationUriResult
+import com.forge.workout.data.backup.LegacyTwaDetector
+import com.forge.workout.data.backup.SetCounterBackupImporter
+import com.forge.workout.data.backup.SetCounterImportPreview
 import com.forge.workout.data.coaching.InviteTokenParser
 import com.forge.workout.di.AppContainer
 import com.forge.workout.domain.model.ActiveRestTimerState
@@ -12,12 +20,14 @@ import com.forge.workout.domain.model.AppSettings
 import com.forge.workout.domain.model.WorkoutSessionWithDetails
 import com.forge.workout.ui.account.toUiText
 import com.forge.workout.ui.i18n.UiText
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class MainViewModel(
     private val container: AppContainer,
@@ -52,8 +62,18 @@ class MainViewModel(
     private val _sessionBootChecked = MutableStateFlow(false)
     val sessionBootChecked: StateFlow<Boolean> = _sessionBootChecked.asStateFlow()
 
+    private val _showLegacyMigrationPrompt = MutableStateFlow(false)
+    val showLegacyMigrationPrompt: StateFlow<Boolean> = _showLegacyMigrationPrompt.asStateFlow()
+
+    private val _pendingLegacyImport = MutableStateFlow<SetCounterImportPreview?>(null)
+    val pendingLegacyImport: StateFlow<SetCounterImportPreview?> = _pendingLegacyImport.asStateFlow()
+
+    private val _pendingOpenLogin = MutableStateFlow(false)
+    val pendingOpenLogin: StateFlow<Boolean> = _pendingOpenLogin.asStateFlow()
+
     private var bootCheckCompleted = false
     private var hasObservedDbSession = false
+    private var legacyMigrationChecked = false
 
     init {
         checkUnfinishedSessionOnBoot()
@@ -149,6 +169,132 @@ class MainViewModel(
 
     fun consumeAuthFeedback() {
         _authFeedback.value = null
+    }
+
+    fun checkLegacyMigrationOnBoot(context: Context) {
+        if (legacyMigrationChecked) return
+        legacyMigrationChecked = true
+        val appContext = context.applicationContext
+        viewModelScope.launch {
+            val handled = container.settingsRepository.isLegacyMigrationHandled()
+            if (handled) return@launch
+
+            val isDbEmpty = withContext(Dispatchers.IO) {
+                container.exerciseRepository.getAll().isEmpty() &&
+                    container.routineRepository.getAllWithExercises().isEmpty() &&
+                    container.workoutRepository.getCompletedSessions().isEmpty() &&
+                    container.workoutRepository.getActiveSession() == null
+            }
+            val isSignedIn = container.authManager.currentUser.value != null
+            val installInfo = withContext(Dispatchers.IO) {
+                LegacyTwaDetector.inspectInstallState(appContext)
+            }
+            val shouldPrompt = LegacyTwaDetector.shouldPromptLegacyMigration(
+                firstInstallTime = installInfo.firstInstallTime,
+                lastUpdateTime = installInfo.lastUpdateTime,
+                hasLegacyTwaPrefs = installInfo.hasLegacyTwaPrefs,
+                isNativeDbEmpty = isDbEmpty,
+                alreadyHandled = handled,
+                isSignedIn = isSignedIn,
+            )
+            if (shouldPrompt) {
+                _showLegacyMigrationPrompt.value = true
+            } else {
+                container.settingsRepository.setLegacyMigrationHandled(true)
+            }
+        }
+    }
+
+    fun dismissLegacyMigrationPrompt() {
+        _showLegacyMigrationPrompt.value = false
+        viewModelScope.launch {
+            container.settingsRepository.setLegacyMigrationHandled(true)
+        }
+    }
+
+    fun openLoginFromLegacyMigration() {
+        _showLegacyMigrationPrompt.value = false
+        _pendingLegacyImport.value = null
+        _pendingOpenLogin.value = true
+        viewModelScope.launch {
+            container.settingsRepository.setLegacyMigrationHandled(true)
+        }
+    }
+
+    fun consumePendingOpenLogin() {
+        _pendingOpenLogin.value = false
+    }
+
+    fun handleLegacyMigrationCallbackUri(rawUri: String) {
+        when (val decoded = LegacyMigrationCodec.decodeCallbackUri(rawUri)) {
+            is LegacyMigrationUriResult.Data -> {
+                SetCounterBackupImporter.parseSetCounterSnapshot(decoded.rawSnapshotJson)
+                    .onSuccess { preview ->
+                        _showLegacyMigrationPrompt.value = false
+                        _pendingLegacyImport.value = preview
+                    }
+                    .onFailure {
+                        _authFeedback.value = UiText.Res(R.string.legacy_migration_invalid_payload)
+                    }
+            }
+            LegacyMigrationUriResult.Empty -> {
+                _showLegacyMigrationPrompt.value = false
+                _authFeedback.value = UiText.Res(R.string.legacy_migration_no_data_found)
+                viewModelScope.launch {
+                    container.settingsRepository.setLegacyMigrationHandled(true)
+                }
+            }
+            LegacyMigrationUriResult.CloudAccount -> {
+                openLoginFromLegacyMigration()
+            }
+            is LegacyMigrationUriResult.Invalid -> {
+                _authFeedback.value = UiText.Res(R.string.legacy_migration_invalid_payload)
+            }
+        }
+    }
+
+    fun inspectLegacyBackupFileUri(context: Context, uri: Uri) {
+        viewModelScope.launch {
+            runCatching {
+                val raw = withContext(Dispatchers.IO) {
+                    context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                        ?: error("Unable to read file")
+                }
+                SetCounterBackupImporter.parseSetCounterSnapshot(raw).getOrThrow()
+            }.onSuccess { preview ->
+                _showLegacyMigrationPrompt.value = false
+                _pendingLegacyImport.value = preview
+            }.onFailure {
+                _authFeedback.value = UiText.Res(R.string.legacy_migration_invalid_payload)
+            }
+        }
+    }
+
+    fun confirmLegacyImport() {
+        val preview = _pendingLegacyImport.value ?: return
+        _pendingLegacyImport.value = null
+        _showLegacyMigrationPrompt.value = false
+        viewModelScope.launch {
+            runCatching {
+                val result = container.backupManager.restoreBackup(preview.payload, ImportMode.REPLACE_ALL)
+                container.settingsRepository.updateSettings { it.copy(onboardingCompleted = true) }
+                container.settingsRepository.setLegacyMigrationHandled(true)
+                result
+            }.onSuccess { result ->
+                _authFeedback.value = UiText.Res(
+                    R.string.legacy_migration_success,
+                    result.exercisesAdded,
+                    result.routinesAdded,
+                    result.sessionsAdded,
+                )
+            }.onFailure {
+                _authFeedback.value = UiText.Res(R.string.legacy_migration_invalid_payload)
+            }
+        }
+    }
+
+    fun cancelLegacyImport() {
+        _pendingLegacyImport.value = null
     }
 
     companion object {

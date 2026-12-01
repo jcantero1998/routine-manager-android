@@ -1642,4 +1642,18 @@
     <string name="superset_unlink">Unlink from superset</string>
     <string name="superset_linked_short">Linked</string>
     <string name="superset_link_short">Superset</string>
+
+    <!-- Legacy TWA -> Native Upgrade Migration -->
+    <string name="legacy_migration_title">Restore your previous data?</string>
+    <string name="legacy_migration_message">You updated from the previous version of Routine Manager. Would you like to restore your routines, workouts, and history?</string>
+    <string name="legacy_migration_action_restore_web">Restore local data</string>
+    <string name="legacy_migration_action_sign_in">Sign in with account</string>
+    <string name="legacy_migration_action_import_file">Import .json backup</string>
+    <string name="legacy_migration_action_start_fresh">Start fresh</string>
+    <string name="legacy_migration_confirm_title">Previous data ready to restore</string>
+    <string name="legacy_migration_confirm_message">Found %1$d exercises, %2$d routines, and %3$d sessions. Restore them into Routine Manager now?</string>
+    <string name="legacy_migration_confirm_button">Restore now</string>
+    <string name="legacy_migration_success">Restored %1$d exercises, %2$d routines, and %3$d sessions</string>
+    <string name="legacy_migration_no_data_found">No local data found in the previous browser version</string>
+    <string name="legacy_migration_invalid_payload">Could not read the migration backup</string>
 </resources>

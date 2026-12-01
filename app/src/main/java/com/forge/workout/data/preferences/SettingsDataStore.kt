@@ -48,6 +48,10 @@ interface SettingsRepository {
     /** Whether the user dismissed the first-run "how it works" tip of the active workout. */
     val workoutGuideSeenFlow: Flow<Boolean> get() = flowOf(true)
     suspend fun setWorkoutGuideSeen(seen: Boolean) {}
+
+    /** Whether legacy TWA -> native upgrade migration check has already been resolved. */
+    suspend fun isLegacyMigrationHandled(): Boolean = true
+    suspend fun setLegacyMigrationHandled(handled: Boolean) {}
 }
 
 internal fun resolveStoredThemeColor(
@@ -109,6 +113,7 @@ class DataStoreSettingsRepository(
         val LAST_AUTO_BACKUP_AT = longPreferencesKey("last_auto_backup_at")
         val LAST_GC_AT = longPreferencesKey("last_gc_at")
         val WORKOUT_GUIDE_SEEN = booleanPreferencesKey("workout_guide_seen")
+        val LEGACY_MIGRATION_HANDLED = booleanPreferencesKey("legacy_migration_handled")
 
         // Persisted Active Rest Timer State
         val REST_ACTIVE = booleanPreferencesKey("rest_active")
@@ -218,6 +223,13 @@ class DataStoreSettingsRepository(
 
     override suspend fun setLastGcAt(ts: Long) {
         dataStore.edit { prefs -> prefs[Keys.LAST_GC_AT] = ts }
+    }
+
+    override suspend fun isLegacyMigrationHandled(): Boolean =
+        dataStore.data.first()[Keys.LEGACY_MIGRATION_HANDLED] ?: false
+
+    override suspend fun setLegacyMigrationHandled(handled: Boolean) {
+        dataStore.edit { prefs -> prefs[Keys.LEGACY_MIGRATION_HANDLED] = handled }
     }
 
     private fun mapSettings(prefs: Preferences): AppSettings {

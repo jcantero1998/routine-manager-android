@@ -3,6 +3,7 @@ package com.forge.workout.ui.account
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.browser.customtabs.CustomTabsClient
 import androidx.browser.customtabs.CustomTabsIntent
 import com.forge.workout.R
 import com.forge.workout.data.auth.AuthErrorCode
@@ -30,6 +31,27 @@ fun launchAuthCustomTab(context: Context, url: String) {
             .setShowTitle(true)
             .build()
             .launchUrl(context, uri)
+    }.onFailure {
+        runCatching {
+            val fallback = Intent(Intent.ACTION_VIEW, uri).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(fallback)
+        }
+    }
+}
+
+fun launchWebBridgeCustomTab(context: Context, url: String) {
+    val uri = Uri.parse(url)
+    runCatching {
+        val customTabsPackage = CustomTabsClient.getPackageName(context, null)
+        val customTabsIntent = CustomTabsIntent.Builder()
+            .setShowTitle(true)
+            .build()
+        if (!customTabsPackage.isNullOrBlank()) {
+            customTabsIntent.intent.setPackage(customTabsPackage)
+        }
+        customTabsIntent.launchUrl(context, uri)
     }.onFailure {
         runCatching {
             val fallback = Intent(Intent.ACTION_VIEW, uri).apply {

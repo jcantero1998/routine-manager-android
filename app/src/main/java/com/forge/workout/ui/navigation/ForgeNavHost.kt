@@ -203,6 +203,9 @@ fun ForgeAppShell(
     pendingInviteToken: String? = null,
     onConsumedInviteToken: () -> Unit = {},
     sessionBootChecked: Boolean = true,
+    suppressOnboarding: Boolean = false,
+    pendingOpenLogin: Boolean = false,
+    onConsumedOpenLogin: () -> Unit = {},
 ) {
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
@@ -233,6 +236,7 @@ fun ForgeAppShell(
         pendingInviteToken,
         pendingPasswordRecovery,
         pendingSharedRoutineText,
+        suppressOnboarding,
     ) {
         val s = loadedSettings ?: return@LaunchedEffect
         val exs = loadedExercises ?: return@LaunchedEffect
@@ -248,8 +252,10 @@ fun ForgeAppShell(
                 navController.popBackStack(ForgeRoutes.HOME, inclusive = false)
             }
         } else if (
+            !suppressOnboarding &&
             !autoPromptedOnboarding &&
             currentRoute != ForgeRoutes.ONBOARDING &&
+            currentRoute != ForgeRoutes.AUTH_LOGIN &&
             pendingInviteToken.isNullOrBlank() &&
             !pendingPasswordRecovery &&
             pendingSharedRoutineText.isNullOrBlank()
@@ -324,6 +330,15 @@ fun ForgeAppShell(
                 launchSingleTop = true
             }
             onConsumedInviteToken()
+        }
+    }
+
+    LaunchedEffect(pendingOpenLogin) {
+        if (pendingOpenLogin) {
+            navController.navigate(ForgeRoutes.AUTH_LOGIN) {
+                launchSingleTop = true
+            }
+            onConsumedOpenLogin()
         }
     }
 

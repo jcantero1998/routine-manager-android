@@ -1642,4 +1642,18 @@
     <string name="superset_unlink">Desvincular de la superserie</string>
     <string name="superset_linked_short">Enlazado</string>
     <string name="superset_link_short">Superserie</string>
+
+    <!-- Legacy TWA -> Native Upgrade Migration -->
+    <string name="legacy_migration_title">¿Restaurar tus datos anteriores?</string>
+    <string name="legacy_migration_message">Has actualizado desde la versión anterior de Routine Manager. ¿Quieres restaurar tus rutinas, entrenamientos e historial?</string>
+    <string name="legacy_migration_action_restore_web">Restaurar datos locales</string>
+    <string name="legacy_migration_action_sign_in">Iniciar sesión con mi cuenta</string>
+    <string name="legacy_migration_action_import_file">Importar copia (.json)</string>
+    <string name="legacy_migration_action_start_fresh">Empezar de cero</string>
+    <string name="legacy_migration_confirm_title">Datos anteriores listos para restaurar</string>
+    <string name="legacy_migration_confirm_message">Se han encontrado %1$d ejercicios, %2$d rutinas y %3$d sesiones. ¿Quieres restaurarlos en Routine Manager ahora?</string>
+    <string name="legacy_migration_confirm_button">Restaurar ahora</string>
+    <string name="legacy_migration_success">Restaurados %1$d ejercicios, %2$d rutinas y %3$d sesiones</string>
+    <string name="legacy_migration_no_data_found">No se encontraron datos locales en la versión web anterior</string>
+    <string name="legacy_migration_invalid_payload">No se pudo leer la copia de migración</string>
 </resources>
