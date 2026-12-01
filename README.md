@@ -1,5 +1,7 @@
 # Routine Manager (Android)
 
+[![Android CI](https://github.com/jcantero1998/routine-manager-android/actions/workflows/ci.yml/badge.svg)](https://github.com/jcantero1998/routine-manager-android/actions/workflows/ci.yml)
+
 Aplicación nativa Android offline-first para gestión de entrenamiento de fuerza, construida con **Kotlin**, **Jetpack Compose** y **Material 3** siguiendo el sistema de diseño **Warm Monolith**.
 
 - **Application ID / Package**: `com.forge.workout`
@@ -36,7 +38,7 @@ Aplicación nativa Android offline-first para gestión de entrenamiento de fuerz
 1. **Clona o abre el repositorio** (`C:\routine-manager-android`):
 
    ```powershell
-   git clone <URL_DEL_REPO>
+   git clone https://github.com/jcantero1998/routine-manager-android.git
    cd routine-manager-android
    ```
 
@@ -136,13 +138,7 @@ routine-manager-android/
 
 ---
 
-## Publicar en un nuevo remoto de GitHub
+## CI y Releases
 
-Cuando quieras subir este repositorio a su propio remoto en GitHub:
-
-```powershell
-git remote add origin https://github.com/<tu-usuario>/routine-manager-android.git
-git push -u origin main
-```
-
-Para publicar con firma automática desde `.github/workflows/release.yml`, añade en **Settings → Secrets and variables → Actions** los secrets documentados en [docs/RELEASE_AND_SIGNING.md](./docs/RELEASE_AND_SIGNING.md).
+- **CI**: cada `push` y `pull_request` sobre `main` ejecuta tests unitarios JVM, `lintDebug` y `assembleDebug` en [GitHub Actions](https://github.com/jcantero1998/routine-manager-android/actions).
+- **Releases**: los tags `v*` o ejecuciones manuales (`workflow_dispatch`) generan `.aab`, `.apk` y `mapping.txt` vía [`.github/workflows/release.yml`](./.github/workflows/release.yml). Para configurar la firma automática y las claves, consulta [docs/RELEASE_AND_SIGNING.md](./docs/RELEASE_AND_SIGNING.md).
