@@ -34,7 +34,9 @@ class AcceptInvitationViewModel(
     )
     val tokenInput: StateFlow<String> = _tokenInput.asStateFlow()
 
-    private val _uiState = MutableStateFlow<AcceptInvitationUiState>(AcceptInvitationUiState.Idle)
+    private val _uiState = MutableStateFlow<AcceptInvitationUiState>(
+        if (authState.value is AuthState.Loading) AcceptInvitationUiState.Loading else AcceptInvitationUiState.Idle,
+    )
     val uiState: StateFlow<AcceptInvitationUiState> = _uiState.asStateFlow()
 
     private var autoSubmitted = false
@@ -43,14 +45,18 @@ class AcceptInvitationViewModel(
         viewModelScope.launch {
             authState.collect { auth ->
                 when (auth) {
-                    is AuthState.Loading -> Unit
+                    is AuthState.Loading -> {
+                        if (_uiState.value is AcceptInvitationUiState.Idle) {
+                            _uiState.value = AcceptInvitationUiState.Loading
+                        }
+                    }
                     AuthState.SignedOut -> {
                         if (_uiState.value !is AcceptInvitationUiState.Accepted) {
                             _uiState.value = AcceptInvitationUiState.NeedsAuth
                         }
                     }
                     is AuthState.SignedIn -> {
-                        if (_uiState.value is AcceptInvitationUiState.NeedsAuth) {
+                        if (_uiState.value is AcceptInvitationUiState.NeedsAuth || _uiState.value is AcceptInvitationUiState.Loading) {
                             _uiState.value = AcceptInvitationUiState.Idle
                         }
                         val token = InviteTokenParser.extractToken(_tokenInput.value)

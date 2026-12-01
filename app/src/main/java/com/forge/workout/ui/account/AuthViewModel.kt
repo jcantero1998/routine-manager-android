@@ -16,11 +16,18 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+enum class AuthBusyMode {
+    PASSWORD,
+    GOOGLE,
+    RESET,
+}
+
 data class AuthFormState(
     val email: String = "",
     val password: String = "",
     val confirmPassword: String = "",
     val isBusy: Boolean = false,
+    val busyMode: AuthBusyMode? = null,
     val errorMessage: UiText? = null,
     val infoMessage: UiText? = null,
     val resetEmailSent: Boolean = false,
@@ -60,14 +67,14 @@ class AuthViewModel(
             return
         }
         viewModelScope.launch {
-            _form.update { it.copy(isBusy = true, errorMessage = null, infoMessage = null) }
+            _form.update { it.copy(isBusy = true, busyMode = AuthBusyMode.PASSWORD, errorMessage = null, infoMessage = null) }
             try {
                 container.authManager.signInWithPassword(email, current.password)
-                _form.update { it.copy(isBusy = false) }
+                _form.update { it.copy(isBusy = false, busyMode = null) }
             } catch (e: AuthException) {
-                _form.update { it.copy(isBusy = false, errorMessage = e.code.toUiText()) }
+                _form.update { it.copy(isBusy = false, busyMode = null, errorMessage = e.code.toUiText()) }
             } catch (_: Throwable) {
-                _form.update { it.copy(isBusy = false, errorMessage = AuthErrorCode.UNKNOWN.toUiText()) }
+                _form.update { it.copy(isBusy = false, busyMode = null, errorMessage = AuthErrorCode.UNKNOWN.toUiText()) }
             }
         }
     }
@@ -88,40 +95,41 @@ class AuthViewModel(
             return
         }
         viewModelScope.launch {
-            _form.update { it.copy(isBusy = true, errorMessage = null, infoMessage = null) }
+            _form.update { it.copy(isBusy = true, busyMode = AuthBusyMode.PASSWORD, errorMessage = null, infoMessage = null) }
             try {
                 when (val result = container.authManager.signUpWithPassword(email, current.password)) {
                     is SignUpResult.SignedIn -> {
-                        _form.update { it.copy(isBusy = false) }
+                        _form.update { it.copy(isBusy = false, busyMode = null) }
                     }
                     is SignUpResult.AwaitingConfirmation -> {
                         _form.update {
                             it.copy(
                                 isBusy = false,
+                                busyMode = null,
                                 infoMessage = UiText.Res(R.string.auth_check_email_signup, result.email),
                             )
                         }
                     }
                 }
             } catch (e: AuthException) {
-                _form.update { it.copy(isBusy = false, errorMessage = e.code.toUiText()) }
+                _form.update { it.copy(isBusy = false, busyMode = null, errorMessage = e.code.toUiText()) }
             } catch (_: Throwable) {
-                _form.update { it.copy(isBusy = false, errorMessage = AuthErrorCode.UNKNOWN.toUiText()) }
+                _form.update { it.copy(isBusy = false, busyMode = null, errorMessage = AuthErrorCode.UNKNOWN.toUiText()) }
             }
         }
     }
 
     fun startGoogleSignIn(onLaunchUrl: (String) -> Unit) {
         viewModelScope.launch {
-            _form.update { it.copy(isBusy = true, errorMessage = null, infoMessage = null) }
+            _form.update { it.copy(isBusy = true, busyMode = AuthBusyMode.GOOGLE, errorMessage = null, infoMessage = null) }
             try {
                 val url = container.authManager.prepareGoogleSignInUrl()
-                _form.update { it.copy(isBusy = false) }
+                _form.update { it.copy(isBusy = false, busyMode = null) }
                 onLaunchUrl(url)
             } catch (e: AuthException) {
-                _form.update { it.copy(isBusy = false, errorMessage = e.code.toUiText()) }
+                _form.update { it.copy(isBusy = false, busyMode = null, errorMessage = e.code.toUiText()) }
             } catch (_: Throwable) {
-                _form.update { it.copy(isBusy = false, errorMessage = AuthErrorCode.UNKNOWN.toUiText()) }
+                _form.update { it.copy(isBusy = false, busyMode = null, errorMessage = AuthErrorCode.UNKNOWN.toUiText()) }
             }
         }
     }
@@ -134,20 +142,21 @@ class AuthViewModel(
             return
         }
         viewModelScope.launch {
-            _form.update { it.copy(isBusy = true, errorMessage = null, infoMessage = null) }
+            _form.update { it.copy(isBusy = true, busyMode = AuthBusyMode.RESET, errorMessage = null, infoMessage = null) }
             try {
                 container.authManager.sendPasswordReset(email)
                 _form.update {
                     it.copy(
                         isBusy = false,
+                        busyMode = null,
                         resetEmailSent = true,
                         infoMessage = UiText.Res(R.string.auth_check_email_reset, email),
                     )
                 }
             } catch (e: AuthException) {
-                _form.update { it.copy(isBusy = false, errorMessage = e.code.toUiText()) }
+                _form.update { it.copy(isBusy = false, busyMode = null, errorMessage = e.code.toUiText()) }
             } catch (_: Throwable) {
-                _form.update { it.copy(isBusy = false, errorMessage = AuthErrorCode.UNKNOWN.toUiText()) }
+                _form.update { it.copy(isBusy = false, busyMode = null, errorMessage = AuthErrorCode.UNKNOWN.toUiText()) }
             }
         }
     }
@@ -163,20 +172,21 @@ class AuthViewModel(
             return
         }
         viewModelScope.launch {
-            _form.update { it.copy(isBusy = true, errorMessage = null, infoMessage = null) }
+            _form.update { it.copy(isBusy = true, busyMode = AuthBusyMode.RESET, errorMessage = null, infoMessage = null) }
             try {
                 container.authManager.updatePassword(current.password)
                 _form.update {
                     it.copy(
                         isBusy = false,
+                        busyMode = null,
                         passwordUpdated = true,
                         infoMessage = UiText.Res(R.string.account_pw_updated),
                     )
                 }
             } catch (e: AuthException) {
-                _form.update { it.copy(isBusy = false, errorMessage = e.code.toUiText()) }
+                _form.update { it.copy(isBusy = false, busyMode = null, errorMessage = e.code.toUiText()) }
             } catch (_: Throwable) {
-                _form.update { it.copy(isBusy = false, errorMessage = AuthErrorCode.UNKNOWN.toUiText()) }
+                _form.update { it.copy(isBusy = false, busyMode = null, errorMessage = AuthErrorCode.UNKNOWN.toUiText()) }
             }
         }
     }

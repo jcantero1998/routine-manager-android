@@ -43,9 +43,11 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.CompareArrows
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -74,20 +76,27 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -103,8 +112,10 @@ import com.forge.workout.domain.model.SessionEntryWithSets
 import com.forge.workout.domain.model.SessionStatus
 import com.forge.workout.domain.model.SetType
 import com.forge.workout.domain.model.Side
+import com.forge.workout.domain.model.SupersetLayout
 import com.forge.workout.domain.model.WeightCountMode
 import com.forge.workout.domain.model.WeightUnit
+import com.forge.workout.domain.model.formatRange
 import com.forge.workout.domain.util.UnitConverter
 import com.forge.workout.ui.components.ForgeAccentButton
 import com.forge.workout.ui.components.ForgeConfirmDialog
@@ -112,6 +123,7 @@ import com.forge.workout.ui.components.ForgeEmptyBlock
 import com.forge.workout.ui.components.ForgeTonalButton
 import com.forge.workout.ui.components.KeepScreenOnEffect
 import com.forge.workout.ui.exercises.ExercisePickerSheet
+import com.forge.workout.ui.i18n.LocalAppLocale
 import com.forge.workout.ui.i18n.localizeTargetSummary
 import com.forge.workout.ui.i18n.localizedLabel
 import com.forge.workout.ui.theme.ForgeNumericStyles
@@ -134,12 +146,15 @@ fun ActiveWorkoutScreen(
 ) {
     val vm: ActiveWorkoutViewModel = viewModel(factory = ActiveWorkoutViewModel.factory(container))
     val state by vm.uiState.collectAsStateWithLifecycle()
+    val isFinishing by vm.isFinishing.collectAsStateWithLifecycle()
     val autoRunnerState by container.autoWorkoutRunner.uiState.collectAsStateWithLifecycle()
     val guideSeen by vm.workoutGuideSeen.collectAsStateWithLifecycle()
 
     val c = ForgeThemeTokens.colors
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
+    val haptics = LocalHapticFeedback.current
+    val locale = LocalAppLocale.current
     val imeVisible = WindowInsets.isImeVisible
     var showTopMenu by remember { mutableStateOf(false) }
     var showExercisesSheet by remember { mutableStateOf(false) }
@@ -259,6 +274,7 @@ fun ActiveWorkoutScreen(
     var focusedSetId by remember(currentEntryWithSets?.entry?.id, nextPendingId) {
         mutableStateOf(nextPendingId ?: currentEntryWithSets?.sets?.lastOrNull()?.id)
     }
+    var customWeightStepByEntry by remember(session.id) { mutableStateOf<Map<String, Double>>(emptyMap()) }
     val focusedSet = currentEntryWithSets?.sets?.firstOrNull { it.id == focusedSetId }
     val actionSet = focusedSet?.takeIf { !it.isCompleted }
         ?: currentEntryWithSets?.sets?.firstOrNull { !it.isCompleted }
@@ -316,8 +332,8 @@ fun ActiveWorkoutScreen(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(percent = 50))
-                        .clickable(role = Role.Button) { requestFinish() }
-                        .heightIn(min = 40.dp)
+                        .clickable(enabled = !isFinishing, role = Role.Button) { requestFinish() }
+                        .heightIn(min = 44.dp)
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -325,7 +341,7 @@ fun ActiveWorkoutScreen(
                         text = stringResource(R.string.workout_finish),
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.SemiBold,
-                        color = c.inkPrimary,
+                        color = if (isFinishing) c.inkMuted else c.inkPrimary,
                     )
                 }
 
@@ -345,7 +361,7 @@ fun ActiveWorkoutScreen(
                 entries = entries,
                 currentIndex = state.currentEntryIndex,
                 onClick = { showExercisesSheet = true },
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp),
             )
         }
 
@@ -353,7 +369,7 @@ fun ActiveWorkoutScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp)
+                    .padding(horizontal = 20.dp, vertical = 4.dp)
                     .clip(RoundedCornerShape(16.dp))
                     .background(c.accentTint)
                     .padding(start = 14.dp, end = 4.dp),
@@ -444,8 +460,10 @@ fun ActiveWorkoutScreen(
                             onDragEnd = {
                                 if (abs(totalDragX) > 120f) {
                                     if (totalDragX < 0 && state.currentEntryIndex < entries.lastIndex) {
+                                        focusManager.clearFocus(force = true)
                                         vm.nextEntry()
                                     } else if (totalDragX > 0 && state.currentEntryIndex > 0) {
+                                        focusManager.clearFocus(force = true)
                                         vm.previousEntry()
                                     }
                                 }
@@ -467,6 +485,10 @@ fun ActiveWorkoutScreen(
                             .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 16.dp),
                         verticalArrangement = Arrangement.SpaceBetween,
                     ) {
+                        val displaySet = focusedSet ?: currentEntryWithSets.sets.firstOrNull()
+                        val displayIdx = if (displaySet != null) {
+                            currentEntryWithSets.sets.indexOfFirst { it.id == displaySet.id }.coerceAtLeast(0)
+                        } else 0
                         // Top block: optional tip + 2-line exercise header + horizontal set strip
                         Column(modifier = Modifier.fillMaxWidth()) {
                             if (guideSeen == false && details.totalCompletedSets == 0) {
@@ -475,6 +497,40 @@ fun ActiveWorkoutScreen(
                                     onOpenGuide = { showGuideSheet = true },
                                     modifier = Modifier.padding(bottom = 14.dp),
                                 )
+                            }
+
+                            val supersetLabels = SupersetLayout.computeLabels(entries.map { it.entry.supersetGroup })
+                            val partnerIndices = SupersetLayout.partnerIndices(
+                                entries.map { it.entry.supersetGroup },
+                                state.currentEntryIndex,
+                            )
+                            if (partnerIndices.size >= 2) {
+                                LazyRow(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 2.dp, bottom = 8.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    itemsIndexed(partnerIndices, key = { _, idx -> entries[idx].entry.id }) { _, pIdx ->
+                                        val partnerEntry = entries[pIdx].entry
+                                        val isCurrentPartner = pIdx == state.currentEntryIndex
+                                        val label = supersetLabels.getOrNull(pIdx).orEmpty()
+                                        Text(
+                                            text = if (label.isNotEmpty()) "$label · ${partnerEntry.exerciseNameSnapshot}" else partnerEntry.exerciseNameSnapshot,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = if (isCurrentPartner) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (isCurrentPartner) c.onAccent else c.onAccentTint,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier
+                                                .widthIn(max = 190.dp)
+                                                .clip(RoundedCornerShape(999.dp))
+                                                .background(if (isCurrentPartner) c.accent else c.accentTint)
+                                                .clickable { vm.selectEntry(pIdx) }
+                                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                                        )
+                                    }
+                                }
                             }
 
                             Spacer(Modifier.height(4.dp))
@@ -493,6 +549,8 @@ fun ActiveWorkoutScreen(
                                     text = currentCatalogExercise?.name ?: entry.exerciseNameSnapshot,
                                     style = MaterialTheme.typography.headlineMedium,
                                     color = c.inkPrimary,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier
                                         .weight(1f, fill = false)
                                         .semantics { heading() },
@@ -506,15 +564,56 @@ fun ActiveWorkoutScreen(
                                 )
                             }
 
+                            val hasVaryingSetTargets = currentEntryWithSets.sets.map { s ->
+                                listOf(
+                                    s.targetWeightKg,
+                                    s.targetReps,
+                                    s.targetRepsMax,
+                                    s.targetTimeSeconds,
+                                    s.targetDistanceMeters,
+                                    s.targetRir,
+                                    s.targetRirMax,
+                                )
+                            }.distinct().size > 1
+                            val focusedTargetSummary = if (hasVaryingSetTargets && displaySet != null) {
+                                val targetParts = mutableListOf<String>()
+                                targetParts += stringResource(
+                                    R.string.workout_set_target_header,
+                                    displayIdx + 1,
+                                    currentEntryWithSets.sets.size,
+                                )
+                                if (entry.exerciseKindSnapshot.requiresReps) {
+                                    val repsTxt = formatRange(displaySet.targetReps, displaySet.targetRepsMax)
+                                    if (repsTxt.isNotEmpty()) {
+                                        targetParts += stringResource(R.string.common_reps_value, repsTxt)
+                                    }
+                                }
+                                if (entry.exerciseKindSnapshot.allowsOptionalWeight && displaySet.targetWeightKg != null) {
+                                    targetParts += UnitConverter.formatWeight(displaySet.targetWeightKg, unit)
+                                }
+                                if (entry.exerciseKindSnapshot.requiresTime && displaySet.targetTimeSeconds != null) {
+                                    targetParts += stringResource(R.string.common_seconds_short, displaySet.targetTimeSeconds)
+                                }
+                                if (entry.exerciseKindSnapshot.requiresDistance && displaySet.targetDistanceMeters != null) {
+                                    targetParts += UnitConverter.formatDistanceMeters(displaySet.targetDistanceMeters)
+                                }
+                                val rirTxt = formatRange(displaySet.targetRir, displaySet.targetRirMax)
+                                if (rirTxt.isNotEmpty()) {
+                                    targetParts += stringResource(R.string.common_rir_value, rirTxt)
+                                }
+                                targetParts.joinToString(" · ")
+                            } else {
+                                localizeTargetSummary(entry.targetSummarySnapshot)
+                            }
+
                             val unilateralLabel = stringResource(R.string.common_unilateral)
                             val perSideLabel = stringResource(R.string.common_per_side_short)
                             val barPlusLabel = if (!entry.weightIncludesBarSnapshot) {
                                 val bar = entry.barWeightKgSnapshot ?: state.settings.defaultBarbellKg
                                 stringResource(R.string.common_bar_plus_short, UnitConverter.formatWeight(bar, unit))
                             } else null
-                            val localizedSummary = localizeTargetSummary(entry.targetSummarySnapshot)
                             val subtitleParts = buildList {
-                                if (localizedSummary.isNotBlank()) add(localizedSummary)
+                                if (focusedTargetSummary.isNotBlank()) add(focusedTargetSummary)
                                 if (entry.unilateralSnapshot) add(unilateralLabel)
                                 if (entry.weightCountModeSnapshot == WeightCountMode.PER_SIDE) add(perSideLabel)
                                 if (barPlusLabel != null) add(barPlusLabel)
@@ -553,21 +652,31 @@ fun ActiveWorkoutScreen(
                             SetSelectorStrip(
                                 sets = currentEntryWithSets.sets,
                                 focusedSetId = focusedSet?.id ?: currentEntryWithSets.sets.firstOrNull()?.id,
-                                onSelectSet = { focusedSetId = it },
+                                vibrationEnabled = state.settings.vibrationEnabled,
+                                onSelectSet = {
+                                    focusManager.clearFocus(force = true)
+                                    focusedSetId = it
+                                },
                                 onAddSet = { vm.addSet(entry.id) },
                             )
                         }
 
                         // Center stage: FocusedSetZone vertically centered in remaining canvas
-                        val displaySet = focusedSet ?: currentEntryWithSets.sets.firstOrNull()
                         if (displaySet != null) {
-                            val displayIdx = currentEntryWithSets.sets.indexOfFirst { it.id == displaySet.id }.coerceAtLeast(0)
                             val meta = vm.setMetaFor(currentEntryWithSets, displaySet, displayIdx)
                             val showPlateCalc = entry.exerciseKindSnapshot.allowsOptionalWeight &&
                                 !entry.exerciseKindSnapshot.usesBodyweight &&
                                 (currentCatalogExercise?.equipment?.any { it.usesBar } == true ||
                                     (entry.barWeightKgSnapshot ?: 0.0) > 0.0)
                             val allowNegWeight = entry.exerciseKindSnapshot.usesBodyweight
+                            val currentDisplayWeight = displaySet.weightKg?.let { UnitConverter.kgToDisplay(it, unit) } ?: 0.0
+                            val defaultWeightStep = UnitConverter.adaptiveWeightStepDisplay(
+                                unit = unit,
+                                currentDisplayWeight = currentDisplayWeight,
+                                equipment = currentCatalogExercise?.equipment.orEmpty(),
+                            )
+                            val activeWeightStep = customWeightStepByEntry[entry.id] ?: defaultWeightStep
+                            val stepOptions = UnitConverter.weightStepOptionsDisplay(unit)
                             FocusedSetZone(
                                 set = displaySet,
                                 kind = entry.exerciseKindSnapshot,
@@ -575,8 +684,19 @@ fun ActiveWorkoutScreen(
                                 unit = unit,
                                 meta = meta,
                                 showPlateCalculator = showPlateCalc,
+                                weightStepDisplay = activeWeightStep,
+                                vibrationEnabled = state.settings.vibrationEnabled,
+                                onCycleWeightStep = {
+                                    if (state.settings.vibrationEnabled) {
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    }
+                                    val curIdx = stepOptions.indexOfFirst { kotlin.math.abs(it - activeWeightStep) < 0.01 }
+                                    val nextStep = stepOptions[(curIdx + 1) % stepOptions.size]
+                                    customWeightStepByEntry = customWeightStepByEntry + (entry.id to nextStep)
+                                },
+                                onToggleSplitSides = { enabled -> vm.toggleSplitSides(displaySet.id, enabled) },
                                 onOpenPlateCalculator = { plateCalcTargetSetId = displaySet.id },
-                                onStepWeight = { dir -> vm.stepWeight(displaySet.id, allowNegWeight, dir) },
+                                onStepWeight = { dir -> vm.stepWeight(displaySet.id, allowNegWeight, dir, activeWeightStep) },
                                 onWeightCommit = { raw ->
                                     val trimmed = raw.trim()
                                     if (trimmed.isEmpty()) {
@@ -598,6 +718,40 @@ fun ActiveWorkoutScreen(
                                     } else {
                                         trimmed.toIntOrNull()?.coerceAtLeast(0)?.let { r ->
                                             vm.patchSet(displaySet.id) { current -> current.copy(reps = r) }
+                                        }
+                                    }
+                                },
+                                onStepRightWeight = { dir -> vm.stepRightWeight(displaySet.id, allowNegWeight, dir, activeWeightStep) },
+                                onRightWeightCommit = { raw ->
+                                    val trimmed = raw.trim()
+                                    if (trimmed.isEmpty()) {
+                                        vm.patchSet(displaySet.id) { current ->
+                                            current.copy(
+                                                rightWeightKg = null,
+                                                rightReps = current.rightReps ?: (current.reps ?: current.targetReps ?: 0),
+                                            )
+                                        }
+                                    } else {
+                                        val v = trimmed.replace(',', '.').toDoubleOrNull()
+                                        if (v != null) {
+                                            val clampedDisplay = if (allowNegWeight) v else v.coerceAtLeast(0.0)
+                                            val kg = UnitConverter.displayToKg(clampedDisplay, unit)
+                                            vm.patchSet(displaySet.id) { current -> current.copy(rightWeightKg = kg) }
+                                        }
+                                    }
+                                },
+                                onStepRightReps = { dir -> vm.stepRightReps(displaySet.id, dir) },
+                                onRightRepsCommit = { raw ->
+                                    val trimmed = raw.trim()
+                                    if (trimmed.isEmpty()) {
+                                        vm.patchSet(displaySet.id) { current ->
+                                            current.copy(
+                                                rightReps = if (current.rightWeightKg != null) null else 0,
+                                            )
+                                        }
+                                    } else {
+                                        trimmed.toIntOrNull()?.coerceAtLeast(0)?.let { r ->
+                                            vm.patchSet(displaySet.id) { current -> current.copy(rightReps = r) }
                                         }
                                     }
                                 },
@@ -652,12 +806,13 @@ fun ActiveWorkoutScreen(
                     nowEpochMs = state.nowEpochMs,
                     isCollapsed = state.isRestCollapsed,
                     imeVisible = imeVisible,
+                    vibrationEnabled = state.settings.vibrationEnabled,
                     onToggleCollapsed = vm::setRestCollapsed,
                     onPause = vm::pauseRest,
                     onResume = vm::resumeRest,
                     onAdjustSeconds = vm::adjustRest,
                     onSkip = vm::skipRest,
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp),
+                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 6.dp),
                 )
             }
 
@@ -683,6 +838,8 @@ fun ActiveWorkoutScreen(
                 ForgeAccentButton(
                     text = ctaText,
                     icon = if (actionSet != null || isLastExercise) Icons.Default.Check else Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    enabled = !isFinishing,
+                    loading = isFinishing && actionSet == null && isLastExercise,
                     onClick = {
                         when {
                             actionSet != null -> {
@@ -690,13 +847,16 @@ fun ActiveWorkoutScreen(
                                 if (guideSeen == false) vm.markWorkoutGuideSeen()
                                 vm.toggleSetCompletion(currentEntryWithSets, actionSet)
                             }
-                            !isLastExercise -> vm.nextEntry()
+                            !isLastExercise -> {
+                                focusManager.clearFocus(force = true)
+                                vm.nextEntry()
+                            }
                             else -> requestFinish()
                         }
                     },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                        .padding(horizontal = 20.dp, vertical = 12.dp)
                         .heightIn(min = 56.dp),
                 )
             }
@@ -747,6 +907,7 @@ fun ActiveWorkoutScreen(
                 }
             },
             onAddExercise = { showAddExercisePicker = true },
+            onToggleSuperset = vm::toggleSupersetWithPrevious,
             onDismiss = { showExercisesSheet = false },
         )
     }
@@ -887,6 +1048,8 @@ fun ActiveWorkoutScreen(
                     fresh.copy(
                         setType = sType,
                         side = sSide,
+                        rightWeightKg = if (sSide == Side.BOTH) fresh.rightWeightKg else null,
+                        rightReps = if (sSide == Side.BOTH) fresh.rightReps else null,
                         rpe = sRpe,
                         rir = sRir,
                         restOverrideSeconds = sRest,
@@ -983,11 +1146,14 @@ fun ActiveWorkoutScreen(
 private fun SetSelectorStrip(
     sets: List<LoggedSet>,
     focusedSetId: String?,
+    vibrationEnabled: Boolean,
     onSelectSet: (String) -> Unit,
     onAddSet: () -> Unit,
 ) {
     val c = ForgeThemeTokens.colors
+    val haptics = LocalHapticFeedback.current
     val addSetDesc = stringResource(R.string.workout_add_set)
+    val doneStatus = stringResource(R.string.workout_set_done_status)
 
     LazyRow(
         modifier = Modifier.fillMaxWidth(),
@@ -1022,12 +1188,23 @@ private fun SetSelectorStrip(
             Row(
                 modifier = Modifier
                     .animateContentSize()
-                    .height(40.dp)
+                    .height(44.dp)
                     .widthIn(min = 44.dp)
                     .clip(RoundedCornerShape(percent = 50))
                     .background(containerColor)
-                    .clickable(role = Role.Button) { onSelectSet(set.id) }
-                    .semantics(mergeDescendants = true) { contentDescription = pillDesc }
+                    .clickable(role = Role.Button) {
+                        if (vibrationEnabled) {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
+                        onSelectSet(set.id)
+                    }
+                    .semantics(mergeDescendants = true) {
+                        contentDescription = pillDesc
+                        selected = isSelected
+                        if (set.isCompleted) {
+                            stateDescription = doneStatus
+                        }
+                    }
                     .padding(horizontal = if (isSelected) 16.dp else 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center,
@@ -1053,10 +1230,15 @@ private fun SetSelectorStrip(
         item(key = "add_set_pill") {
             Box(
                 modifier = Modifier
-                    .size(40.dp)
+                    .size(44.dp)
                     .clip(CircleShape)
                     .background(c.surfaceSubtle)
-                    .clickable(role = Role.Button, onClick = onAddSet)
+                    .clickable(role = Role.Button) {
+                        if (vibrationEnabled) {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
+                        onAddSet()
+                    }
                     .semantics { contentDescription = addSetDesc },
                 contentAlignment = Alignment.Center,
             ) {
@@ -1085,8 +1267,7 @@ private fun ExerciseProgressStrip(
             .fillMaxWidth()
             .clip(RoundedCornerShape(8.dp))
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 4.dp, vertical = 8.dp)
-            .height(6.dp)
+            .padding(horizontal = 4.dp, vertical = 14.dp)
             .semantics { contentDescription = desc },
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -1126,11 +1307,19 @@ private fun FocusedSetZone(
     unit: WeightUnit,
     meta: SetRowUiMeta,
     showPlateCalculator: Boolean,
+    weightStepDisplay: Double,
+    vibrationEnabled: Boolean,
+    onCycleWeightStep: () -> Unit,
+    onToggleSplitSides: (Boolean) -> Unit,
     onOpenPlateCalculator: () -> Unit,
     onStepWeight: (Int) -> Unit,
     onWeightCommit: (String) -> Unit,
     onStepReps: (Int) -> Unit,
     onRepsCommit: (String) -> Unit,
+    onStepRightWeight: (Int) -> Unit,
+    onRightWeightCommit: (String) -> Unit,
+    onStepRightReps: (Int) -> Unit,
+    onRightRepsCommit: (String) -> Unit,
     onStepTime: (Int) -> Unit,
     onTimeCommit: (String) -> Unit,
     onDistCommit: (String) -> Unit,
@@ -1139,9 +1328,20 @@ private fun FocusedSetZone(
     modifier: Modifier = Modifier,
 ) {
     val c = ForgeThemeTokens.colors
+    val focusManager = LocalFocusManager.current
+    val locale = LocalAppLocale.current
     var setTimerRunning by remember(set.id) { mutableStateOf(false) }
     var setTimerStartMs by remember(set.id) { mutableLongStateOf(0L) }
     var setTimerElapsedSec by remember(set.id) { mutableIntStateOf(0) }
+
+    val canSplitSides = isUnilateral && (kind.requiresReps || kind.allowsOptionalWeight)
+    var forceSplitUi by remember(set.id) { mutableStateOf(canSplitSides && set.hasSplitSides) }
+    LaunchedEffect(set.id, set.hasSplitSides) {
+        if (canSplitSides && set.hasSplitSides) {
+            forceSplitUi = true
+        }
+    }
+    val showSplitUi = canSplitSides && (set.hasSplitSides || forceSplitUi)
 
     LaunchedEffect(setTimerRunning, set.id) {
         if (setTimerRunning) {
@@ -1153,6 +1353,9 @@ private fun FocusedSetZone(
             }
         }
     }
+
+    val leftCode = stringResource(R.string.workout_side_left_short)
+    val rightCode = stringResource(R.string.workout_side_right_short)
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -1169,7 +1372,7 @@ private fun FocusedSetZone(
             ) {
                 if (set.setType != SetType.WORKING) {
                     Text(
-                        text = set.setType.localizedLabel().uppercase(),
+                        text = set.setType.localizedLabel().uppercase(locale),
                         style = MaterialTheme.typography.labelSmall,
                         color = c.accent,
                     )
@@ -1187,43 +1390,168 @@ private fun FocusedSetZone(
             }
         }
 
-        Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
-            if (kind.allowsOptionalWeight) {
-                val wLabel = if (kind.usesBodyweight) {
-                    stringResource(R.string.workout_set_added_header, unit.symbol.uppercase())
-                } else {
-                    stringResource(R.string.workout_set_weight_header, unit.symbol.uppercase())
+        if (canSplitSides) {
+            val splitDesc = stringResource(R.string.workout_split_lr_toggle_desc)
+            val stepDesc = stringResource(R.string.workout_weight_step_desc)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                modifier = Modifier.padding(bottom = 14.dp),
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = if (showSplitUi) c.accentTint else c.surfaceSubtle,
+                    border = if (showSplitUi) BorderStroke(1.dp, c.accent.copy(alpha = 0.45f)) else null,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .clickable(role = Role.Button) {
+                            val next = !showSplitUi
+                            forceSplitUi = next
+                            onToggleSplitSides(next)
+                        }
+                        .semantics(mergeDescendants = true) { contentDescription = splitDesc },
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.CompareArrows,
+                            contentDescription = null,
+                            tint = if (showSplitUi) c.accent else c.inkSecondary,
+                            modifier = Modifier.size(14.dp),
+                        )
+                        Text(
+                            text = stringResource(R.string.workout_split_lr_toggle),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (showSplitUi) c.accent else c.inkSecondary,
+                        )
+                    }
                 }
-                val externalW = set.weightKg?.let {
+                if (showSplitUi && kind.allowsOptionalWeight) {
+                    Text(
+                        text = "±${UnitConverter.formatDecimal(weightStepDisplay, 1)} ${unit.symbol}",
+                        style = ForgeNumericStyles.metricSmall,
+                        color = c.accent,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(c.accentTint)
+                            .clickable(role = Role.Button, onClick = onCycleWeightStep)
+                            .semantics { contentDescription = stepDesc }
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                    )
+                }
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+            if (showSplitUi) {
+                val wLabel = if (kind.usesBodyweight) {
+                    stringResource(R.string.workout_set_added_header, unit.symbol.uppercase(locale))
+                } else {
+                    stringResource(R.string.workout_set_weight_header, unit.symbol.uppercase(locale))
+                }
+                val repsHeader = stringResource(R.string.workout_set_reps_header)
+                val externalLeftW = set.weightKg?.let {
                     UnitConverter.formatDecimal(UnitConverter.kgToDisplay(it, unit), 1)
                 }.orEmpty()
-                ActiveNumericField(
-                    label = wLabel,
-                    externalText = externalW,
-                    keyboardType = KeyboardType.Decimal,
-                    showSteppers = true,
-                    onStep = onStepWeight,
-                    onTextCommitted = onWeightCommit,
-                )
-            }
+                val externalRightW = set.resolvedRightWeightKg()?.let {
+                    UnitConverter.formatDecimal(UnitConverter.kgToDisplay(it, unit), 1)
+                }.orEmpty()
 
-            if (kind.requiresReps) {
-                ActiveNumericField(
-                    label = stringResource(R.string.workout_set_reps_header),
-                    externalText = set.reps?.toString().orEmpty(),
-                    keyboardType = KeyboardType.Number,
-                    showSteppers = true,
-                    onStep = onStepReps,
-                    onTextCommitted = onRepsCommit,
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SplitSideCard(
+                        setId = set.id,
+                        sideCode = leftCode,
+                        sideLabel = stringResource(R.string.workout_side_left_label),
+                        isActiveSide = !set.isHalfCompleted && !set.isCompleted,
+                        isSideDone = set.isHalfCompleted || set.isCompleted,
+                        showWeight = kind.allowsOptionalWeight,
+                        showReps = kind.requiresReps,
+                        weightHeader = wLabel,
+                        repsHeader = repsHeader,
+                        externalWeight = externalLeftW,
+                        externalReps = set.reps?.toString().orEmpty(),
+                        allowNegWeight = kind.usesBodyweight,
+                        vibrationEnabled = vibrationEnabled,
+                        onStepWeight = onStepWeight,
+                        onWeightCommit = onWeightCommit,
+                        onStepReps = onStepReps,
+                        onRepsCommit = onRepsCommit,
+                    )
+                    SplitSideCard(
+                        setId = set.id,
+                        sideCode = rightCode,
+                        sideLabel = stringResource(R.string.workout_side_right_label),
+                        isActiveSide = set.isHalfCompleted && !set.isCompleted,
+                        isSideDone = set.isCompleted,
+                        showWeight = kind.allowsOptionalWeight,
+                        showReps = kind.requiresReps,
+                        weightHeader = wLabel,
+                        repsHeader = repsHeader,
+                        externalWeight = externalRightW,
+                        externalReps = set.resolvedRightReps()?.toString().orEmpty(),
+                        allowNegWeight = kind.usesBodyweight,
+                        vibrationEnabled = vibrationEnabled,
+                        onStepWeight = onStepRightWeight,
+                        onWeightCommit = onRightWeightCommit,
+                        onStepReps = onStepRightReps,
+                        onRepsCommit = onRightRepsCommit,
+                    )
+                }
+            } else {
+                if (kind.allowsOptionalWeight) {
+                    val wLabel = if (kind.usesBodyweight) {
+                        stringResource(R.string.workout_set_added_header, unit.symbol.uppercase(locale))
+                    } else {
+                        stringResource(R.string.workout_set_weight_header, unit.symbol.uppercase(locale))
+                    }
+                    val externalW = set.weightKg?.let {
+                        UnitConverter.formatDecimal(UnitConverter.kgToDisplay(it, unit), 1)
+                    }.orEmpty()
+                    ActiveNumericField(
+                        label = wLabel,
+                        externalText = externalW,
+                        resetKey = "${set.id}_w",
+                        keyboardType = KeyboardType.Decimal,
+                        imeAction = if (kind.requiresReps) ImeAction.Next else ImeAction.Done,
+                        onImeNext = if (kind.requiresReps) {
+                            { focusManager.moveFocus(FocusDirection.Down) }
+                        } else null,
+                        allowNegative = kind.usesBodyweight,
+                        showSteppers = true,
+                        vibrationEnabled = vibrationEnabled,
+                        onStep = onStepWeight,
+                        onTextCommitted = onWeightCommit,
+                        stepChipLabel = "±${UnitConverter.formatDecimal(weightStepDisplay, 1)} ${unit.symbol}",
+                        onCycleStep = onCycleWeightStep,
+                    )
+                }
+
+                if (kind.requiresReps) {
+                    ActiveNumericField(
+                        label = stringResource(R.string.workout_set_reps_header),
+                        externalText = set.reps?.toString().orEmpty(),
+                        resetKey = "${set.id}_r",
+                        keyboardType = KeyboardType.Number,
+                        showSteppers = true,
+                        vibrationEnabled = vibrationEnabled,
+                        onStep = onStepReps,
+                        onTextCommitted = onRepsCommit,
+                    )
+                }
             }
 
             if (kind.requiresTime) {
                 ActiveNumericField(
                     label = stringResource(R.string.workout_set_time_header),
                     externalText = set.timeSeconds?.toString().orEmpty(),
+                    resetKey = "${set.id}_t",
                     keyboardType = KeyboardType.Number,
                     showSteppers = true,
+                    vibrationEnabled = vibrationEnabled,
                     onStep = { dir -> onStepTime(dir * 5) },
                     onTextCommitted = onTimeCommit,
                 )
@@ -1236,6 +1564,7 @@ private fun FocusedSetZone(
                     icon = if (setTimerRunning) Icons.Default.Stop else Icons.Default.Timer,
                     containerColor = if (setTimerRunning) c.accentTint else c.surfaceSubtle,
                     contentColor = if (setTimerRunning) c.onAccentTint else c.inkPrimary,
+                    textStyle = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
                     onClick = {
                         if (setTimerRunning) {
                             setTimerRunning = false
@@ -1254,8 +1583,10 @@ private fun FocusedSetZone(
                 ActiveNumericField(
                     label = stringResource(R.string.workout_set_distance_header),
                     externalText = set.distanceMeters?.let { UnitConverter.formatDecimal(it, 2) }.orEmpty(),
+                    resetKey = "${set.id}_d",
                     keyboardType = KeyboardType.Decimal,
                     showSteppers = false,
+                    vibrationEnabled = vibrationEnabled,
                     onStep = {},
                     onTextCommitted = onDistCommit,
                 )
@@ -1283,13 +1614,20 @@ private fun FocusedSetZone(
 
         // Single quiet contextual utility line below inputs
         Spacer(Modifier.height(22.dp))
+        val repsUnit = stringResource(R.string.common_reps_short)
         val prevSummary = meta.previousSet?.let { prev ->
-            buildList {
-                prev.weightKg?.let { add(UnitConverter.formatWeight(it, unit)) }
-                prev.reps?.let { add("$it") }
-                prev.timeSeconds?.let { add("${it}s") }
-                prev.distanceMeters?.let { add(UnitConverter.formatDistanceMeters(it)) }
-            }.joinToString(" × ")
+            if (prev.hasSplitSides) {
+                formatLoggedSetSummary(prev, unit, leftCode = leftCode, rightCode = rightCode, repsUnit = repsUnit)
+                    .takeIf { it != "—" }
+                    .orEmpty()
+            } else {
+                buildList {
+                    prev.weightKg?.let { add(UnitConverter.formatWeight(it, unit)) }
+                    prev.reps?.let { add("$it") }
+                    prev.timeSeconds?.let { add(stringResource(R.string.common_seconds_short, it)) }
+                    prev.distanceMeters?.let { add(UnitConverter.formatDistanceMeters(it)) }
+                }.joinToString(" × ")
+            }
         }.orEmpty()
         val plateDesc = stringResource(R.string.workout_plate_calc_desc)
         val detailsDesc = stringResource(R.string.workout_set_options_desc)
@@ -1302,25 +1640,33 @@ private fun FocusedSetZone(
             if (prevSummary.isNotEmpty()) {
                 Text(
                     text = stringResource(R.string.workout_prev_prefix, prevSummary),
-                    style = MaterialTheme.typography.bodySmall,
+                    style = ForgeNumericStyles.metricSmall,
                     color = c.inkMuted,
-                    modifier = Modifier.padding(vertical = 4.dp),
+                    modifier = Modifier.padding(vertical = 8.dp),
                 )
             }
             set.rpe?.let {
                 Text(
-                    text = "RPE $it",
-                    style = MaterialTheme.typography.bodySmall,
+                    text = stringResource(R.string.common_rpe_value, it.toString()),
+                    style = ForgeNumericStyles.metricSmall,
                     color = c.inkMuted,
-                    modifier = Modifier.padding(vertical = 4.dp),
+                    modifier = Modifier.padding(vertical = 8.dp),
                 )
             }
             set.rir?.let {
                 Text(
-                    text = "RIR $it",
-                    style = MaterialTheme.typography.bodySmall,
+                    text = stringResource(R.string.common_rir_value, it.toString()),
+                    style = ForgeNumericStyles.metricSmall,
                     color = c.inkMuted,
-                    modifier = Modifier.padding(vertical = 4.dp),
+                    modifier = Modifier.padding(vertical = 8.dp),
+                )
+            }
+            set.restOverrideSeconds?.let { restSec ->
+                Text(
+                    text = stringResource(R.string.common_rest_seconds_short, restSec),
+                    style = ForgeNumericStyles.metricSmall,
+                    color = c.accent,
+                    modifier = Modifier.padding(vertical = 8.dp),
                 )
             }
             if (showPlateCalculator) {
@@ -1329,7 +1675,7 @@ private fun FocusedSetZone(
                         .clip(RoundedCornerShape(8.dp))
                         .clickable(role = Role.Button, onClick = onOpenPlateCalculator)
                         .semantics(mergeDescendants = true) { contentDescription = plateDesc }
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(
@@ -1346,25 +1692,40 @@ private fun FocusedSetZone(
                     )
                 }
             }
+            val hasSetDetails = set.rpe != null ||
+                set.rir != null ||
+                set.restOverrideSeconds != null ||
+                set.notes.isNotBlank() ||
+                set.setType != SetType.WORKING
             Row(
                 modifier = Modifier
                     .clip(RoundedCornerShape(8.dp))
+                    .background(if (hasSetDetails) c.accentTint else Color.Transparent)
                     .clickable(role = Role.Button, onClick = onOpenDetails)
                     .semantics(mergeDescendants = true) { contentDescription = detailsDesc }
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                if (hasSetDetails) {
+                    Box(
+                        modifier = Modifier
+                            .size(5.dp)
+                            .clip(CircleShape)
+                            .background(c.accent),
+                    )
+                    Spacer(Modifier.width(5.dp))
+                }
                 Icon(
                     imageVector = Icons.Default.EditNote,
                     contentDescription = null,
-                    tint = c.inkSecondary,
+                    tint = if (hasSetDetails) c.accent else c.inkSecondary,
                     modifier = Modifier.size(15.dp),
                 )
                 Spacer(Modifier.width(4.dp))
                 Text(
                     text = stringResource(R.string.workout_details_short),
                     style = MaterialTheme.typography.labelMedium,
-                    color = c.inkSecondary,
+                    color = if (hasSetDetails) c.accent else c.inkSecondary,
                 )
             }
         }
@@ -1386,7 +1747,7 @@ private fun FocusedSetZone(
 private fun PrBadge() {
     val c = ForgeThemeTokens.colors
     Text(
-        text = "PR",
+        text = stringResource(R.string.common_pr_badge),
         style = MaterialTheme.typography.labelSmall,
         fontWeight = FontWeight.Bold,
         color = c.onAccentTint,
@@ -1401,20 +1762,31 @@ private fun PrBadge() {
 private fun ActiveNumericField(
     label: String,
     externalText: String,
+    resetKey: String,
     keyboardType: KeyboardType,
     showSteppers: Boolean,
     onStep: (Int) -> Unit,
     onTextCommitted: (String) -> Unit,
     modifier: Modifier = Modifier,
+    imeAction: ImeAction = ImeAction.Done,
+    onImeNext: (() -> Unit)? = null,
+    allowNegative: Boolean = false,
+    vibrationEnabled: Boolean = true,
+    stepChipLabel: String? = null,
+    onCycleStep: (() -> Unit)? = null,
 ) {
     val c = ForgeThemeTokens.colors
     val focusManager = LocalFocusManager.current
-    var localText by remember { mutableStateOf(externalText) }
-    var isFocused by remember { mutableStateOf(false) }
+    val haptics = LocalHapticFeedback.current
+    val allowDecimal = keyboardType == KeyboardType.Decimal
+    var localValue by remember(resetKey) {
+        mutableStateOf(TextFieldValue(externalText, TextRange(externalText.length)))
+    }
+    var isFocused by remember(resetKey) { mutableStateOf(false) }
 
-    LaunchedEffect(externalText, isFocused) {
-        if (!isFocused && localText != externalText) {
-            localText = externalText
+    LaunchedEffect(externalText, isFocused, resetKey) {
+        if (!isFocused && localValue.text != externalText) {
+            localValue = TextFieldValue(externalText, TextRange(externalText.length))
         }
     }
 
@@ -1422,12 +1794,31 @@ private fun ActiveNumericField(
         modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = c.inkMuted,
-            textAlign = TextAlign.Center,
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = c.inkMuted,
+                textAlign = TextAlign.Center,
+            )
+            if (stepChipLabel != null && onCycleStep != null) {
+                val stepDesc = stringResource(R.string.workout_weight_step_desc)
+                Text(
+                    text = stepChipLabel,
+                    style = ForgeNumericStyles.metricSmall,
+                    color = c.accent,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(c.accentTint)
+                        .clickable(role = Role.Button, onClick = onCycleStep)
+                        .semantics { contentDescription = stepDesc }
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                )
+            }
+        }
         Spacer(Modifier.height(6.dp))
         Row(
             modifier = Modifier
@@ -1441,6 +1832,9 @@ private fun ActiveNumericField(
                     icon = Icons.Default.Remove,
                     description = stringResource(R.string.common_decrease_param, label),
                     onClick = {
+                        if (vibrationEnabled) {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
                         isFocused = false
                         focusManager.clearFocus(force = true)
                         onStep(-1)
@@ -1464,10 +1858,22 @@ private fun ActiveNumericField(
                         .padding(horizontal = 10.dp),
                 ) {
                     BasicTextField(
-                        value = localText,
+                        value = localValue,
                         onValueChange = { next ->
-                            localText = next
-                            onTextCommitted(next)
+                            val filtered = filterNumericInput(
+                                raw = next.text,
+                                allowDecimal = allowDecimal,
+                                allowNegative = allowNegative,
+                            )
+                            val changed = filtered != localValue.text
+                            localValue = if (filtered == next.text) {
+                                next
+                            } else {
+                                TextFieldValue(filtered, TextRange(filtered.length))
+                            }
+                            if (changed) {
+                                onTextCommitted(filtered)
+                            }
                         },
                         singleLine = true,
                         cursorBrush = SolidColor(c.accent),
@@ -1479,9 +1885,12 @@ private fun ActiveNumericField(
                         ),
                         keyboardOptions = KeyboardOptions(
                             keyboardType = keyboardType,
-                            imeAction = ImeAction.Done,
+                            imeAction = imeAction,
                         ),
                         keyboardActions = KeyboardActions(
+                            onNext = {
+                                if (onImeNext != null) onImeNext() else focusManager.moveFocus(FocusDirection.Down)
+                            },
                             onDone = { focusManager.clearFocus(force = true) },
                         ),
                         modifier = Modifier
@@ -1490,14 +1899,14 @@ private fun ActiveNumericField(
                             .onFocusChanged { focusState ->
                                 val wasFocused = isFocused
                                 isFocused = focusState.isFocused
-                                if (wasFocused && !focusState.isFocused) {
-                                    if (localText != externalText) {
-                                        onTextCommitted(localText)
-                                    }
+                                if (!wasFocused && focusState.isFocused && localValue.text.isNotEmpty()) {
+                                    localValue = localValue.copy(selection = TextRange(0, localValue.text.length))
+                                } else if (wasFocused && !focusState.isFocused && localValue.text != externalText) {
+                                    onTextCommitted(localValue.text)
                                 }
                             },
                     )
-                    if (localText.isEmpty()) {
+                    if (localValue.text.isEmpty()) {
                         Text(
                             text = "—",
                             style = ForgeNumericStyles.setInputHero.copy(fontSize = 42.sp, lineHeight = 46.sp),
@@ -1512,6 +1921,9 @@ private fun ActiveNumericField(
                     icon = Icons.Default.Add,
                     description = stringResource(R.string.common_increase_param, label),
                     onClick = {
+                        if (vibrationEnabled) {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
                         isFocused = false
                         focusManager.clearFocus(force = true)
                         onStep(1)
@@ -1520,6 +1932,305 @@ private fun ActiveNumericField(
             }
         }
     }
+}
+
+@Composable
+private fun SplitSideCard(
+    setId: String,
+    sideCode: String,
+    sideLabel: String,
+    isActiveSide: Boolean,
+    isSideDone: Boolean,
+    showWeight: Boolean,
+    showReps: Boolean,
+    weightHeader: String,
+    repsHeader: String,
+    externalWeight: String,
+    externalReps: String,
+    allowNegWeight: Boolean,
+    vibrationEnabled: Boolean,
+    onStepWeight: (Int) -> Unit,
+    onWeightCommit: (String) -> Unit,
+    onStepReps: (Int) -> Unit,
+    onRepsCommit: (String) -> Unit,
+) {
+    val c = ForgeThemeTokens.colors
+    val focusManager = LocalFocusManager.current
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = c.surfaceSubtle,
+        border = BorderStroke(
+            width = if (isActiveSide) 1.5.dp else 1.dp,
+            color = if (isActiveSide) c.accent else c.hairline,
+        ),
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(24.dp)
+                            .clip(CircleShape)
+                            .background(if (isActiveSide || isSideDone) c.accentTint else c.canvas),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = sideCode,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isActiveSide || isSideDone) c.accent else c.inkSecondary,
+                        )
+                    }
+                    Text(
+                        text = sideLabel,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = c.inkPrimary,
+                    )
+                }
+                if (isSideDone) {
+                    Icon(
+                        imageVector = Icons.Default.CheckCircle,
+                        contentDescription = null,
+                        tint = c.accent,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (showWeight) {
+                    CompactSplitNumericField(
+                        label = weightHeader,
+                        externalText = externalWeight,
+                        keyboardType = KeyboardType.Decimal,
+                        imeAction = if (showReps) ImeAction.Next else ImeAction.Done,
+                        onImeNext = if (showReps) {
+                            { focusManager.moveFocus(FocusDirection.Right) }
+                        } else null,
+                        allowNegative = allowNegWeight,
+                        vibrationEnabled = vibrationEnabled,
+                        onStep = onStepWeight,
+                        onTextCommitted = onWeightCommit,
+                        resetKey = "${setId}_${sideCode}_w",
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                if (showReps) {
+                    CompactSplitNumericField(
+                        label = repsHeader,
+                        externalText = externalReps,
+                        keyboardType = KeyboardType.Number,
+                        vibrationEnabled = vibrationEnabled,
+                        onStep = onStepReps,
+                        onTextCommitted = onRepsCommit,
+                        resetKey = "${setId}_${sideCode}_r",
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CompactSplitNumericField(
+    label: String,
+    externalText: String,
+    keyboardType: KeyboardType,
+    onStep: (Int) -> Unit,
+    onTextCommitted: (String) -> Unit,
+    resetKey: String,
+    modifier: Modifier = Modifier,
+    imeAction: ImeAction = ImeAction.Done,
+    onImeNext: (() -> Unit)? = null,
+    allowNegative: Boolean = false,
+    vibrationEnabled: Boolean = true,
+) {
+    val c = ForgeThemeTokens.colors
+    val focusManager = LocalFocusManager.current
+    val haptics = LocalHapticFeedback.current
+    val allowDecimal = keyboardType == KeyboardType.Decimal
+    var localValue by remember(resetKey) {
+        mutableStateOf(TextFieldValue(externalText, TextRange(externalText.length)))
+    }
+    var isFocused by remember(resetKey) { mutableStateOf(false) }
+
+    LaunchedEffect(externalText, isFocused, resetKey) {
+        if (!isFocused && localValue.text != externalText) {
+            localValue = TextFieldValue(externalText, TextRange(externalText.length))
+        }
+    }
+
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = c.inkMuted,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.height(4.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            val decDesc = stringResource(R.string.common_decrease_param, label)
+            val incDesc = stringResource(R.string.common_increase_param, label)
+            val inputDesc = stringResource(R.string.workout_input_desc, label)
+
+            Box(
+                modifier = Modifier
+                    .size(width = 38.dp, height = 44.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(c.canvas)
+                    .clickable(role = Role.Button) {
+                        if (vibrationEnabled) {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
+                        isFocused = false
+                        focusManager.clearFocus(force = true)
+                        onStep(-1)
+                    }
+                    .semantics { contentDescription = decDesc },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Default.Remove, contentDescription = null, tint = c.inkPrimary, modifier = Modifier.size(16.dp))
+            }
+
+            Surface(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(44.dp),
+                shape = RoundedCornerShape(10.dp),
+                color = c.canvas,
+                border = if (isFocused) BorderStroke(1.dp, c.accent) else null,
+            ) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 4.dp),
+                ) {
+                    BasicTextField(
+                        value = localValue,
+                        onValueChange = { next ->
+                            val filtered = filterNumericInput(
+                                raw = next.text,
+                                allowDecimal = allowDecimal,
+                                allowNegative = allowNegative,
+                            )
+                            val changed = filtered != localValue.text
+                            localValue = if (filtered == next.text) {
+                                next
+                            } else {
+                                TextFieldValue(filtered, TextRange(filtered.length))
+                            }
+                            if (changed) {
+                                onTextCommitted(filtered)
+                            }
+                        },
+                        singleLine = true,
+                        cursorBrush = SolidColor(c.accent),
+                        textStyle = ForgeNumericStyles.metricMedium.copy(
+                            fontSize = 18.sp,
+                            lineHeight = 22.sp,
+                            color = c.inkPrimary,
+                            textAlign = TextAlign.Center,
+                        ),
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = keyboardType,
+                            imeAction = imeAction,
+                        ),
+                        keyboardActions = KeyboardActions(
+                            onNext = {
+                                if (onImeNext != null) onImeNext() else focusManager.moveFocus(FocusDirection.Down)
+                            },
+                            onDone = { focusManager.clearFocus(force = true) },
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .semantics { contentDescription = inputDesc }
+                            .onFocusChanged { focusState ->
+                                val wasFocused = isFocused
+                                isFocused = focusState.isFocused
+                                if (!wasFocused && focusState.isFocused && localValue.text.isNotEmpty()) {
+                                    localValue = localValue.copy(selection = TextRange(0, localValue.text.length))
+                                } else if (wasFocused && !focusState.isFocused && localValue.text != externalText) {
+                                    onTextCommitted(localValue.text)
+                                }
+                            },
+                    )
+                    if (localValue.text.isEmpty()) {
+                        Text(
+                            text = "—",
+                            style = ForgeNumericStyles.metricMedium.copy(fontSize = 18.sp, lineHeight = 22.sp),
+                            color = c.inkMuted,
+                        )
+                    }
+                }
+            }
+
+            Box(
+                modifier = Modifier
+                    .size(width = 38.dp, height = 44.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(c.canvas)
+                    .clickable(role = Role.Button) {
+                        if (vibrationEnabled) {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
+                        isFocused = false
+                        focusManager.clearFocus(force = true)
+                        onStep(1)
+                    }
+                    .semantics { contentDescription = incDesc },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Default.Add, contentDescription = null, tint = c.inkPrimary, modifier = Modifier.size(16.dp))
+            }
+        }
+    }
+}
+
+private fun filterNumericInput(
+    raw: String,
+    allowDecimal: Boolean,
+    allowNegative: Boolean,
+): String {
+    if (raw.isEmpty()) return ""
+    val sb = StringBuilder(raw.length)
+    var hasDecimal = false
+    raw.forEachIndexed { idx, ch ->
+        when {
+            ch.isDigit() -> sb.append(ch)
+            allowNegative && ch == '-' && idx == 0 && sb.isEmpty() -> sb.append(ch)
+            allowDecimal && (ch == '.' || ch == ',') && !hasDecimal -> {
+                hasDecimal = true
+                sb.append(ch)
+            }
+        }
+    }
+    return sb.toString()
 }
 
 @Composable

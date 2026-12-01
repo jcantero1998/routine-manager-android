@@ -25,6 +25,11 @@ class AssistantViewModel(
     val error: StateFlow<AiErrorCode?> = controller.error
     val errorDetail: StateFlow<String?> = controller.errorDetail
     val iterationLimitHit: StateFlow<Boolean> = controller.iterationLimitHit
+    val isOnline: StateFlow<Boolean> = container.networkMonitor.isOnline
+
+    fun refreshConnectivity() {
+        container.networkMonitor.refreshOnline()
+    }
 
     fun send(text: String) {
         viewModelScope.launch {

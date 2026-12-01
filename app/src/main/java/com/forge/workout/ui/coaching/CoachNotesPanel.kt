@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.EditNote
@@ -20,6 +21,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -28,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.forge.workout.R
 import com.forge.workout.data.coaching.CoachNote
@@ -57,6 +60,17 @@ fun CoachNotesPanel(
     val locale = LocalAppLocale.current
     var draft by rememberSaveable { mutableStateOf("") }
     var deleteCandidate by remember { mutableStateOf<CoachNote?>(null) }
+    var pendingClearCount by remember { mutableStateOf<Int?>(null) }
+
+    LaunchedEffect(isSubmitting, notes.size) {
+        val prevCount = pendingClearCount
+        if (!isSubmitting && prevCount != null) {
+            if (notes.size > prevCount) {
+                draft = ""
+            }
+            pendingClearCount = null
+        }
+    }
 
     ForgeSurface(
         modifier = modifier.fillMaxWidth(),
@@ -89,6 +103,7 @@ fun CoachNotesPanel(
             modifier = Modifier.fillMaxWidth(),
             label = { Text(stringResource(R.string.coach_notes_input_label)) },
             placeholder = { Text(stringResource(R.string.coach_notes_input_hint)) },
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             minLines = 2,
             maxLines = 4,
             shape = RoundedCornerShape(14.dp),
@@ -98,13 +113,14 @@ fun CoachNotesPanel(
         ForgeTonalButton(
             text = stringResource(R.string.coach_notes_add_cta),
             enabled = !isSubmitting && draft.trim().isNotEmpty(),
+            loading = isSubmitting,
             modifier = Modifier.fillMaxWidth(),
             containerColor = c.canvas,
             onClick = {
                 val clean = draft.trim()
-                if (clean.isNotEmpty()) {
+                if (clean.isNotEmpty() && !isSubmitting) {
+                    pendingClearCount = notes.size
                     onAddNote(clean)
-                    draft = ""
                 }
             },
         )

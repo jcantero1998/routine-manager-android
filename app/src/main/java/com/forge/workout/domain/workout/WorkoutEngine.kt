@@ -14,6 +14,7 @@ import com.forge.workout.domain.model.SessionStatus
 import com.forge.workout.domain.model.SetTarget
 import com.forge.workout.domain.model.SetType
 import com.forge.workout.domain.model.Side
+import com.forge.workout.domain.model.SupersetLayout
 import com.forge.workout.domain.model.WeightCountMode
 import com.forge.workout.domain.model.WorkoutSession
 import com.forge.workout.domain.model.WorkoutSessionWithDetails
@@ -27,6 +28,7 @@ data class SetCompletionOutcome(
     val updatedSet: LoggedSet,
     val startRestSeconds: Int? = null,
     val cancelActiveRest: Boolean = false,
+    val nextEntryIndex: Int? = null,
 )
 
 class WorkoutEngine(
@@ -209,7 +211,9 @@ class WorkoutEngine(
         forceCompleteOnly: Boolean = false,
     ): SetCompletionOutcome? {
         val details = workoutRepo.getSessionById(sessionId) ?: return null
-        val entryWithSets = details.entries.firstOrNull { it.entry.id == entryId } ?: return null
+        val entryIndex = details.entries.indexOfFirst { it.entry.id == entryId }
+        if (entryIndex == -1) return null
+        val entryWithSets = details.entries[entryIndex]
         val set = entryWithSets.sets.firstOrNull { it.id == setId } ?: return null
         val settings = settingsRepo.getSettings()
 
@@ -219,6 +223,7 @@ class WorkoutEngine(
             return SetCompletionOutcome(updatedSet = set, startRestSeconds = null, cancelActiveRest = false)
         }
 
+        var nextSupersetEntryIndex: Int? = null
         val (nextSet, triggerRestSeconds, cancelRest) = when {
             set.isCompleted -> {
                 // Undo completion
@@ -226,7 +231,10 @@ class WorkoutEngine(
             }
             useHalfSet && !set.isHalfCompleted -> {
                 // Empty -> First Half
-                val halfRest = if (settings.autoRestTimer && settings.unilateralHalfRestSeconds > 0) {
+                val skipWarmupHalfRest = set.setType == SetType.WARMUP &&
+                    set.restOverrideSeconds == null &&
+                    settings.warmupRestSeconds == 0
+                val halfRest = if (settings.autoRestTimer && settings.unilateralHalfRestSeconds > 0 && !skipWarmupHalfRest) {
                     settings.unilateralHalfRestSeconds
                 } else {
                     null
@@ -235,8 +243,11 @@ class WorkoutEngine(
             }
             else -> {
                 // Complete full set (from empty or from first-half)
+                val transition = SupersetLayout.resolveTransition(details.entries, entryIndex, set)
+                nextSupersetEntryIndex = transition.nextEntryIndex
                 val restSec = resolveRestSeconds(set, entryWithSets.entry, settings)
-                val startRest = if (settings.autoRestTimer && restSec > 0) restSec else null
+                val suppressForSuperset = transition.suppressRestTimer && set.restOverrideSeconds == null
+                val startRest = if (settings.autoRestTimer && restSec > 0 && !suppressForSuperset) restSec else null
                 Triple(set.copy(completedAt = nowEpochMs), startRest, false)
             }
         }
@@ -260,6 +271,7 @@ class WorkoutEngine(
             updatedSet = nextSet,
             startRestSeconds = triggerRestSeconds,
             cancelActiveRest = cancelRest,
+            nextEntryIndex = if (nextSet.isCompleted) nextSupersetEntryIndex else null,
         )
     }
 
@@ -268,8 +280,11 @@ class WorkoutEngine(
         entry: SessionEntry,
         settings: AppSettings,
     ): Int {
-        return set.restOverrideSeconds
-            ?: entry.defaultRestSecondsSnapshot
+        set.restOverrideSeconds?.let { return it }
+        if (set.setType == SetType.WARMUP && settings.warmupRestSeconds >= 0) {
+            return settings.warmupRestSeconds
+        }
+        return entry.defaultRestSecondsSnapshot
             ?: settings.defaultRestSeconds
     }
 
@@ -361,10 +376,36 @@ class WorkoutEngine(
     suspend fun removeEntry(sessionId: String, entryId: String) {
         val details = workoutRepo.getSessionById(sessionId) ?: return
         workoutRepo.deleteEntry(entryId)
-        val remaining = details.entries
-            .filterNot { it.entry.id == entryId }
-            .mapIndexed { idx, e -> e.entry.copy(position = idx) }
+        val filtered = details.entries.filterNot { it.entry.id == entryId }
+        val cleanedGroups = SupersetLayout.cleanupSingletonGroups(filtered.map { it.entry.supersetGroup })
+        val remaining = filtered.mapIndexed { idx, e ->
+            e.entry.copy(position = idx, supersetGroup = cleanedGroups[idx])
+        }
         workoutRepo.upsertEntries(remaining)
+    }
+
+    suspend fun toggleSupersetWithPrevious(sessionId: String, entryId: String) {
+        val details = workoutRepo.getSessionById(sessionId) ?: return
+        val index = details.entries.indexOfFirst { it.entry.id == entryId }
+        if (index <= 0) return
+        val rawGroups = details.entries.map { it.entry.supersetGroup }.toMutableList()
+        val prevGroup = rawGroups[index - 1]
+        val curGroup = rawGroups[index]
+        if (!curGroup.isNullOrBlank() && curGroup == prevGroup) {
+            rawGroups[index] = null
+        } else {
+            val targetGroup = prevGroup?.takeIf { it.isNotBlank() } ?: UUID.randomUUID().toString().take(8)
+            rawGroups[index - 1] = targetGroup
+            rawGroups[index] = targetGroup
+        }
+        val cleaned = SupersetLayout.cleanupSingletonGroups(rawGroups)
+        val changed = details.entries.mapIndexedNotNull { idx, item ->
+            val nextGroup = cleaned[idx]
+            if (item.entry.supersetGroup != nextGroup) item.entry.copy(supersetGroup = nextGroup) else null
+        }
+        if (changed.isNotEmpty()) {
+            workoutRepo.upsertEntries(changed)
+        }
     }
 
     suspend fun reorderEntries(sessionId: String, fromIndex: Int, toIndex: Int) {
@@ -399,6 +440,7 @@ class WorkoutEngine(
         val history = workoutRepo.getCompletedSessions()
 
         val completedSets = targetEntryWithSets.sets.filter { it.isCompleted || it.isHalfCompleted }
+        val inheritedGroup = targetEntryWithSets.entry.supersetGroup
 
         if (completedSets.isEmpty()) {
             // Unstarted exercise: clean in-place replacement
@@ -411,6 +453,7 @@ class WorkoutEngine(
                 settings = settings,
                 existingEntryId = targetEntryWithSets.entry.id,
                 preservedNotes = targetEntryWithSets.entry.notes,
+                preservedSupersetGroup = inheritedGroup,
             )
             workoutRepo.replaceEntryWithSets(rebuilt.entry, rebuilt.sets)
             return entryIndex
@@ -428,9 +471,13 @@ class WorkoutEngine(
                 history = history,
                 routineId = details.session.routineId,
                 settings = settings,
+                preservedSupersetGroup = inheritedGroup,
             )
             workoutRepo.runInTransaction {
-                workoutRepo.replaceEntryWithSets(targetEntryWithSets.entry, reindexedCompleted)
+                workoutRepo.replaceEntryWithSets(
+                    targetEntryWithSets.entry.copy(supersetGroup = null),
+                    reindexedCompleted,
+                )
                 if (shiftedAfter.isNotEmpty()) {
                     workoutRepo.upsertEntries(shiftedAfter)
                 }
@@ -557,6 +604,28 @@ class WorkoutEngine(
                 roundWeightForTarget(effectiveTransform(base), allowNegative = exercise.kind.usesBodyweight)
             } else base
         }
+        val setCount = max(1, prescription.targetSets)
+        val slotTargets = (0 until setCount).map { slot ->
+            val rawTarget = prescription.setTargets.getOrNull(slot) ?: SetTarget(
+                weightKg = prescription.targetWeightKg,
+                reps = prescription.targetReps,
+                repsMax = prescription.targetRepsMax,
+                timeSeconds = prescription.targetTimeSeconds,
+                distanceMeters = prescription.targetDistanceMeters,
+                rir = prescription.targetRir,
+                rirMax = prescription.targetRirMax,
+            )
+            if (effectiveTransform != null && rawTarget.weightKg != null) {
+                rawTarget.copy(
+                    weightKg = roundWeightForTarget(
+                        effectiveTransform(rawTarget.weightKg),
+                        allowNegative = exercise.kind.usesBodyweight,
+                    )
+                )
+            } else {
+                rawTarget
+            }
+        }
         val summary = buildTargetSummary(
             sets = prescription.targetSets,
             weightKg = transformedSummaryWeight,
@@ -567,6 +636,7 @@ class WorkoutEngine(
             rir = prescription.targetRir,
             rirMax = prescription.targetRirMax,
             settings = settings,
+            setTargets = if (prescription.setTargets.isNotEmpty()) slotTargets else emptyList(),
         )
         val entry = SessionEntry(
             id = entryId,
@@ -581,6 +651,7 @@ class WorkoutEngine(
             barWeightKgSnapshot = exercise.customBarWeightKg,
             defaultRestSecondsSnapshot = defaultRest,
             targetSummarySnapshot = summary,
+            supersetGroup = prescription.supersetGroup,
             notes = prescription.notes,
         )
         val baselineHistory = if (mesocycleId != null && effectiveTransform != null) {
@@ -590,27 +661,7 @@ class WorkoutEngine(
         } else {
             history
         }
-        val setCount = max(1, prescription.targetSets)
-        val sets = (0 until setCount).map { slot ->
-            val rawTarget = prescription.setTargets.getOrNull(slot) ?: SetTarget(
-                weightKg = prescription.targetWeightKg,
-                reps = prescription.targetReps,
-                repsMax = prescription.targetRepsMax,
-                timeSeconds = prescription.targetTimeSeconds,
-                distanceMeters = prescription.targetDistanceMeters,
-                rir = prescription.targetRir,
-                rirMax = prescription.targetRirMax,
-            )
-            val slotTarget = if (effectiveTransform != null && rawTarget.weightKg != null) {
-                rawTarget.copy(
-                    weightKg = roundWeightForTarget(
-                        effectiveTransform(rawTarget.weightKg),
-                        allowNegative = exercise.kind.usesBodyweight,
-                    )
-                )
-            } else {
-                rawTarget
-            }
+        val sets = slotTargets.mapIndexed { slot, slotTarget ->
             seedSetForSlot(
                 entryId = entryId,
                 slotIndex = slot,
@@ -636,6 +687,7 @@ class WorkoutEngine(
         settings: AppSettings,
         existingEntryId: String = UUID.randomUUID().toString(),
         preservedNotes: String = "",
+        preservedSupersetGroup: String? = null,
     ): SessionEntryWithSets {
         val setCount = max(1, exercise.defaultSets ?: 3)
         val summary = buildTargetSummary(
@@ -662,6 +714,7 @@ class WorkoutEngine(
             barWeightKgSnapshot = exercise.customBarWeightKg,
             defaultRestSecondsSnapshot = exercise.defaultRestSeconds,
             targetSummarySnapshot = summary,
+            supersetGroup = preservedSupersetGroup,
             notes = preservedNotes,
         )
         val sets = (0 until setCount).map { slot ->
@@ -733,6 +786,17 @@ class WorkoutEngine(
                 roundWeightForTarget(weightTransform(prev.weightKg), allowNegative = allowNegativeWeight)
             else -> prev?.weightKg ?: target.weightKg
         }
+        val resolvedRightWeight = if (prev?.hasSplitSides == true) {
+            when {
+                preferTargetWeight -> target.weightKg
+                weightTransform != null && prev.rightWeightKg != null ->
+                    roundWeightForTarget(weightTransform(prev.rightWeightKg), allowNegative = allowNegativeWeight)
+                else -> prev.rightWeightKg
+            }
+        } else {
+            null
+        }
+        val resolvedRightReps = if (prev?.hasSplitSides == true) prev.rightReps else null
         return LoggedSet(
             id = UUID.randomUUID().toString(),
             sessionEntryId = entryId,
@@ -741,6 +805,8 @@ class WorkoutEngine(
             side = Side.BOTH,
             weightKg = resolvedWeight,
             reps = prev?.reps ?: target.reps,
+            rightWeightKg = resolvedRightWeight,
+            rightReps = resolvedRightReps,
             timeSeconds = prev?.timeSeconds ?: target.timeSeconds,
             distanceMeters = prev?.distanceMeters ?: target.distanceMeters,
             targetWeightKg = target.weightKg,
@@ -764,16 +830,58 @@ class WorkoutEngine(
         rir: Int?,
         rirMax: Int?,
         settings: AppSettings,
+        setTargets: List<SetTarget> = emptyList(),
     ): String {
         val parts = mutableListOf<String>()
         parts += "$sets sets"
-        val repsText = formatRange(reps, repsMax)
-        if (repsText.isNotEmpty()) parts += "$repsText reps"
-        if (weightKg != null) parts += UnitConverter.formatWeight(weightKg, settings.weightUnit)
-        if (timeSeconds != null) parts += "${timeSeconds}s"
-        if (distanceMeters != null) parts += UnitConverter.formatDistanceMeters(distanceMeters)
-        val rirText = formatRange(rir, rirMax)
-        if (rirText.isNotEmpty()) parts += "RIR $rirText"
+        if (setTargets.isNotEmpty()) {
+            val minR = setTargets.mapNotNull { it.reps }.minOrNull()
+            val maxR = setTargets.mapNotNull { it.repsMax ?: it.reps }.maxOrNull()
+            val repsText = formatRange(minR, maxR)
+            if (repsText.isNotEmpty()) parts += "$repsText reps"
+
+            val weights = setTargets.mapNotNull { it.weightKg }
+            val minW = weights.minOrNull()
+            val maxW = weights.maxOrNull()
+            if (minW != null && maxW != null) {
+                parts += if (kotlin.math.abs(maxW - minW) < 0.05) {
+                    UnitConverter.formatWeight(minW, settings.weightUnit)
+                } else {
+                    "${UnitConverter.formatWeight(minW, settings.weightUnit, includeUnit = false)}–${UnitConverter.formatWeight(maxW, settings.weightUnit)}"
+                }
+            }
+
+            val times = setTargets.mapNotNull { it.timeSeconds }
+            val minT = times.minOrNull()
+            val maxT = times.maxOrNull()
+            if (minT != null && maxT != null) {
+                parts += if (minT == maxT) "${minT}s" else "${minT}–${maxT}s"
+            }
+
+            val dists = setTargets.mapNotNull { it.distanceMeters }
+            val minD = dists.minOrNull()
+            val maxD = dists.maxOrNull()
+            if (minD != null && maxD != null) {
+                parts += if (kotlin.math.abs(maxD - minD) < 0.05) {
+                    UnitConverter.formatDistanceMeters(minD)
+                } else {
+                    "${UnitConverter.formatDistanceMeters(minD)}–${UnitConverter.formatDistanceMeters(maxD)}"
+                }
+            }
+
+            val minRir = setTargets.mapNotNull { it.rir }.minOrNull()
+            val maxRir = setTargets.mapNotNull { it.rirMax ?: it.rir }.maxOrNull()
+            val rirText = formatRange(minRir, maxRir)
+            if (rirText.isNotEmpty()) parts += "RIR $rirText"
+        } else {
+            val repsText = formatRange(reps, repsMax)
+            if (repsText.isNotEmpty()) parts += "$repsText reps"
+            if (weightKg != null) parts += UnitConverter.formatWeight(weightKg, settings.weightUnit)
+            if (timeSeconds != null) parts += "${timeSeconds}s"
+            if (distanceMeters != null) parts += UnitConverter.formatDistanceMeters(distanceMeters)
+            val rirText = formatRange(rir, rirMax)
+            if (rirText.isNotEmpty()) parts += "RIR $rirText"
+        }
         return parts.joinToString(" · ")
     }
 }

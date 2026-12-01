@@ -6,10 +6,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -76,7 +77,8 @@ fun AcceptInvitationScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .navigationBarsPadding()
+                .consumeWindowInsets(padding)
+                .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -101,7 +103,7 @@ fun AcceptInvitationScreen(
                                 Icon(
                                     imageVector = Icons.Outlined.PersonAdd,
                                     contentDescription = null,
-                                    tint = c.accent,
+                                    tint = c.onAccentTint,
                                 )
                             }
                             Spacer(Modifier.height(14.dp))
@@ -167,7 +169,7 @@ fun AcceptInvitationScreen(
                                 Icon(
                                     imageVector = Icons.Outlined.CheckCircleOutline,
                                     contentDescription = null,
-                                    tint = c.accent,
+                                    tint = c.onAccentTint,
                                 )
                             }
                             Spacer(Modifier.height(14.dp))

@@ -3,6 +3,7 @@ package com.forge.workout.data.ai
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -198,5 +199,78 @@ class GeminiClientTest {
             assertEquals(AiErrorCode.INVALID_KEY, e.code)
         }
         assertEquals(4, server.requestCount)
+    }
+
+    @Test
+    fun `socket timeout maps to TIMEOUT and does not retry`() = runTest {
+        val shortTimeoutOk = OkHttpClient.Builder()
+            .connectTimeout(1, TimeUnit.SECONDS)
+            .readTimeout(200, TimeUnit.MILLISECONDS)
+            .build()
+        val base = server.url("").toString().trimEnd('/')
+        val fastTimeoutClient = OkHttpGeminiClient(
+            httpClient = shortTimeoutOk,
+            rawHostedBaseUrl = base,
+            rawDirectBaseUrl = base,
+            delayFn = {},
+            randomFn = { 0.0 },
+        )
+        server.enqueue(
+            MockResponse()
+                .setBodyDelay(1500, TimeUnit.MILLISECONDS)
+                .setResponseCode(200)
+                .setBody("""{"text":"late","functionCalls":[]}"""),
+        )
+
+        try {
+            fastTimeoutClient.generateContent(
+                config = AiConfig(apiKey = ""),
+                history = listOf(UserMessage("u1", "hola", 1L)),
+                systemInstruction = "sys",
+                tools = emptyList(),
+            )
+            fail("Expected AiClientException")
+        } catch (e: AiClientException) {
+            assertEquals(AiErrorCode.TIMEOUT, e.code)
+        }
+        assertEquals(1, server.requestCount)
+    }
+
+    @Test
+    fun `direct flash requests disable thinking while pro omits thinkingConfig`() = runTest {
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(200)
+                .setBody("""{"candidates":[{"content":{"role":"model","parts":[{"text":"flash ok"}]}}]}"""),
+        )
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(200)
+                .setBody("""{"candidates":[{"content":{"role":"model","parts":[{"text":"pro ok"}]}}]}"""),
+        )
+
+        client.generateContent(
+            config = AiConfig(apiKey = "AIzaKey", model = "gemini-2.5-flash"),
+            history = listOf(UserMessage("u1", "hi", 1L)),
+            systemInstruction = "sys",
+            tools = emptyList(),
+        )
+        client.generateContent(
+            config = AiConfig(apiKey = "AIzaKey", model = "gemini-2.5-pro"),
+            history = listOf(UserMessage("u2", "hi", 2L)),
+            systemInstruction = "sys",
+            tools = emptyList(),
+        )
+
+        val flashBody = json.parseToJsonElement(server.takeRequest().body.readUtf8()).jsonObject
+        val flashGenConfig = flashBody["generationConfig"]!!.jsonObject
+        assertEquals(
+            0,
+            flashGenConfig["thinkingConfig"]!!.jsonObject["thinkingBudget"]!!.jsonPrimitive.int,
+        )
+
+        val proBody = json.parseToJsonElement(server.takeRequest().body.readUtf8()).jsonObject
+        val proGenConfig = proBody["generationConfig"]!!.jsonObject
+        assertTrue(!proGenConfig.containsKey("thinkingConfig"))
     }
 }

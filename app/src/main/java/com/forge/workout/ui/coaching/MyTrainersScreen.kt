@@ -118,7 +118,6 @@ fun MyTrainersScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -142,13 +141,15 @@ fun MyTrainersScreen(
                 }
 
                 state.error != null -> {
-                    ForgeEmptyBlock(
-                        title = state.error?.asString().orEmpty(),
-                        description = stringResource(R.string.coaching_load_retry_hint),
-                        icon = Icons.Outlined.WarningAmber,
-                        primaryActionLabel = stringResource(R.string.coaching_retry),
-                        onPrimaryAction = vm::refresh,
-                    )
+                    ForgeSurface(modifier = Modifier.fillMaxWidth()) {
+                        ForgeEmptyBlock(
+                            title = state.error?.asString().orEmpty(),
+                            description = stringResource(R.string.coaching_load_retry_hint),
+                            icon = Icons.Outlined.WarningAmber,
+                            primaryActionLabel = stringResource(R.string.coaching_retry),
+                            onPrimaryAction = vm::refresh,
+                        )
+                    }
                 }
 
                 state.trainers.isEmpty() -> {

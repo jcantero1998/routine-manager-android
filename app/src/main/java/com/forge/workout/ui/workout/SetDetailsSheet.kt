@@ -38,7 +38,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.forge.workout.R
 import com.forge.workout.domain.model.LoggedSet
@@ -99,6 +102,9 @@ fun SetDetailsSheet(
                     text = stringResource(R.string.set_details_title, setIndex + 1),
                     style = MaterialTheme.typography.titleLarge,
                     color = c.inkPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (onMoveUp != null) {
@@ -210,10 +216,13 @@ fun SetDetailsSheet(
 
             OutlinedTextField(
                 value = restText,
-                onValueChange = { restText = it },
+                onValueChange = { raw -> restText = raw.filter { it.isDigit() }.take(4) },
                 label = { Text(stringResource(R.string.set_details_rest_override)) },
                 placeholder = { Text(stringResource(R.string.set_details_rest_default, defaultRestSeconds)) },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Number,
+                    imeAction = ImeAction.Next,
+                ),
                 singleLine = true,
                 shape = RoundedCornerShape(14.dp),
                 colors = forgeFieldColors(),
@@ -225,6 +234,7 @@ fun SetDetailsSheet(
                 onValueChange = { notes = it },
                 label = { Text(stringResource(R.string.set_details_notes)) },
                 placeholder = { Text(stringResource(R.string.set_details_notes_hint)) },
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 minLines = 2,
                 maxLines = 4,
                 shape = RoundedCornerShape(14.dp),

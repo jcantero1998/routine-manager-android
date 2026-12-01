@@ -10,6 +10,7 @@ import com.forge.workout.domain.model.SessionEntry
 import com.forge.workout.domain.model.SessionEntryWithSets
 import com.forge.workout.domain.model.SessionStatus
 import com.forge.workout.domain.model.SetType
+import com.forge.workout.domain.model.Side
 import com.forge.workout.domain.model.WeightCountMode
 import com.forge.workout.domain.model.WorkoutSession
 import com.forge.workout.domain.model.WorkoutSessionWithDetails
@@ -353,7 +354,7 @@ class StatsEngineTest {
     }
 
     @Test
-    fun `muscleFocusForSession counts primary muscles of completed working sets`() {
+    fun `muscleFocusForSession counts primary and 0_5x secondary muscles of completed working sets`() {
         val bench = Exercise("ex-bench", "Bench", ExerciseKind.WEIGHT_REPS, muscleGroups = listOf(MuscleGroup.CHEST, MuscleGroup.TRICEPS))
         val row = Exercise("ex-row", "Row", ExerciseKind.WEIGHT_REPS, muscleGroups = listOf(MuscleGroup.BACK, MuscleGroup.BICEPS))
         val exercisesById = listOf(bench, row).associateBy { it.id }
@@ -380,13 +381,49 @@ class StatsEngineTest {
         )
 
         val focus = StatsEngine.muscleFocusForSession(session, exercisesById)
-        assertEquals(2, focus.size)
+        assertEquals(4, focus.size)
         assertEquals(MuscleGroup.CHEST, focus[0].muscle)
-        assertEquals(2, focus[0].setCount)
+        assertEquals(2.0, focus[0].effectiveSets, 0.001)
         assertEquals(1.0f, focus[0].share, 0.001f)
         assertEquals(MuscleGroup.BACK, focus[1].muscle)
-        assertEquals(1, focus[1].setCount)
+        assertEquals(1.0, focus[1].effectiveSets, 0.001)
         assertEquals(0.5f, focus[1].share, 0.001f)
+        assertEquals(MuscleGroup.TRICEPS, focus[2].muscle)
+        assertEquals(1.0, focus[2].effectiveSets, 0.001)
+        assertEquals(0.5f, focus[2].share, 0.001f)
+        assertEquals(MuscleGroup.BICEPS, focus[3].muscle)
+        assertEquals(0.5, focus[3].effectiveSets, 0.001)
+        assertEquals(0.25f, focus[3].share, 0.001f)
+    }
+
+    @Test
+    fun `muscleFocusLast30Days aggregates 0_5x secondary muscles across exercises`() {
+        val now = 1_800_000_000_000L
+        val recent = now - 2L * 86_400_000L
+        val bench = Exercise("ex-b", "Bench", ExerciseKind.WEIGHT_REPS, muscleGroups = listOf(MuscleGroup.CHEST, MuscleGroup.SHOULDERS, MuscleGroup.TRICEPS))
+        val ohp = Exercise("ex-ohp", "OHP", ExerciseKind.WEIGHT_REPS, muscleGroups = listOf(MuscleGroup.SHOULDERS, MuscleGroup.TRICEPS))
+        val exercisesById = listOf(bench, ohp).associateBy { it.id }
+
+        val session = WorkoutSessionWithDetails(
+            session = WorkoutSession("s1", null, "", SessionStatus.COMPLETED, recent, recent + 3600_000L),
+            entries = listOf(
+                SessionEntryWithSets(
+                    SessionEntry("e1", "s1", bench.id, 0, bench.name, bench.kind),
+                    List(3) { i -> LoggedSet("b-$i", "e1", i, completedAt = recent + i) },
+                ),
+                SessionEntryWithSets(
+                    SessionEntry("e2", "s1", ohp.id, 1, ohp.name, ohp.kind),
+                    List(2) { i -> LoggedSet("o-$i", "e2", i, completedAt = recent + 10 + i) },
+                ),
+            ),
+        )
+
+        val focus = StatsEngine.muscleFocusLast30Days(listOf(session), exercisesById, nowMs = now, limit = 5)
+        // SHOULDERS: 3 * 0.5 + 2 * 1.0 = 3.5; CHEST: 3.0; TRICEPS: 3 * 0.5 + 2 * 0.5 = 2.5
+        assertEquals(listOf(MuscleGroup.SHOULDERS, MuscleGroup.CHEST, MuscleGroup.TRICEPS), focus.map { it.muscle })
+        assertEquals(3.5, focus[0].effectiveSets, 0.001)
+        assertEquals(3.0, focus[1].effectiveSets, 0.001)
+        assertEquals(2.5, focus[2].effectiveSets, 0.001)
     }
 
     @Test
@@ -417,5 +454,132 @@ class StatsEngineTest {
         val delta = StatsEngine.previousRoutineVolumeDelta(current, listOf(older, current), exercisesById, settings, null)!!
         assertEquals(100.0, delta.deltaKg, 0.001)
         assertEquals(10, delta.percentChange)
+    }
+
+    @Test
+    fun `unilateral per_side doubles volume for Side BOTH without doubling effectiveWeight or single side`() {
+        val uniPerSide = WeightNormalization(
+            weightCountMode = WeightCountMode.PER_SIDE,
+            weightIncludesBar = true,
+            usesBar = false,
+            unilateral = true,
+        )
+        val uniTotal = WeightNormalization(
+            weightCountMode = WeightCountMode.TOTAL,
+            weightIncludesBar = true,
+            usesBar = false,
+            unilateral = true,
+        )
+        val sideBoth = LoggedSet("s1", "e1", 0, side = Side.BOTH, weightKg = 12.5, reps = 12, completedAt = 100L)
+        val sideLeft = LoggedSet("s2", "e1", 1, side = Side.LEFT, weightKg = 12.5, reps = 12, completedAt = 200L)
+
+        // Single-arm load stays 12.5 kg for E1RM/WEIGHT
+        assertEquals(12.5, StatsEngine.effectiveWeightKg(12.5, uniPerSide), 0.001)
+        // Both sides performed -> volume doubles to 300 kg
+        assertEquals(300.0, StatsEngine.volumeOfSet(sideBoth, uniPerSide), 0.001)
+        assertEquals(300.0, StatsEngine.scoreSet(sideBoth, BestMetric.VOLUME, uniPerSide)!!, 0.001)
+        // Single side only -> 150 kg
+        assertEquals(150.0, StatsEngine.volumeOfSet(sideLeft, uniPerSide), 0.001)
+        // Unilateral + TOTAL mode -> does not double (user already logged total)
+        assertEquals(150.0, StatsEngine.volumeOfSet(sideBoth, uniTotal), 0.001)
+    }
+
+    @Test
+    fun `split L R unilateral set sums side volumes without double multiplier and takes max e1rm weight reps`() {
+        val uniPerSide = WeightNormalization(
+            weightCountMode = WeightCountMode.PER_SIDE,
+            weightIncludesBar = true,
+            usesBar = false,
+            unilateral = true,
+        )
+        val splitEqualW = LoggedSet(
+            id = "split-1",
+            sessionEntryId = "e1",
+            position = 0,
+            side = Side.BOTH,
+            weightKg = 12.5,
+            reps = 11,
+            rightWeightKg = 12.5,
+            rightReps = 12,
+            completedAt = 100L,
+        )
+        val splitAsymW = LoggedSet(
+            id = "split-2",
+            sessionEntryId = "e1",
+            position = 1,
+            side = Side.BOTH,
+            weightKg = 12.5,
+            reps = 10,
+            rightWeightKg = 10.0,
+            rightReps = 12,
+            completedAt = 200L,
+        )
+
+        // Volume sums L + R explicitly (12.5*11 + 12.5*12 = 287.5), no extra x2 multiplier!
+        assertEquals(287.5, StatsEngine.volumeOfSet(splitEqualW, uniPerSide), 0.001)
+        assertEquals(287.5, StatsEngine.scoreSet(splitEqualW, BestMetric.VOLUME, uniPerSide)!!, 0.001)
+        // Reps score takes max across L and R
+        assertEquals(12.0, StatsEngine.scoreSet(splitEqualW, BestMetric.REPS, uniPerSide)!!, 0.001)
+        // E1RM takes max of L (12.5*1.3667) and R (12.5*1.4 = 17.5)
+        assertEquals(17.5, StatsEngine.e1rmOfSet(splitEqualW, uniPerSide)!!, 0.001)
+
+        // Asymmetric weight: volume = 12.5*10 + 10.0*12 = 245.0; max weight = 12.5
+        assertEquals(245.0, StatsEngine.volumeOfSet(splitAsymW, uniPerSide), 0.001)
+        assertEquals(12.5, StatsEngine.scoreSet(splitAsymW, BestMetric.WEIGHT, uniPerSide)!!, 0.001)
+        assertEquals(12.0, StatsEngine.scoreSet(splitAsymW, BestMetric.REPS, uniPerSide)!!, 0.001)
+        // E1RM: max(12.5 * (1 + 10/30) = 16.6667, 10.0 * (1 + 12/30) = 14.0)
+        assertEquals(12.5 * (1.0 + 10.0 / 30.0), StatsEngine.e1rmOfSet(splitAsymW, uniPerSide)!!, 0.001)
+    }
+
+    @Test
+    fun `muscleFocusForSession tracks granular sub-muscles and rolls up without double counting`() {
+        val incline = Exercise(
+            id = "ex-inc",
+            name = "Incline Press",
+            kind = ExerciseKind.WEIGHT_REPS,
+            muscleGroups = listOf(MuscleGroup.UPPER_CHEST, MuscleGroup.CHEST, MuscleGroup.FRONT_DELTS),
+        )
+        val latRaise = Exercise(
+            id = "ex-lat",
+            name = "Lateral Raise",
+            kind = ExerciseKind.WEIGHT_REPS,
+            muscleGroups = listOf(MuscleGroup.SIDE_DELTS),
+        )
+        val exById = mapOf(incline.id to incline, latRaise.id to latRaise)
+        val session = WorkoutSessionWithDetails(
+            session = WorkoutSession("s1", null, "Push", SessionStatus.COMPLETED, 1_000L, 2_000L),
+            entries = listOf(
+                SessionEntryWithSets(
+                    SessionEntry("e1", "s1", incline.id, 0, incline.name, incline.kind),
+                    listOf(
+                        LoggedSet("st1", "e1", 0, completedAt = 1_100L),
+                        LoggedSet("st2", "e1", 1, completedAt = 1_200L),
+                    ),
+                ),
+                SessionEntryWithSets(
+                    SessionEntry("e2", "s1", latRaise.id, 1, latRaise.name, latRaise.kind),
+                    listOf(
+                        LoggedSet("st3", "e2", 0, completedAt = 1_300L),
+                    ),
+                ),
+            ),
+        )
+
+        val detailed = StatsEngine.muscleFocusForSession(session, exById, limit = 6, groupByParent = false)
+        assertEquals(
+            listOf(MuscleGroup.UPPER_CHEST, MuscleGroup.CHEST, MuscleGroup.FRONT_DELTS, MuscleGroup.SIDE_DELTS),
+            detailed.map { it.muscle },
+        )
+        assertEquals(2.0, detailed[0].effectiveSets, 0.001)
+
+        // Rolled up: Incline [UPPER_CHEST, CHEST, FRONT_DELTS] deduplicates to [CHEST (1.0), SHOULDERS (0.5)] -> CHEST 2.0, SHOULDERS 1.0 + 1.0 = 2.0
+        val grouped = StatsEngine.muscleFocusForSession(session, exById, limit = 6, groupByParent = true)
+        assertEquals(listOf(MuscleGroup.CHEST, MuscleGroup.SHOULDERS), grouped.map { it.muscle })
+        assertEquals(2.0, grouped[0].effectiveSets, 0.001)
+        assertEquals(2.0, grouped[1].effectiveSets, 0.001)
+
+        assertTrue(MuscleGroup.SIDE_DELTS.matchesFilter(MuscleGroup.SHOULDERS))
+        assertTrue(MuscleGroup.SIDE_DELTS.matchesFilter(MuscleGroup.SIDE_DELTS))
+        assertFalse(MuscleGroup.SIDE_DELTS.matchesFilter(MuscleGroup.BACK))
     }
 }

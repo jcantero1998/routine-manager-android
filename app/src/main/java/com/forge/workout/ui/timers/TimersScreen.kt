@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -22,6 +23,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -31,6 +33,7 @@ import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -42,7 +45,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -59,9 +61,15 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.forge.workout.R
@@ -99,8 +107,18 @@ fun TimersScreen(
     val state by controller.uiState.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val c = ForgeThemeTokens.colors
+    val haptics = LocalHapticFeedback.current
+    val vibe = state.settings.vibrationEnabled
 
-    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    var selectedTab by rememberSaveable {
+        mutableIntStateOf(
+            when {
+                state.tabata.phase != TabataPhase.IDLE -> 2
+                state.countdown.phase != CountdownPhase.IDLE -> 1
+                else -> 0
+            },
+        )
+    }
     var showPresetsSheet by remember { mutableStateOf(false) }
     var showQuickSettings by remember { mutableStateOf(false) }
 
@@ -128,7 +146,7 @@ fun TimersScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .navigationBarsPadding()
+                .consumeWindowInsets(padding)
                 .padding(horizontal = 20.dp),
         ) {
             Spacer(Modifier.height(6.dp))
@@ -146,11 +164,26 @@ fun TimersScreen(
             when (selectedTab) {
                 0 -> StopwatchPane(
                     state = state.stopwatch,
-                    onStart = controller::startStopwatch,
-                    onPause = controller::pauseStopwatch,
-                    onResume = controller::resumeStopwatch,
-                    onLap = controller::lapStopwatch,
-                    onReset = controller::resetStopwatch,
+                    onStart = {
+                        if (vibe) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        controller.startStopwatch()
+                    },
+                    onPause = {
+                        if (vibe) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        controller.pauseStopwatch()
+                    },
+                    onResume = {
+                        if (vibe) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        controller.resumeStopwatch()
+                    },
+                    onLap = {
+                        if (vibe) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        controller.lapStopwatch()
+                    },
+                    onReset = {
+                        if (vibe) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        controller.resetStopwatch()
+                    },
                     modifier = Modifier.weight(1f),
                 )
                 1 -> CountdownPane(
@@ -158,21 +191,48 @@ fun TimersScreen(
                     presetsSeconds = state.settings.timerPresetsSeconds,
                     onSelectDuration = controller::setCountdownDuration,
                     onAdjust = controller::adjustCountdown,
-                    onStart = controller::startCountdown,
-                    onPause = controller::pauseCountdown,
-                    onResume = controller::resumeCountdown,
-                    onReset = controller::resetCountdown,
+                    onStart = {
+                        if (vibe) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        controller.startCountdown()
+                    },
+                    onPause = {
+                        if (vibe) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        controller.pauseCountdown()
+                    },
+                    onResume = {
+                        if (vibe) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        controller.resumeCountdown()
+                    },
+                    onReset = {
+                        if (vibe) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        controller.resetCountdown()
+                    },
                     onOpenEditPresets = { showPresetsSheet = true },
                     modifier = Modifier.weight(1f),
                 )
                 2 -> TabataPane(
                     state = state.tabata,
                     onConfigure = controller::configureTabata,
-                    onStart = controller::startTabata,
-                    onPause = controller::pauseTabata,
-                    onResume = controller::resumeTabata,
-                    onSkip = controller::skipTabataPhase,
-                    onReset = controller::resetTabata,
+                    onStart = {
+                        if (vibe) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        controller.startTabata()
+                    },
+                    onPause = {
+                        if (vibe) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        controller.pauseTabata()
+                    },
+                    onResume = {
+                        if (vibe) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        controller.resumeTabata()
+                    },
+                    onSkip = {
+                        if (vibe) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        controller.skipTabataPhase()
+                    },
+                    onReset = {
+                        if (vibe) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        controller.resetTabata()
+                    },
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -376,15 +436,16 @@ private fun CountdownPane(
             .verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        val progress = when (state.phase) {
-            CountdownPhase.IDLE -> 1f
-            CountdownPhase.PREP -> 1f
-            CountdownPhase.FINISHED -> 0f
+        val isPrepOrPrepPaused = state.phase == CountdownPhase.PREP ||
+            (state.phase == CountdownPhase.PAUSED && state.prepRemainingMs > 0L)
+        val progress = when {
+            state.phase == CountdownPhase.IDLE || isPrepOrPrepPaused -> 1f
+            state.phase == CountdownPhase.FINISHED -> 1f
             else -> if (state.totalMs > 0L) (state.remainingMs.toFloat() / state.totalMs.toFloat()).coerceIn(0f, 1f) else 0f
         }
-        val mainSec = when (state.phase) {
-            CountdownPhase.PREP -> ((state.prepRemainingMs + 999L) / 1000L).toInt()
-            CountdownPhase.FINISHED -> 0
+        val mainSec = when {
+            isPrepOrPrepPaused -> ((state.prepRemainingMs + 999L) / 1000L).toInt()
+            state.phase == CountdownPhase.FINISHED -> 0
             else -> ((state.remainingMs + 999L) / 1000L).toInt()
         }
 
@@ -392,27 +453,36 @@ private fun CountdownPane(
             progress = progress,
             ringColor = if (state.phase == CountdownPhase.FINISHED) c.destructive else c.accent,
             trackColor = c.surfaceSubtle,
-            phaseLabel = when (state.phase) {
-                CountdownPhase.IDLE -> stringResource(R.string.timers_status_duration)
-                CountdownPhase.PREP -> stringResource(R.string.timers_status_get_ready)
-                CountdownPhase.RUNNING -> stringResource(R.string.timers_status_remaining)
-                CountdownPhase.PAUSED -> stringResource(R.string.timers_status_paused)
-                CountdownPhase.FINISHED -> stringResource(R.string.timers_status_time_up)
+            phaseLabel = when {
+                state.phase == CountdownPhase.IDLE -> stringResource(R.string.timers_status_duration)
+                state.phase == CountdownPhase.PREP -> stringResource(R.string.timers_status_get_ready)
+                isPrepOrPrepPaused -> stringResource(R.string.timers_status_prep_paused)
+                state.phase == CountdownPhase.RUNNING -> stringResource(R.string.timers_status_remaining)
+                state.phase == CountdownPhase.PAUSED -> stringResource(R.string.timers_status_paused)
+                else -> stringResource(R.string.timers_status_time_up)
             },
-            timeText = if (state.phase == CountdownPhase.PREP) "$mainSec" else UnitConverter.formatCountdownSeconds(mainSec),
+            timeText = if (isPrepOrPrepPaused) "$mainSec" else UnitConverter.formatCountdownSeconds(mainSec),
         )
 
         Spacer(Modifier.height(14.dp))
 
+        val canAdjustMinus = !isPrepOrPrepPaused && when (state.phase) {
+            CountdownPhase.IDLE, CountdownPhase.FINISHED -> state.configuredSeconds > 5
+            CountdownPhase.RUNNING, CountdownPhase.PAUSED -> mainSec > 5
+            CountdownPhase.PREP -> false
+        }
+        val canAdjustPlus = !isPrepOrPrepPaused
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             ForgeTonalChip(
                 label = "-15s",
                 selected = false,
+                enabled = canAdjustMinus,
                 onClick = { onAdjust(-15) },
             )
             ForgeTonalChip(
                 label = "+15s",
                 selected = false,
+                enabled = canAdjustPlus,
                 onClick = { onAdjust(15) },
             )
         }
@@ -629,22 +699,28 @@ private fun TabataPane(
                 TabataStepperTile(
                     label = stringResource(R.string.timers_col_work_s),
                     value = state.workSeconds,
-                    onMinus = { onConfigure(state.workSeconds - 5, state.restSeconds, state.totalRounds) },
-                    onPlus = { onConfigure(state.workSeconds + 5, state.restSeconds, state.totalRounds) },
+                    canMinus = state.workSeconds > 5,
+                    canPlus = state.workSeconds < 600,
+                    onMinus = { onConfigure((state.workSeconds - 5).coerceAtLeast(5), state.restSeconds, state.totalRounds) },
+                    onPlus = { onConfigure((state.workSeconds + 5).coerceAtMost(600), state.restSeconds, state.totalRounds) },
                     modifier = Modifier.weight(1f),
                 )
                 TabataStepperTile(
                     label = stringResource(R.string.timers_col_rest_s),
                     value = state.restSeconds,
+                    canMinus = state.restSeconds > 0,
+                    canPlus = state.restSeconds < 600,
                     onMinus = { onConfigure(state.workSeconds, (state.restSeconds - 5).coerceAtLeast(0), state.totalRounds) },
-                    onPlus = { onConfigure(state.workSeconds, state.restSeconds + 5, state.totalRounds) },
+                    onPlus = { onConfigure(state.workSeconds, (state.restSeconds + 5).coerceAtMost(600), state.totalRounds) },
                     modifier = Modifier.weight(1f),
                 )
                 TabataStepperTile(
                     label = stringResource(R.string.timers_col_rounds),
                     value = state.totalRounds,
-                    onMinus = { onConfigure(state.workSeconds, state.restSeconds, state.totalRounds - 1) },
-                    onPlus = { onConfigure(state.workSeconds, state.restSeconds, state.totalRounds + 1) },
+                    canMinus = state.totalRounds > 1,
+                    canPlus = state.totalRounds < 50,
+                    onMinus = { onConfigure(state.workSeconds, state.restSeconds, (state.totalRounds - 1).coerceAtLeast(1)) },
+                    onPlus = { onConfigure(state.workSeconds, state.restSeconds, (state.totalRounds + 1).coerceAtMost(50)) },
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -657,11 +733,14 @@ private fun TabataPane(
 private fun TabataStepperTile(
     label: String,
     value: Int,
+    canMinus: Boolean,
+    canPlus: Boolean,
     onMinus: () -> Unit,
     onPlus: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val c = ForgeThemeTokens.colors
+    val haptics = LocalHapticFeedback.current
     ForgeSurface(
         modifier = modifier,
         cornerRadius = 16.dp,
@@ -671,15 +750,43 @@ private fun TabataStepperTile(
             modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(label, style = MaterialTheme.typography.labelSmall, color = c.inkMuted, maxLines = 1)
+            Text(label, style = MaterialTheme.typography.labelSmall, color = c.inkMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(4.dp))
             Text(value.toString(), style = ForgeNumericStyles.metricMedium, color = c.inkPrimary)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceEvenly,
             ) {
-                TextButton(onClick = onMinus) { Text("−", color = c.inkSecondary) }
-                TextButton(onClick = onPlus) { Text("+", color = c.accent) }
+                IconButton(
+                    onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onMinus()
+                    },
+                    enabled = canMinus,
+                    modifier = Modifier.size(40.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Remove,
+                        contentDescription = stringResource(R.string.common_decrease_param, label),
+                        tint = if (canMinus) c.inkSecondary else c.inkMuted.copy(alpha = 0.4f),
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+                IconButton(
+                    onClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onPlus()
+                    },
+                    enabled = canPlus,
+                    modifier = Modifier.size(40.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = stringResource(R.string.common_increase_param, label),
+                        tint = if (canPlus) c.accent else c.inkMuted.copy(alpha = 0.4f),
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
             }
         }
     }
@@ -721,11 +828,17 @@ private fun CircularProgressClock(
                 style = Stroke(width = strokeWidth, cap = StrokeCap.Round),
             )
         }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(
+            modifier = Modifier.padding(horizontal = 28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
             Text(
                 text = phaseLabel,
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.labelSmall.merge(ForgeNumericStyles.metricSmall),
                 color = c.inkMuted,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
             Spacer(Modifier.height(6.dp))
             Text(
@@ -785,6 +898,15 @@ private fun CountdownPresetsEditorSheet(
                 }
             }
 
+            val focusManager = LocalFocusManager.current
+            val parsedPending = newPresetText.toIntOrNull()?.coerceIn(5, 36000)
+            val canAddPreset = parsedPending != null && parsedPending !in items
+            val addPendingPreset: () -> Unit = {
+                if (parsedPending != null && parsedPending !in items) {
+                    items = (items + parsedPending).sorted()
+                    newPresetText = ""
+                }
+            }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -794,22 +916,29 @@ private fun CountdownPresetsEditorSheet(
                     value = newPresetText,
                     onValueChange = { newPresetText = it.filter { ch -> ch.isDigit() } },
                     label = { Text(stringResource(R.string.timers_add_preset_label)) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Number,
+                        imeAction = ImeAction.Done,
+                    ),
+                    keyboardActions = KeyboardActions(
+                        onDone = {
+                            if (canAddPreset) addPendingPreset() else focusManager.clearFocus()
+                        },
+                    ),
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
                     colors = forgeFieldColors(),
                     modifier = Modifier.weight(1f),
                 )
                 IconButton(
-                    onClick = {
-                        val parsed = newPresetText.toIntOrNull()?.coerceIn(5, 36000)
-                        if (parsed != null && parsed !in items) {
-                            items = (items + parsed).sorted()
-                            newPresetText = ""
-                        }
-                    },
+                    onClick = addPendingPreset,
+                    enabled = canAddPreset,
                 ) {
-                    Icon(Icons.Default.Add, stringResource(R.string.timers_add_preset_desc), tint = c.accent)
+                    Icon(
+                        Icons.Default.Add,
+                        stringResource(R.string.timers_add_preset_desc),
+                        tint = if (canAddPreset) c.accent else c.inkMuted.copy(alpha = 0.4f),
+                    )
                 }
             }
 
@@ -830,7 +959,7 @@ private fun CountdownPresetsEditorSheet(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun QuickTimerSettingsSheet(
     prepSeconds: Int,
@@ -855,14 +984,34 @@ private fun QuickTimerSettingsSheet(
                 .fillMaxWidth()
                 .navigationBarsPadding()
                 .imePadding()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Text(stringResource(R.string.timers_quick_settings_title), style = MaterialTheme.typography.titleMedium, color = c.inkPrimary)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.timers_quick_settings_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = c.inkPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                IconButton(onClick = onDismiss) {
+                    Icon(Icons.Default.Close, contentDescription = stringResource(R.string.common_close), tint = c.inkSecondary)
+                }
+            }
 
             Text(stringResource(R.string.settings_prep_countdown), style = MaterialTheme.typography.titleSmall, color = c.inkPrimary)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 listOf(0, 3, 5, 10).forEach { sec ->
                     ForgeTonalChip(
                         label = if (sec == 0) stringResource(R.string.common_off) else "${sec}s",
@@ -889,7 +1038,10 @@ private fun QuickTimerSettingsSheet(
             }
 
             if (beepEnabled) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     listOf(15, 30, 60, 120).forEach { sec ->
                         ForgeTonalChip(
                             label = formatCompactSeconds(sec),

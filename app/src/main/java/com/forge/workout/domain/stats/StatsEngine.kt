@@ -8,6 +8,7 @@ import com.forge.workout.domain.model.MuscleGroup
 import com.forge.workout.domain.model.SessionEntryWithSets
 import com.forge.workout.domain.model.SessionStatus
 import com.forge.workout.domain.model.SetType
+import com.forge.workout.domain.model.Side
 import com.forge.workout.domain.model.WeightCountMode
 import com.forge.workout.domain.model.WorkoutSessionWithDetails
 import java.time.Instant
@@ -158,11 +159,15 @@ object StatsEngine {
     }
 
     fun inputWeightForCalc(set: LoggedSet, norm: WeightNormalization?): Double? {
+        return effectiveSideWeightKg(set.weightKg, norm)
+    }
+
+    private fun effectiveSideWeightKg(rawWeightKg: Double?, norm: WeightNormalization?): Double? {
         val bw = norm?.bodyweightKg
         if (bw != null && bw > 0.0) {
-            return (bw + (set.weightKg ?: 0.0)).coerceAtLeast(0.0)
+            return (bw + (rawWeightKg ?: 0.0)).coerceAtLeast(0.0)
         }
-        val raw = set.weightKg ?: return null
+        val raw = rawWeightKg ?: return null
         return effectiveWeightKg(raw, norm)
     }
 
@@ -174,6 +179,15 @@ object StatsEngine {
     }
 
     fun e1rmOfSet(set: LoggedSet, norm: WeightNormalization? = null): Double? {
+        if (set.hasSplitSides) {
+            val left = effectiveSideWeightKg(set.weightKg, norm)?.let { w ->
+                set.reps?.let { r -> epleyE1rm(w, r) }
+            }
+            val right = effectiveSideWeightKg(set.resolvedRightWeightKg(), norm)?.let { w ->
+                set.resolvedRightReps()?.let { r -> epleyE1rm(w, r) }
+            }
+            return listOfNotNull(left, right).maxOrNull()
+        }
         val reps = set.reps ?: return null
         val w = inputWeightForCalc(set, norm) ?: return null
         return epleyE1rm(w, reps)
@@ -210,7 +224,12 @@ object StatsEngine {
         ExerciseKind.DISTANCE -> listOf(BestMetric.DISTANCE)
     }
 
-    fun isBodyweightSet(set: LoggedSet): Boolean = set.weightKg == null || set.weightKg <= 0.0
+    fun isBodyweightSet(set: LoggedSet): Boolean = if (set.hasSplitSides) {
+        (set.weightKg == null || set.weightKg <= 0.0) &&
+            (set.rightWeightKg == null || set.rightWeightKg <= 0.0)
+    } else {
+        set.weightKg == null || set.weightKg <= 0.0
+    }
 
     fun prClassesFor(
         kind: ExerciseKind,
@@ -236,30 +255,66 @@ object StatsEngine {
             ?: classes.last()
     }
 
+    private fun volumeSideMultiplier(set: LoggedSet, norm: WeightNormalization?): Double =
+        if (
+            norm != null &&
+            norm.unilateral &&
+            norm.weightCountMode == WeightCountMode.PER_SIDE &&
+            set.side == Side.BOTH
+        ) {
+            2.0
+        } else {
+            1.0
+        }
+
+    private fun splitVolumeKg(set: LoggedSet, norm: WeightNormalization?): Double {
+        val leftW = effectiveSideWeightKg(set.weightKg, norm)
+        val leftR = set.reps
+        val leftVol = if (leftW != null && leftW > 0.0 && leftR != null && leftR > 0) leftW * leftR else 0.0
+        val rightW = effectiveSideWeightKg(set.resolvedRightWeightKg(), norm)
+        val rightR = set.resolvedRightReps()
+        val rightVol = if (rightW != null && rightW > 0.0 && rightR != null && rightR > 0) rightW * rightR else 0.0
+        return leftVol + rightVol
+    }
+
     fun scoreSet(
         set: LoggedSet,
         metric: BestMetric,
         norm: WeightNormalization? = null,
     ): Double? = when (metric) {
         BestMetric.E1RM -> e1rmOfSet(set, norm)
-        BestMetric.WEIGHT -> inputWeightForCalc(set, norm)
-        BestMetric.REPS -> set.reps?.toDouble()
+        BestMetric.WEIGHT -> if (set.hasSplitSides) {
+            listOfNotNull(
+                effectiveSideWeightKg(set.weightKg, norm),
+                effectiveSideWeightKg(set.resolvedRightWeightKg(), norm),
+            ).maxOrNull()
+        } else {
+            inputWeightForCalc(set, norm)
+        }
+        BestMetric.REPS -> if (set.hasSplitSides) {
+            listOfNotNull(set.reps, set.resolvedRightReps()).maxOrNull()?.toDouble()
+        } else {
+            set.reps?.toDouble()
+        }
         BestMetric.TIME -> set.timeSeconds?.toDouble()
         BestMetric.DISTANCE -> set.distanceMeters
-        BestMetric.VOLUME -> {
+        BestMetric.VOLUME -> if (set.hasSplitSides) {
+            splitVolumeKg(set, norm).takeIf { it > 0.0 }
+        } else {
             val reps = set.reps
             val w = inputWeightForCalc(set, norm)
-            if (reps != null && reps > 0 && w != null && w > 0.0) w * reps else null
+            if (reps != null && reps > 0 && w != null && w > 0.0) w * reps * volumeSideMultiplier(set, norm) else null
         }
     }
 
     fun volumeOfSet(set: LoggedSet, norm: WeightNormalization? = null): Double {
         if (!set.isCompleted || !set.setType.countsForStats) return 0.0
+        if (set.hasSplitSides) return splitVolumeKg(set, norm)
         val reps = set.reps ?: return 0.0
         if (reps <= 0) return 0.0
         val w = inputWeightForCalc(set, norm) ?: return 0.0
         if (w <= 0.0) return 0.0
-        return w * reps
+        return w * reps * volumeSideMultiplier(set, norm)
     }
 
     fun volumeOfEntry(entry: SessionEntryWithSets, norm: WeightNormalization? = null): Double {
@@ -492,39 +547,66 @@ object StatsEngine {
         val muscle: MuscleGroup,
         val setCount: Int,
         val share: Float,
+        val effectiveSets: Double = setCount.toDouble(),
     )
+
+    private fun accumulateMuscleFocus(
+        entries: List<SessionEntryWithSets>,
+        exercisesById: Map<String, Exercise>,
+        counts: MutableMap<MuscleGroup, Double>,
+        groupByParent: Boolean = false,
+    ) {
+        for (entry in entries) {
+            val completedWorking = entry.sets.count { it.isCompleted && it.setType.countsForStats }
+            if (completedWorking == 0) continue
+            val raw = exercisesById[entry.entry.exerciseId]?.muscleGroups.orEmpty()
+            val muscles = if (groupByParent) {
+                raw.map { it.broadGroup }.distinct()
+            } else {
+                raw.distinct()
+            }
+            if (muscles.isEmpty()) continue
+            val primary = muscles.first()
+            counts[primary] = (counts[primary] ?: 0.0) + completedWorking.toDouble()
+            for (secondary in muscles.drop(1)) {
+                counts[secondary] = (counts[secondary] ?: 0.0) + completedWorking * 0.5
+            }
+        }
+    }
+
+    private fun summarizeMuscleFocus(
+        counts: Map<MuscleGroup, Double>,
+        limit: Int,
+    ): List<MuscleFocusSummary> {
+        val maxEffective = counts.values.maxOrNull()?.takeIf { it > 0.0 } ?: return emptyList()
+        return counts.entries
+            .sortedWith(compareByDescending<Map.Entry<MuscleGroup, Double>> { it.value }.thenBy { it.key.ordinal })
+            .take(limit)
+            .map { (muscle, eff) ->
+                MuscleFocusSummary(
+                    muscle = muscle,
+                    setCount = eff.roundToInt(),
+                    share = (eff / maxEffective).toFloat().coerceIn(0f, 1f),
+                    effectiveSets = eff,
+                )
+            }
+    }
 
     fun muscleFocusLast30Days(
         allCompletedSessions: List<WorkoutSessionWithDetails>,
         exercisesById: Map<String, Exercise>,
         nowMs: Long = System.currentTimeMillis(),
         limit: Int = 5,
+        groupByParent: Boolean = false,
     ): List<MuscleFocusSummary> {
         val cutoff = nowMs - 30L * 24 * 60 * 60 * 1000L
-        val counts = mutableMapOf<MuscleGroup, Int>()
+        val counts = mutableMapOf<MuscleGroup, Double>()
         for (session in allCompletedSessions) {
             if (session.session.status != SessionStatus.COMPLETED) continue
             if (session.session.startedAt < cutoff) continue
-            for (entry in session.entries) {
-                val completedWorking = entry.sets.count { it.isCompleted && it.setType.countsForStats }
-                if (completedWorking == 0) continue
-                val muscles = exercisesById[entry.entry.exerciseId]?.muscleGroups.orEmpty()
-                if (muscles.isEmpty()) continue
-                val primary = muscles.first()
-                counts[primary] = (counts[primary] ?: 0) + completedWorking
-            }
+            accumulateMuscleFocus(session.entries, exercisesById, counts, groupByParent = groupByParent)
         }
-        val maxSets = counts.values.maxOrNull()?.coerceAtLeast(1) ?: 1
-        return counts.entries
-            .sortedByDescending { it.value }
-            .take(limit)
-            .map { (muscle, count) ->
-                MuscleFocusSummary(
-                    muscle = muscle,
-                    setCount = count,
-                    share = count.toFloat() / maxSets.toFloat(),
-                )
-            }
+        return summarizeMuscleFocus(counts, limit)
     }
 
     data class VolumeDelta(
@@ -536,25 +618,11 @@ object StatsEngine {
         session: WorkoutSessionWithDetails,
         exercisesById: Map<String, Exercise>,
         limit: Int = 5,
+        groupByParent: Boolean = false,
     ): List<MuscleFocusSummary> {
-        val counts = mutableMapOf<MuscleGroup, Int>()
-        for (entry in session.entries) {
-            val completedWorking = entry.sets.count { it.isCompleted && it.setType.countsForStats }
-            if (completedWorking == 0) continue
-            val primary = exercisesById[entry.entry.exerciseId]?.muscleGroups?.firstOrNull() ?: continue
-            counts[primary] = (counts[primary] ?: 0) + completedWorking
-        }
-        val maxSets = counts.values.maxOrNull()?.coerceAtLeast(1) ?: 1
-        return counts.entries
-            .sortedByDescending { it.value }
-            .take(limit)
-            .map { (muscle, count) ->
-                MuscleFocusSummary(
-                    muscle = muscle,
-                    setCount = count,
-                    share = count.toFloat() / maxSets.toFloat(),
-                )
-            }
+        val counts = mutableMapOf<MuscleGroup, Double>()
+        accumulateMuscleFocus(session.entries, exercisesById, counts, groupByParent = groupByParent)
+        return summarizeMuscleFocus(counts, limit)
     }
 
     fun previousRoutineVolumeDelta(

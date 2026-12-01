@@ -32,9 +32,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.forge.workout.R
 import com.forge.workout.di.AppContainer
+import com.forge.workout.domain.model.AppSettings
 import com.forge.workout.domain.model.SetType
 import com.forge.workout.domain.model.Side
-import com.forge.workout.domain.model.WeightUnit
 import com.forge.workout.domain.util.UnitConverter
 import com.forge.workout.ui.components.ForgeEmptyBlock
 import com.forge.workout.ui.components.ForgeHairline
@@ -60,6 +60,8 @@ fun CoachSessionDetailScreen(
         factory = CoachSessionDetailViewModel.factory(container, clientId, sessionId),
     )
     val state by vm.uiState.collectAsStateWithLifecycle()
+    val settings by container.settingsRepository.settingsFlow
+        .collectAsStateWithLifecycle(initialValue = AppSettings())
     val statusMessage by vm.statusMessage.collectAsStateWithLifecycle()
     val c = ForgeThemeTokens.colors
     val locale = LocalAppLocale.current
@@ -88,7 +90,6 @@ fun CoachSessionDetailScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -121,12 +122,21 @@ fun CoachSessionDetailScreen(
                 else -> {
                     val details = state.session!!
                     val session = details.session
+                    val unit = settings.weightUnit
+                    val repsUnit = stringResource(R.string.common_reps_short)
                     val dateStr = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, locale)
                         .format(Date(session.startedAt))
                     val durMin = (session.netDurationMs() / 60_000L).toInt().coerceAtLeast(1)
                     val volumeKg = details.entries.sumOf { entry ->
                         entry.sets.filter { it.isCompleted && it.setType.countsForStats }
-                            .sumOf { (it.weightKg ?: 0.0) * (it.reps ?: 0) }
+                            .sumOf { st ->
+                                if (st.hasSplitSides) {
+                                    (st.weightKg ?: 0.0) * (st.reps ?: 0) +
+                                        (st.resolvedRightWeightKg() ?: 0.0) * (st.resolvedRightReps() ?: 0)
+                                } else {
+                                    (st.weightKg ?: 0.0) * (st.reps ?: 0)
+                                }
+                            }
                     }
 
                     ForgeSurface(
@@ -174,7 +184,7 @@ fun CoachSessionDetailScreen(
                                     color = c.inkMuted,
                                 )
                                 Text(
-                                    text = UnitConverter.formatVolume(volumeKg, WeightUnit.KG),
+                                    text = UnitConverter.formatVolume(volumeKg, unit),
                                     style = ForgeNumericStyles.metricMedium,
                                     color = c.inkPrimary,
                                 )
@@ -211,25 +221,38 @@ fun CoachSessionDetailScreen(
                                 )
                             }
                             Spacer(Modifier.height(8.dp))
+                            val leftCode = stringResource(R.string.workout_side_left_short)
+                            val rightCode = stringResource(R.string.workout_side_right_short)
                             entryBundle.sets.forEachIndexed { idx, st ->
                                 if (idx > 0) ForgeHairline(Modifier.padding(vertical = 6.dp))
-                                val summary = buildList {
-                                    if (st.weightKg != null) {
-                                        add(UnitConverter.formatWeight(st.weightKg, WeightUnit.KG))
-                                    }
-                                    if (st.reps != null) {
-                                        add(stringResource(R.string.common_reps_int, st.reps))
-                                    }
-                                    if (st.timeSeconds != null) {
-                                        add(stringResource(R.string.common_seconds_short, st.timeSeconds))
-                                    }
-                                    if (st.distanceMeters != null) {
-                                        add(UnitConverter.formatDistanceMeters(st.distanceMeters))
-                                    }
-                                    if (st.rir != null) {
-                                        add("RIR ${st.rir}")
-                                    }
-                                }.joinToString(" · ")
+                                val summary = if (st.hasSplitSides) {
+                                    val base = com.forge.workout.ui.workout.formatLoggedSetSummary(
+                                        set = st,
+                                        unit = unit,
+                                        leftCode = leftCode,
+                                        rightCode = rightCode,
+                                        repsUnit = repsUnit,
+                                    )
+                                    if (st.rir != null) "$base · RIR ${st.rir}" else base
+                                } else {
+                                    buildList {
+                                        if (st.weightKg != null) {
+                                            add(UnitConverter.formatWeight(st.weightKg, unit))
+                                        }
+                                        if (st.reps != null) {
+                                            add(stringResource(R.string.common_reps_int, st.reps))
+                                        }
+                                        if (st.timeSeconds != null) {
+                                            add(stringResource(R.string.common_seconds_short, st.timeSeconds))
+                                        }
+                                        if (st.distanceMeters != null) {
+                                            add(UnitConverter.formatDistanceMeters(st.distanceMeters))
+                                        }
+                                        if (st.rir != null) {
+                                            add("RIR ${st.rir}")
+                                        }
+                                    }.joinToString(" · ")
+                                }
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,

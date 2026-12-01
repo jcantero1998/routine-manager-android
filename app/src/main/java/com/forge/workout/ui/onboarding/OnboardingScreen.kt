@@ -1,7 +1,7 @@
 package com.forge.workout.ui.onboarding
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,22 +9,28 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CloudSync
 import androidx.compose.material.icons.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.ViewModule
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -36,13 +42,19 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.forge.workout.R
@@ -82,26 +94,58 @@ fun OnboardingScreen(
 ) {
     val c = ForgeThemeTokens.colors
     val scope = rememberCoroutineScope()
+    val focusManager = LocalFocusManager.current
+    val haptics = LocalHapticFeedback.current
     val settings by container.settingsRepository.settingsFlow.collectAsStateWithLifecycle(initialValue = com.forge.workout.domain.model.AppSettings())
     val starterExercises = remember { StarterCatalog.createStarterBundle().exercises }
+    val defaultRoutineName = stringResource(R.string.muscle_full_body)
 
-    var step by remember { mutableIntStateOf(0) }
-    var selectedStarterIds by remember {
+    var step by rememberSaveable { mutableIntStateOf(0) }
+    var selectedStarterIds by rememberSaveable {
         mutableStateOf(
-            setOf("starter-bench-press", "starter-barbell-row", "starter-back-squat"),
+            listOf("starter-bench-press", "starter-barbell-row", "starter-back-squat"),
         )
     }
-    var routineName by remember { mutableStateOf("Full Body") }
-    var selectedDays by remember { mutableStateOf(listOf(1, 3, 5)) }
+    var routineName by rememberSaveable(defaultRoutineName) { mutableStateOf(defaultRoutineName) }
+    var selectedDays by rememberSaveable { mutableStateOf(listOf(1, 3, 5)) }
     var isSaving by remember { mutableStateOf(false) }
+
+    fun dismissWizard(onDismissed: () -> Unit) {
+        if (isSaving) return
+        isSaving = true
+        scope.launch {
+            container.settingsRepository.updateSettings { it.copy(onboardingCompleted = true) }
+            withContext(Dispatchers.Main.immediate) {
+                isSaving = false
+                onDismissed()
+            }
+        }
+    }
+
+    BackHandler(enabled = !isSaving) {
+        if (step > 0) {
+            step -= 1
+        } else {
+            dismissWizard(onBack)
+        }
+    }
 
     Scaffold(
         containerColor = c.canvas,
         topBar = {
             ForgeTopBar(
                 title = stringResource(R.string.onboarding_title),
-                onBack = {
-                    if (step > 0) step -= 1 else onBack()
+                onBack = if (step > 0) {
+                    { step -= 1 }
+                } else null,
+                actions = {
+                    IconButton(onClick = { dismissWizard(onBack) }) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = stringResource(R.string.common_close),
+                            tint = c.inkSecondary,
+                        )
+                    }
                 },
             )
         },
@@ -110,7 +154,8 @@ fun OnboardingScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .navigationBarsPadding()
+                .consumeWindowInsets(padding)
+                .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -178,6 +223,12 @@ fun OnboardingScreen(
                         onClick = onOpenHelp,
                         modifier = Modifier.fillMaxWidth(),
                     )
+                    TextButton(
+                        onClick = { dismissWizard(onCompletedDashboard) },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(stringResource(R.string.onboarding_skip), color = c.inkSecondary)
+                    }
                 }
 
                 1 -> {
@@ -197,26 +248,26 @@ fun OnboardingScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable {
-                                        selectedStarterIds = if (checked) {
-                                            selectedStarterIds - ex.id
-                                        } else {
-                                            selectedStarterIds + ex.id
-                                        }
-                                    }
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .toggleable(
+                                        value = checked,
+                                        role = Role.Checkbox,
+                                        onValueChange = { nowChecked ->
+                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            selectedStarterIds = if (nowChecked) {
+                                                (selectedStarterIds + ex.id).distinct()
+                                            } else {
+                                                selectedStarterIds - ex.id
+                                            }
+                                        },
+                                    )
                                     .padding(vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
                                 Checkbox(
                                     checked = checked,
-                                    onCheckedChange = { nowChecked ->
-                                        selectedStarterIds = if (nowChecked) {
-                                            selectedStarterIds + ex.id
-                                        } else {
-                                            selectedStarterIds - ex.id
-                                        }
-                                    },
+                                    onCheckedChange = null,
                                 )
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
@@ -258,6 +309,13 @@ fun OnboardingScreen(
                         onValueChange = { routineName = it },
                         label = { Text(stringResource(R.string.routine_builder_name_label)) },
                         singleLine = true,
+                        keyboardOptions = KeyboardOptions(
+                            capitalization = KeyboardCapitalization.Words,
+                            imeAction = ImeAction.Done,
+                        ),
+                        keyboardActions = KeyboardActions(
+                            onDone = { focusManager.clearFocus() },
+                        ),
                         colors = forgeFieldColors(),
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.fillMaxWidth(),
@@ -321,6 +379,7 @@ fun OnboardingScreen(
                     ForgePrimaryButton(
                         text = stringResource(R.string.onboarding_finish_cta),
                         enabled = !isSaving && routineName.isNotBlank() && chosen.isNotEmpty(),
+                        loading = isSaving,
                         onClick = {
                             isSaving = true
                             scope.launch {
@@ -377,14 +436,7 @@ fun OnboardingScreen(
                         modifier = Modifier.fillMaxWidth(),
                     )
                     TextButton(
-                        onClick = {
-                            scope.launch {
-                                container.settingsRepository.updateSettings { it.copy(onboardingCompleted = true) }
-                                withContext(Dispatchers.Main.immediate) {
-                                    onCompletedDashboard()
-                                }
-                            }
-                        },
+                        onClick = { dismissWizard(onCompletedDashboard) },
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text(stringResource(R.string.onboarding_skip), color = c.inkSecondary)

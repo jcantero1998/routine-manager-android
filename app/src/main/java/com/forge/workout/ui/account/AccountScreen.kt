@@ -10,38 +10,51 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.outlined.Login
 import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.CloudDone
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.CloudSync
+import androidx.compose.material.icons.outlined.CloudUpload
+import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.LockReset
 import androidx.compose.material.icons.outlined.PersonAdd
+import androidx.compose.material.icons.outlined.Sync
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -55,10 +68,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -74,7 +96,6 @@ import com.forge.workout.ui.components.ForgePrimaryButton
 import com.forge.workout.ui.components.ForgeSectionLabel
 import com.forge.workout.ui.components.ForgeSurface
 import com.forge.workout.ui.components.ForgeTonalButton
-import com.forge.workout.ui.components.ForgeTonalChip
 import com.forge.workout.ui.components.ForgeTopBar
 import com.forge.workout.ui.components.forgeFieldColors
 import com.forge.workout.ui.components.forgeSwitchColors
@@ -107,6 +128,8 @@ fun AccountScreen(
     val statusMessage by vm.statusMessage.collectAsStateWithLifecycle()
 
     val c = ForgeThemeTokens.colors
+    val focusManager = LocalFocusManager.current
+    val haptics = LocalHapticFeedback.current
     val snackbarHostState = remember { SnackbarHostState() }
     val resolvedStatus = statusMessage?.asString()
 
@@ -139,13 +162,25 @@ fun AccountScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .navigationBarsPadding()
+                .consumeWindowInsets(padding)
+                .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             when (val auth = authState) {
-                is AuthState.Loading, AuthState.SignedOut -> {
+                is AuthState.Loading -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 48.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CircularProgressIndicator(color = c.accent)
+                    }
+                }
+
+                AuthState.SignedOut -> {
                     ForgeSurface(
                         modifier = Modifier.fillMaxWidth(),
                         contentPadding = PaddingValues(20.dp),
@@ -164,7 +199,7 @@ fun AccountScreen(
                                 Icon(
                                     imageVector = Icons.Outlined.CloudSync,
                                     contentDescription = null,
-                                    tint = c.accent,
+                                    tint = c.onAccentTint,
                                 )
                             }
                             Text(
@@ -182,12 +217,14 @@ fun AccountScreen(
                         Spacer(Modifier.height(18.dp))
                         ForgePrimaryButton(
                             text = stringResource(R.string.account_sign_in_cta),
+                            icon = Icons.AutoMirrored.Outlined.Login,
                             modifier = Modifier.fillMaxWidth(),
                             onClick = onOpenLogin,
                         )
                         Spacer(Modifier.height(10.dp))
                         ForgeTonalButton(
                             text = stringResource(R.string.account_sign_up_cta),
+                            icon = Icons.Outlined.PersonAdd,
                             modifier = Modifier.fillMaxWidth(),
                             containerColor = c.canvas,
                             onClick = onOpenSignUp,
@@ -197,7 +234,7 @@ fun AccountScreen(
                     Text(
                         text = stringResource(R.string.account_offline_assurance),
                         style = MaterialTheme.typography.bodySmall,
-                        color = c.inkMuted,
+                        color = c.inkSecondary,
                         modifier = Modifier.padding(horizontal = 4.dp),
                     )
                 }
@@ -205,7 +242,7 @@ fun AccountScreen(
                 is AuthState.SignedIn -> {
                     val email = auth.user.email
                     val currentDisplayName = profile?.displayName.orEmpty()
-                    var nameInput by remember(currentDisplayName) { mutableStateOf(currentDisplayName) }
+                    var nameInput by rememberSaveable(currentDisplayName) { mutableStateOf(currentDisplayName) }
                     val initialChar = (currentDisplayName.ifBlank { email }.firstOrNull() ?: 'F')
                         .uppercaseChar()
 
@@ -223,7 +260,7 @@ fun AccountScreen(
                                 Text(
                                     text = initialChar.toString(),
                                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = c.accent,
+                                    color = c.onAccentTint,
                                 )
                             }
                             Spacer(Modifier.width(12.dp))
@@ -237,6 +274,8 @@ fun AccountScreen(
                                     text = email.ifBlank { auth.user.id },
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = c.inkPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                             }
                         }
@@ -249,6 +288,19 @@ fun AccountScreen(
                             label = { Text(stringResource(R.string.account_display_name_label)) },
                             placeholder = { Text(stringResource(R.string.account_display_name_hint)) },
                             singleLine = true,
+                            enabled = !isBusy,
+                            keyboardOptions = KeyboardOptions(
+                                capitalization = KeyboardCapitalization.Words,
+                                imeAction = ImeAction.Done,
+                            ),
+                            keyboardActions = KeyboardActions(
+                                onDone = {
+                                    focusManager.clearFocus()
+                                    if (!isBusy && nameInput.trim() != currentDisplayName) {
+                                        vm.saveDisplayName(nameInput)
+                                    }
+                                },
+                            ),
                             shape = RoundedCornerShape(14.dp),
                             colors = forgeFieldColors(),
                         )
@@ -257,9 +309,13 @@ fun AccountScreen(
                             ForgeTonalButton(
                                 text = stringResource(R.string.account_save_profile),
                                 enabled = !isBusy,
+                                loading = isBusy,
                                 modifier = Modifier.fillMaxWidth(),
                                 containerColor = c.canvas,
-                                onClick = { vm.saveDisplayName(nameInput) },
+                                onClick = {
+                                    focusManager.clearFocus()
+                                    vm.saveDisplayName(nameInput)
+                                },
                             )
                         }
                     }
@@ -268,17 +324,18 @@ fun AccountScreen(
                     val savedIsTrainer = profile?.isTrainer == true
                     val savedBusiness = profile?.trainerBusinessName.orEmpty()
                     val savedBio = profile?.trainerBio.orEmpty()
-                    var trainerToggleDraft by remember(savedIsTrainer) { mutableStateOf(savedIsTrainer) }
-                    var businessInput by remember(savedBusiness) { mutableStateOf(savedBusiness) }
-                    var bioInput by remember(savedBio) { mutableStateOf(savedBio) }
+                    var trainerToggleDraft by rememberSaveable(savedIsTrainer) { mutableStateOf(savedIsTrainer) }
+                    var businessInput by rememberSaveable(savedBusiness) { mutableStateOf(savedBusiness) }
+                    var bioInput by rememberSaveable(savedBio) { mutableStateOf(savedBio) }
 
                     ForgeSectionLabel(title = stringResource(R.string.account_section_coaching))
                     ForgeSurface(modifier = Modifier.fillMaxWidth()) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
                                 .clickable { onOpenMyTrainers() }
-                                .padding(vertical = 4.dp),
+                                .padding(vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
@@ -297,18 +354,22 @@ fun AccountScreen(
                                         text = stringResource(R.string.my_trainers_title),
                                         style = MaterialTheme.typography.titleSmall,
                                         color = c.inkPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
                                     )
                                     Text(
                                         text = stringResource(R.string.account_my_trainers_subtitle),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = c.inkSecondary,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
                                     )
                                 }
                             }
-                            ForgeTonalChip(
-                                label = stringResource(R.string.common_open),
-                                selected = false,
-                                onClick = onOpenMyTrainers,
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                                contentDescription = null,
+                                tint = c.inkMuted,
                             )
                         }
                         Spacer(Modifier.height(10.dp))
@@ -325,7 +386,23 @@ fun AccountScreen(
                         Spacer(Modifier.height(12.dp))
 
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .toggleable(
+                                    value = trainerToggleDraft,
+                                    enabled = !isBusy,
+                                    role = Role.Switch,
+                                    onValueChange = { checked ->
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        if (!checked && savedIsTrainer) {
+                                            showDisableTrainerConfirm = true
+                                        } else {
+                                            trainerToggleDraft = checked
+                                        }
+                                    },
+                                )
+                                .padding(vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
@@ -345,13 +422,7 @@ fun AccountScreen(
                                 checked = trainerToggleDraft,
                                 enabled = !isBusy,
                                 colors = forgeSwitchColors(),
-                                onCheckedChange = { checked ->
-                                    if (!checked && savedIsTrainer) {
-                                        showDisableTrainerConfirm = true
-                                    } else {
-                                        trainerToggleDraft = checked
-                                    }
-                                },
+                                onCheckedChange = null,
                             )
                         }
 
@@ -364,6 +435,14 @@ fun AccountScreen(
                                 label = { Text(stringResource(R.string.account_trainer_business_label)) },
                                 placeholder = { Text(stringResource(R.string.account_trainer_business_hint)) },
                                 singleLine = true,
+                                enabled = !isBusy,
+                                keyboardOptions = KeyboardOptions(
+                                    capitalization = KeyboardCapitalization.Words,
+                                    imeAction = ImeAction.Next,
+                                ),
+                                keyboardActions = KeyboardActions(
+                                    onNext = { focusManager.moveFocus(FocusDirection.Down) },
+                                ),
                                 shape = RoundedCornerShape(14.dp),
                                 colors = forgeFieldColors(),
                             )
@@ -376,6 +455,10 @@ fun AccountScreen(
                                 placeholder = { Text(stringResource(R.string.account_trainer_bio_hint)) },
                                 minLines = 2,
                                 maxLines = 4,
+                                enabled = !isBusy,
+                                keyboardOptions = KeyboardOptions(
+                                    capitalization = KeyboardCapitalization.Sentences,
+                                ),
                                 shape = RoundedCornerShape(14.dp),
                                 colors = forgeFieldColors(),
                             )
@@ -387,9 +470,13 @@ fun AccountScreen(
                                 ForgeTonalButton(
                                     text = stringResource(R.string.account_trainer_save_cta),
                                     enabled = !isBusy && businessInput.trim().length >= 2,
+                                    loading = isBusy,
                                     modifier = Modifier.fillMaxWidth(),
                                     containerColor = c.canvas,
-                                    onClick = { vm.saveTrainerProfile(businessInput, bioInput) },
+                                    onClick = {
+                                        focusManager.clearFocus()
+                                        vm.saveTrainerProfile(businessInput, bioInput)
+                                    },
                                 )
                             }
                             if (canSwitchToTrainer) {
@@ -415,6 +502,7 @@ fun AccountScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
                             Row(
+                                modifier = Modifier.weight(1f),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
@@ -440,20 +528,51 @@ fun AccountScreen(
                                     ),
                                     style = MaterialTheme.typography.titleSmall,
                                     color = c.inkPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                             }
 
-                            ForgeTonalChip(
-                                label = stringResource(
-                                    when (realtimeState.status) {
-                                        RealtimeStatus.CONNECTED -> R.string.account_realtime_connected
-                                        RealtimeStatus.CONNECTING -> R.string.account_realtime_connecting
-                                        RealtimeStatus.DISCONNECTED -> R.string.account_realtime_disconnected
-                                    },
-                                ),
-                                selected = realtimeState.status == RealtimeStatus.CONNECTED,
-                                onClick = {},
-                            )
+                            Spacer(Modifier.width(8.dp))
+                            val isRtConnected = realtimeState.status == RealtimeStatus.CONNECTED
+                            val isRtConnecting = realtimeState.status == RealtimeStatus.CONNECTING
+                            Surface(
+                                shape = RoundedCornerShape(percent = 50),
+                                color = if (isRtConnected) c.accentTint else c.canvas,
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(6.dp)
+                                            .clip(CircleShape)
+                                            .background(
+                                                when {
+                                                    isRtConnected -> c.accent
+                                                    isRtConnecting -> c.inkSecondary
+                                                    else -> c.inkMuted
+                                                },
+                                            ),
+                                    )
+                                    Text(
+                                        text = stringResource(
+                                            when (realtimeState.status) {
+                                                RealtimeStatus.CONNECTED -> R.string.account_realtime_connected
+                                                RealtimeStatus.CONNECTING -> R.string.account_realtime_connecting
+                                                RealtimeStatus.DISCONNECTED -> R.string.account_realtime_disconnected
+                                            },
+                                        ),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = if (isRtConnected) FontWeight.SemiBold else FontWeight.Medium,
+                                        color = if (isRtConnected) c.onAccentTint else c.inkSecondary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
                         }
 
                         Spacer(Modifier.height(10.dp))
@@ -467,13 +586,13 @@ fun AccountScreen(
                             } else {
                                 stringResource(R.string.account_last_synced_never)
                             },
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                             color = c.inkSecondary,
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
                             text = stringResource(R.string.account_pending_count, syncState.pendingCount),
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                             color = c.inkSecondary,
                         )
                         if (!syncState.lastError.isNullOrBlank()) {
@@ -492,12 +611,15 @@ fun AccountScreen(
                         ) {
                             ForgeTonalButton(
                                 text = stringResource(R.string.account_sync_now),
+                                icon = Icons.Outlined.Sync,
                                 enabled = !isBusy && syncState.status != SyncStatus.SYNCING,
+                                loading = syncState.status == SyncStatus.SYNCING,
                                 containerColor = c.canvas,
                                 onClick = vm::syncNow,
                             )
                             ForgeTonalButton(
                                 text = stringResource(R.string.account_reupload_all),
+                                icon = Icons.Outlined.CloudUpload,
                                 enabled = !isBusy && syncState.status != SyncStatus.SYNCING,
                                 containerColor = c.canvas,
                                 onClick = { showReuploadConfirm = true },
@@ -561,18 +683,21 @@ fun AccountScreen(
                                 if (nonConflictFatals.isNotEmpty()) {
                                     ForgeTonalButton(
                                         text = stringResource(R.string.account_retry_failed),
+                                        enabled = !isBusy,
                                         onClick = vm::retryFailedUploads,
                                     )
                                 }
                                 if (conflicts.isNotEmpty()) {
                                     ForgeTonalButton(
                                         text = stringResource(R.string.account_discard_conflicts),
+                                        enabled = !isBusy,
                                         onClick = vm::dismissConflicts,
                                     )
                                 }
                                 if (nonConflictFatals.isNotEmpty()) {
                                     ForgeTonalButton(
                                         text = stringResource(R.string.account_discard_fatals),
+                                        enabled = !isBusy,
                                         onClick = vm::discardAllErrors,
                                     )
                                 }
@@ -617,7 +742,7 @@ fun AccountScreen(
                             Spacer(Modifier.height(10.dp))
                             Text(
                                 text = stringResource(R.string.account_diagnostics_failures, syncState.consecutiveFailures),
-                                style = MaterialTheme.typography.bodySmall,
+                                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                                 color = c.inkSecondary,
                             )
                             Spacer(Modifier.height(6.dp))
@@ -629,7 +754,7 @@ fun AccountScreen(
                                         table.wireName,
                                         cursor.toString(),
                                     ),
-                                    style = MaterialTheme.typography.bodySmall,
+                                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                                     color = c.inkMuted,
                                 )
                             }
@@ -642,8 +767,9 @@ fun AccountScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { showChangePasswordDialog = true }
-                                .padding(vertical = 6.dp),
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable(enabled = !isBusy) { showChangePasswordDialog = true }
+                                .padding(vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Icon(
@@ -658,14 +784,15 @@ fun AccountScreen(
                                 color = c.inkPrimary,
                             )
                         }
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(6.dp))
                         ForgeHairline()
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(6.dp))
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { showSignOutConfirm = true }
-                                .padding(vertical = 6.dp),
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable(enabled = !isBusy) { showSignOutConfirm = true }
+                                .padding(vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Icon(
@@ -686,6 +813,7 @@ fun AccountScreen(
                     ForgeSectionLabel(title = stringResource(R.string.account_danger_zone))
                     ForgeTonalButton(
                         text = stringResource(R.string.account_delete_account),
+                        icon = Icons.Outlined.DeleteForever,
                         enabled = !isBusy,
                         containerColor = c.destructiveTint,
                         contentColor = c.destructive,
@@ -787,8 +915,23 @@ private fun ChangePasswordDialog(
     onDismiss: () -> Unit,
 ) {
     val c = ForgeThemeTokens.colors
+    val focusManager = LocalFocusManager.current
     var pw by rememberSaveable { mutableStateOf("") }
     var confirm by rememberSaveable { mutableStateOf("") }
+    var showPw by rememberSaveable { mutableStateOf(false) }
+    var showConfirm by rememberSaveable { mutableStateOf(false) }
+    var submitted by rememberSaveable { mutableStateOf(false) }
+
+    val tooShortError = submitted && pw.length < 6
+    val mismatchError = submitted && pw.length >= 6 && pw != confirm
+
+    fun trySubmit() {
+        submitted = true
+        if (pw.length >= 6 && pw == confirm) {
+            focusManager.clearFocus()
+            onConfirm(pw, confirm)
+        }
+    }
 
     AlertDialog(
         onDismissRequest = { if (!isBusy) onDismiss() },
@@ -805,24 +948,83 @@ private fun ChangePasswordDialog(
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
                     value = pw,
-                    onValueChange = { pw = it },
+                    onValueChange = {
+                        pw = it
+                        submitted = false
+                    },
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text(stringResource(R.string.account_new_pw_label)) },
-                    supportingText = { Text(stringResource(R.string.account_pw_min_length)) },
+                    supportingText = {
+                        Text(
+                            text = stringResource(R.string.account_pw_min_length),
+                            color = if (tooShortError) c.destructive else c.inkSecondary,
+                        )
+                    },
+                    isError = tooShortError,
+                    enabled = !isBusy,
                     singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    visualTransformation = if (showPw) VisualTransformation.None else PasswordVisualTransformation(),
+                    trailingIcon = {
+                        IconButton(onClick = { showPw = !showPw }) {
+                            Icon(
+                                imageVector = if (showPw) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                                contentDescription = stringResource(
+                                    if (showPw) R.string.auth_hide_password else R.string.auth_show_password,
+                                ),
+                                tint = c.inkSecondary,
+                            )
+                        }
+                    },
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Password,
+                        imeAction = ImeAction.Next,
+                    ),
+                    keyboardActions = KeyboardActions(
+                        onNext = { focusManager.moveFocus(FocusDirection.Down) },
+                    ),
                     shape = RoundedCornerShape(14.dp),
                     colors = forgeFieldColors(),
                 )
                 OutlinedTextField(
                     value = confirm,
-                    onValueChange = { confirm = it },
+                    onValueChange = {
+                        confirm = it
+                        submitted = false
+                    },
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text(stringResource(R.string.account_confirm_pw_label)) },
+                    supportingText = if (mismatchError) {
+                        {
+                            Text(
+                                text = stringResource(R.string.account_pw_mismatch),
+                                color = c.destructive,
+                            )
+                        }
+                    } else {
+                        null
+                    },
+                    isError = mismatchError,
+                    enabled = !isBusy,
                     singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    visualTransformation = if (showConfirm) VisualTransformation.None else PasswordVisualTransformation(),
+                    trailingIcon = {
+                        IconButton(onClick = { showConfirm = !showConfirm }) {
+                            Icon(
+                                imageVector = if (showConfirm) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                                contentDescription = stringResource(
+                                    if (showConfirm) R.string.auth_hide_password else R.string.auth_show_password,
+                                ),
+                                tint = c.inkSecondary,
+                            )
+                        }
+                    },
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Password,
+                        imeAction = ImeAction.Done,
+                    ),
+                    keyboardActions = KeyboardActions(
+                        onDone = { trySubmit() },
+                    ),
                     shape = RoundedCornerShape(14.dp),
                     colors = forgeFieldColors(),
                 )
@@ -830,7 +1032,7 @@ private fun ChangePasswordDialog(
         },
         confirmButton = {
             Button(
-                onClick = { onConfirm(pw, confirm) },
+                onClick = { trySubmit() },
                 enabled = !isBusy,
                 shape = RoundedCornerShape(percent = 50),
                 colors = ButtonDefaults.buttonColors(
@@ -838,6 +1040,14 @@ private fun ChangePasswordDialog(
                     contentColor = c.canvas,
                 ),
             ) {
+                if (isBusy) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp,
+                        color = c.inkMuted,
+                    )
+                    Spacer(Modifier.width(8.dp))
+                }
                 Text(stringResource(R.string.auth_update_password_cta))
             }
         },

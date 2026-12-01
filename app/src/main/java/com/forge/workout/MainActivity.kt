@@ -20,6 +20,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.forge.workout.data.coaching.InviteTokenParser
 import com.forge.workout.domain.model.AppLanguage
 import com.forge.workout.domain.util.UnitConverter
 import com.forge.workout.domain.workout.IdleSessionPolicy
@@ -101,6 +102,7 @@ class MainActivity : ComponentActivity() {
             val mainVm: MainViewModel = viewModel(factory = MainViewModel.factory(container))
             val settings by mainVm.settings.collectAsStateWithLifecycle()
             val activeSession by mainVm.activeSession.collectAsStateWithLifecycle()
+            val sessionBootChecked by mainVm.sessionBootChecked.collectAsStateWithLifecycle()
             val restState by mainVm.restTimerState.collectAsStateWithLifecycle()
             val pendingRecovery by mainVm.pendingRecovery.collectAsStateWithLifecycle()
             val pendingShareText by mainVm.pendingSharedRoutineText.collectAsStateWithLifecycle()
@@ -179,6 +181,7 @@ class MainActivity : ComponentActivity() {
                         ForgeAppShell(
                             container = container,
                             activeSession = activeSession,
+                            sessionBootChecked = sessionBootChecked,
                             restTimerState = restState,
                             openWorkoutSignal = openWorkoutSignal,
                             onConsumedOpenWorkoutSignal = { openWorkoutSignal = 0 },
@@ -288,7 +291,9 @@ class MainActivity : ComponentActivity() {
                         pendingAuthCallbackUri = dataString
                         intent.data = null
                     }
-                    dataString.startsWith("com.forge.workout://invite") || dataString.contains("/invite/") -> {
+                    dataString.startsWith("com.forge.workout://invite") ||
+                        dataString.contains("/invite") ||
+                        InviteTokenParser.extractToken(dataString) != null -> {
                         pendingInviteRaw = dataString
                         intent.data = null
                     }
@@ -305,7 +310,9 @@ class MainActivity : ComponentActivity() {
             if (!shared.isNullOrBlank()) {
                 when {
                     shared.contains("#share=") -> incomingShareText = shared
-                    shared.contains("/invite/") || shared.startsWith("com.forge.workout://invite") -> {
+                    shared.startsWith("com.forge.workout://invite") ||
+                        shared.contains("/invite") ||
+                        InviteTokenParser.extractToken(shared) != null -> {
                         pendingInviteRaw = shared
                     }
                 }

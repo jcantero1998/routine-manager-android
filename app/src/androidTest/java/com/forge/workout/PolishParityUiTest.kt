@@ -50,7 +50,7 @@ class PolishParityUiTest {
             enCtx = c.localizedContext(AppLanguage.EN)
         }
         composeRule.waitUntil(5_000) {
-            composeRule.onAllNodesWithText(str(R.string.nav_home), ignoreCase = true)
+            composeRule.onAllNodesWithText(str(R.string.onboarding_welcome_title))
                 .fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.waitForIdle()
@@ -66,6 +66,13 @@ class PolishParityUiTest {
 
     @Test
     fun settings_searchPalettePresetsAndHelpNavigationWork() {
+        // Closing the auto-opened Setup Wizard persists onboardingCompleted = true and reveals Home
+        composeRule.onNode(hasContentDescription(str(R.string.common_close))).performClick()
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodes(hasContentDescription(str(R.string.home_settings_desc)))
+                .fetchSemanticsNodes().isNotEmpty() &&
+                runBlocking { app.container.settingsRepository.getSettings().onboardingCompleted }
+        }
         composeRule.onNode(hasContentDescription(str(R.string.home_settings_desc))).performClick()
         composeRule.waitUntil(3_000) {
             composeRule.onAllNodesWithText(str(R.string.settings_title)).fetchSemanticsNodes().isNotEmpty()
@@ -93,11 +100,7 @@ class PolishParityUiTest {
 
     @Test
     fun onboardingWizard_createsStarterExercisesAndRoutine_andRoutineBulkArchiveUndoWorks() {
-        // From empty Today card, open Onboarding wizard
-        composeRule.onNodeWithText(str(R.string.onboarding_open_from_home)).performScrollTo().performClick()
-        composeRule.waitUntil(3_000) {
-            composeRule.onAllNodesWithText(str(R.string.onboarding_welcome_title)).fetchSemanticsNodes().isNotEmpty()
-        }
+        // Setup Wizard is opened automatically on clean/reset state
         composeRule.onNodeWithText(str(R.string.onboarding_start_wizard)).performClick()
         composeRule.waitUntil(3_000) {
             composeRule.onAllNodesWithText(str(R.string.onboarding_step1_title)).fetchSemanticsNodes().isNotEmpty()
@@ -142,11 +145,6 @@ class PolishParityUiTest {
 
     @Test
     fun onboardingTemplates_appliesProgramAndExitsWizardToRoutines() {
-        composeRule.onNodeWithText(str(R.string.onboarding_open_from_home)).performScrollTo().performClick()
-        composeRule.waitUntil(3_000) {
-            composeRule.onAllNodesWithText(str(R.string.onboarding_welcome_title)).fetchSemanticsNodes().isNotEmpty()
-        }
-
         composeRule.onNodeWithText(str(R.string.routines_browse_templates)).performScrollTo().performClick()
         composeRule.waitUntil(3_000) {
             composeRule.onAllNodesWithText(str(R.string.tpl_ppl_6_name)).fetchSemanticsNodes().isNotEmpty()

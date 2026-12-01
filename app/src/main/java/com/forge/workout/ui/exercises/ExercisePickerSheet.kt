@@ -50,6 +50,7 @@ import com.forge.workout.R
 import com.forge.workout.domain.model.Exercise
 import com.forge.workout.domain.model.MuscleGroup
 import com.forge.workout.domain.util.UnitConverter
+import com.forge.workout.ui.components.ForgeEmptyBlock
 import com.forge.workout.ui.components.ForgeHairline
 import com.forge.workout.ui.components.ForgePrimaryButton
 import com.forge.workout.ui.components.ForgeSearchBar
@@ -79,15 +80,20 @@ fun ExercisePickerSheet(
     val context = LocalContext.current
     val locale = LocalAppLocale.current
     val availableMuscles = remember(exercises, locale) {
-        exercises.flatMap { it.muscleGroups }.distinct().sortedBy {
-            context.getString(it.labelResId()).lowercase(locale)
-        }
+        exercises
+            .flatMap { ex ->
+                ex.muscleGroups.flatMap { m ->
+                    if (m.isSubMuscle) listOf(m.broadGroup, m) else listOf(m)
+                }
+            }
+            .distinct()
+            .sortedBy { context.getString(it.labelResId()).lowercase(locale) }
     }
 
     val filtered = remember(exercises, query, selectedMuscle) {
         exercises.filter { ex ->
             val qOk = UnitConverter.matchesSearch(ex.name, query)
-            val mOk = selectedMuscle == null || selectedMuscle in ex.muscleGroups
+            val mOk = selectedMuscle == null || ex.muscleGroups.any { it.matchesFilter(selectedMuscle!!) }
             qOk && mOk
         }.sortedWith(
             compareByDescending<Exercise> { it.id in suggestedIds }
@@ -113,7 +119,14 @@ fun ExercisePickerSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(text = title, style = MaterialTheme.typography.titleLarge, color = c.inkPrimary)
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = c.inkPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (onCreateNewExercise != null) {
                         TextButton(onClick = onCreateNewExercise) {
@@ -164,89 +177,114 @@ fun ExercisePickerSheet(
 
             Spacer(Modifier.height(8.dp))
 
-            LazyColumn(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
-                contentPadding = PaddingValues(vertical = 4.dp),
-            ) {
-                itemsIndexed(filtered, key = { _, ex -> ex.id }) { idx, ex ->
-                    val isSelected = ex.id in selectedIds
-                    val isSuggested = ex.id in suggestedIds
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                if (multiSelect) {
-                                    selectedIds = if (isSelected) selectedIds - ex.id else selectedIds + ex.id
-                                } else {
-                                    onConfirmSelection(listOf(ex))
-                                }
+            if (filtered.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    ForgeEmptyBlock(
+                        title = stringResource(R.string.exercises_not_found_title),
+                        description = stringResource(R.string.exercises_not_found_desc),
+                        primaryActionLabel = if (query.isNotEmpty() || selectedMuscle != null) stringResource(R.string.exercises_clear_filters) else null,
+                        onPrimaryAction = if (query.isNotEmpty() || selectedMuscle != null) {
+                            {
+                                query = ""
+                                selectedMuscle = null
                             }
-                            .padding(vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                Text(
-                                    text = ex.name,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Medium,
-                                    color = c.inkPrimary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f, fill = false),
-                                )
-                                if (isSuggested) {
+                        } else {
+                            null
+                        },
+                    )
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    contentPadding = PaddingValues(vertical = 4.dp),
+                ) {
+                    itemsIndexed(filtered, key = { _, ex -> ex.id }) { idx, ex ->
+                        val isSelected = ex.id in selectedIds
+                        val isSuggested = ex.id in suggestedIds
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    if (multiSelect) {
+                                        selectedIds = if (isSelected) selectedIds - ex.id else selectedIds + ex.id
+                                    } else {
+                                        onConfirmSelection(listOf(ex))
+                                    }
+                                }
+                                .padding(vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
                                     Text(
-                                        text = stringResource(R.string.ex_picker_alternative_badge),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = c.accent,
+                                        text = ex.name,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Medium,
+                                        color = c.inkPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f, fill = false),
+                                    )
+                                    if (isSuggested) {
+                                        Text(
+                                            text = stringResource(R.string.ex_picker_alternative_badge),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = c.accent,
+                                        )
+                                    }
+                                }
+                                val sub = buildList {
+                                    if (ex.muscleGroups.isNotEmpty()) {
+                                        add(ex.muscleGroups.take(2).map { it.localizedLabel() }.joinToString(", "))
+                                    }
+                                    if (ex.equipment.isNotEmpty()) add(ex.equipment.first().localizedLabel())
+                                }.joinToString(" · ")
+                                if (sub.isNotEmpty()) {
+                                    Spacer(Modifier.height(2.dp))
+                                    Text(
+                                        text = sub,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = c.inkSecondary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
                                     )
                                 }
                             }
-                            val sub = buildList {
-                                if (ex.muscleGroups.isNotEmpty()) {
-                                    add(ex.muscleGroups.take(2).map { it.localizedLabel() }.joinToString(", "))
-                                }
-                                if (ex.equipment.isNotEmpty()) add(ex.equipment.first().localizedLabel())
-                            }.joinToString(" · ")
-                            if (sub.isNotEmpty()) {
-                                Spacer(Modifier.height(2.dp))
-                                Text(
-                                    text = sub,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = c.inkSecondary,
-                                )
-                            }
-                        }
 
-                        if (multiSelect) {
-                            Spacer(Modifier.width(12.dp))
-                            Box(
-                                modifier = Modifier
-                                    .size(26.dp)
-                                    .clip(CircleShape)
-                                    .background(if (isSelected) c.accent else c.surfaceSubtle),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                if (isSelected) {
-                                    Icon(
-                                        imageVector = Icons.Default.Check,
-                                        contentDescription = null,
-                                        tint = c.onAccent,
-                                        modifier = Modifier.size(16.dp),
-                                    )
+                            if (multiSelect) {
+                                Spacer(Modifier.width(12.dp))
+                                Box(
+                                    modifier = Modifier
+                                        .size(26.dp)
+                                        .clip(CircleShape)
+                                        .background(if (isSelected) c.accent else c.surfaceSubtle),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    if (isSelected) {
+                                        Icon(
+                                            imageVector = Icons.Default.Check,
+                                            contentDescription = null,
+                                            tint = c.onAccent,
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                    }
                                 }
                             }
                         }
+                        if (idx < filtered.lastIndex) ForgeHairline()
                     }
-                    if (idx < filtered.lastIndex) ForgeHairline()
                 }
             }
 

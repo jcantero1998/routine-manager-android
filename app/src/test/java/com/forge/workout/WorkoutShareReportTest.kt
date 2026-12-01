@@ -175,4 +175,53 @@ class WorkoutShareReportTest {
         assertEquals("-2 kg", computeBodyweightDeltaText(lost, WeightUnit.KG))
         assertEquals("-4.4 lb", computeBodyweightDeltaText(lost, WeightUnit.LB))
     }
+
+    @Test
+    fun `formatLoggedSetSummary formats split L R sets cleanly for equal asymmetric and bodyweight loads`() {
+        val equalWeight = LoggedSet(
+            id = "s1",
+            sessionEntryId = "e1",
+            position = 0,
+            weightKg = 12.5,
+            reps = 11,
+            rightWeightKg = 12.5,
+            rightReps = 12,
+        )
+        assertEquals(
+            "12.5 kg × L11 / R12",
+            com.forge.workout.ui.workout.formatLoggedSetSummary(equalWeight, WeightUnit.KG),
+        )
+        assertEquals(
+            "12.5 kg × I11 / D12",
+            com.forge.workout.ui.workout.formatLoggedSetSummary(equalWeight, WeightUnit.KG, leftCode = "I", rightCode = "D"),
+        )
+
+        val asymmetric = LoggedSet(
+            id = "s2",
+            sessionEntryId = "e1",
+            position = 1,
+            weightKg = 12.5,
+            reps = 11,
+            rightWeightKg = 10.0,
+            rightReps = 12,
+        )
+        assertEquals(
+            "L 12.5 kg × 11 · R 10 kg × 12",
+            com.forge.workout.ui.workout.formatLoggedSetSummary(asymmetric, WeightUnit.KG),
+        )
+
+        val bodyweight = LoggedSet(
+            id = "s3",
+            sessionEntryId = "e1",
+            position = 2,
+            weightKg = null,
+            reps = 11,
+            rightWeightKg = null,
+            rightReps = 12,
+        )
+        assertEquals(
+            "L11 / R12 reps",
+            com.forge.workout.ui.workout.formatLoggedSetSummary(bodyweight, WeightUnit.KG),
+        )
+    }
 }

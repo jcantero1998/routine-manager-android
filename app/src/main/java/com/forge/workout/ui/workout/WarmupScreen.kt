@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
@@ -28,15 +30,21 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.forge.workout.R
 import com.forge.workout.di.AppContainer
 import com.forge.workout.domain.util.UnitConverter
+import com.forge.workout.ui.components.ForgeConfirmDialog
 import com.forge.workout.ui.components.ForgeHairline
 import com.forge.workout.ui.components.ForgePrimaryButton
 import com.forge.workout.ui.components.ForgeSurface
@@ -57,6 +65,7 @@ import kotlinx.coroutines.withContext
 fun WarmupScreen(
     container: AppContainer,
     onContinueToWorkout: () -> Unit,
+    onCancelWorkout: () -> Unit = onContinueToWorkout,
 ) {
     val active by container.workoutRepository.observeActiveSession()
         .collectAsStateWithLifecycle(initialValue = null)
@@ -66,9 +75,12 @@ fun WarmupScreen(
     val scope = rememberCoroutineScope()
     val c = ForgeThemeTokens.colors
 
-    val startTime = remember { System.currentTimeMillis() }
-    var nowMs by remember { mutableLongStateOf(startTime) }
-    var notes by remember { mutableStateOf("") }
+    val haptics = LocalHapticFeedback.current
+    val startTime = rememberSaveable { System.currentTimeMillis() }
+    var nowMs by rememberSaveable { mutableLongStateOf(startTime) }
+    var notes by rememberSaveable { mutableStateOf("") }
+    var showCancelConfirm by rememberSaveable { mutableStateOf(false) }
+    var isSubmitting by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         while (true) {
@@ -78,6 +90,7 @@ fun WarmupScreen(
     }
 
     val elapsedMs = (nowMs - startTime).coerceAtLeast(0L)
+    val canCancelSession = (active?.totalCompletedSets ?: 0) == 0
     val quickTags = listOf(
         stringResource(R.string.warmup_tag_mobility),
         stringResource(R.string.warmup_tag_cardio),
@@ -85,22 +98,41 @@ fun WarmupScreen(
         stringResource(R.string.warmup_tag_foam_roll),
     )
     val skipAndOpenWorkout: () -> Unit = {
-        val sessionId = active?.session?.id
-        scope.launch {
-            if (sessionId != null) {
-                container.workoutEngine.skipWarmup(sessionId)
-            }
-            withContext(Dispatchers.Main.immediate) {
-                onContinueToWorkout()
+        if (!isSubmitting) {
+            isSubmitting = true
+            val sessionId = active?.session?.id
+            scope.launch {
+                try {
+                    if (sessionId != null) {
+                        container.workoutEngine.skipWarmup(sessionId)
+                    }
+                    withContext(Dispatchers.Main.immediate) {
+                        onContinueToWorkout()
+                    }
+                } finally {
+                    isSubmitting = false
+                }
             }
         }
     }
+    val handleBack: () -> Unit = {
+        if (canCancelSession) {
+            showCancelConfirm = true
+        } else {
+            skipAndOpenWorkout()
+        }
+    }
 
-    BackHandler(onBack = skipAndOpenWorkout)
+    BackHandler(onBack = handleBack)
 
     Scaffold(
         containerColor = c.canvas,
-        topBar = { ForgeTopBar(title = stringResource(R.string.warmup_title)) },
+        topBar = {
+            ForgeTopBar(
+                title = stringResource(R.string.warmup_title),
+                onBack = handleBack,
+            )
+        },
         bottomBar = {
             Column(
                 modifier = Modifier
@@ -118,14 +150,21 @@ fun WarmupScreen(
                     ForgePrimaryButton(
                         text = stringResource(R.string.warmup_start_lifting),
                         icon = Icons.Default.PlayArrow,
+                        loading = isSubmitting,
                         onClick = {
+                            if (isSubmitting) return@ForgePrimaryButton
+                            isSubmitting = true
                             val sessionId = active?.session?.id
                             scope.launch {
-                                if (sessionId != null) {
-                                    container.workoutEngine.recordWarmup(sessionId, elapsedMs, notes)
-                                }
-                                withContext(Dispatchers.Main.immediate) {
-                                    onContinueToWorkout()
+                                try {
+                                    if (sessionId != null) {
+                                        container.workoutEngine.recordWarmup(sessionId, elapsedMs, notes)
+                                    }
+                                    withContext(Dispatchers.Main.immediate) {
+                                        onContinueToWorkout()
+                                    }
+                                } finally {
+                                    isSubmitting = false
                                 }
                             }
                         },
@@ -133,6 +172,7 @@ fun WarmupScreen(
                     )
                     ForgeTonalButton(
                         text = stringResource(R.string.warmup_skip),
+                        enabled = !isSubmitting,
                         onClick = skipAndOpenWorkout,
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -170,6 +210,8 @@ fun WarmupScreen(
                         text = active?.session?.routineNameSnapshot?.ifBlank { emptyWorkoutLabel } ?: stringResource(R.string.warmup_session_fallback),
                         style = MaterialTheme.typography.bodyMedium,
                         color = c.inkSecondary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -182,12 +224,19 @@ fun WarmupScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     quickTags.forEach { tag ->
+                        val hasTag = notes.lineSequence().any { it.trim().equals(tag, ignoreCase = true) }
                         ForgeTonalChip(
                             label = tag,
-                            selected = notes.contains(tag, ignoreCase = true),
+                            selected = hasTag,
                             onClick = {
-                                if (!notes.contains(tag, ignoreCase = true)) {
-                                    notes = if (notes.isBlank()) tag else "$notes\n$tag"
+                                if (settings.vibrationEnabled) {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                                val lines = notes.lines().map { it.trim() }.filter { it.isNotEmpty() }
+                                notes = if (hasTag) {
+                                    lines.filterNot { it.equals(tag, ignoreCase = true) }.joinToString("\n")
+                                } else {
+                                    (lines + tag).joinToString("\n")
                                 }
                             },
                         )
@@ -200,11 +249,34 @@ fun WarmupScreen(
                     label = { Text(stringResource(R.string.warmup_notes_label)) },
                     minLines = 3,
                     maxLines = 6,
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     shape = RoundedCornerShape(14.dp),
                     colors = forgeFieldColors(),
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
         }
+    }
+
+    if (showCancelConfirm) {
+        ForgeConfirmDialog(
+            title = stringResource(R.string.warmup_cancel_title),
+            message = stringResource(R.string.warmup_cancel_desc),
+            confirmLabel = stringResource(R.string.common_discard),
+            isDestructive = true,
+            onConfirm = {
+                showCancelConfirm = false
+                val sessionId = active?.session?.id
+                scope.launch {
+                    if (sessionId != null) {
+                        container.workoutEngine.discardWorkout(sessionId)
+                    }
+                    withContext(Dispatchers.Main.immediate) {
+                        onCancelWorkout()
+                    }
+                }
+            },
+            onDismiss = { showCancelConfirm = false },
+        )
     }
 }

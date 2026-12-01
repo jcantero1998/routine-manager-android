@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.view.WindowManager
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -21,8 +22,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -34,6 +37,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CenterAlignedTopAppBar
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -48,8 +52,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextFieldColors
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,9 +63,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -150,13 +161,15 @@ fun ForgePrimaryButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    loading: Boolean = false,
     icon: ImageVector? = null,
     containerColor: Color = ForgeThemeTokens.colors.inkPrimary,
     contentColor: Color = ForgeThemeTokens.colors.canvas,
 ) {
+    val effectiveEnabled = enabled && !loading
     Button(
         onClick = onClick,
-        enabled = enabled,
+        enabled = effectiveEnabled,
         modifier = modifier.heightIn(min = 54.dp),
         shape = RoundedCornerShape(percent = 50),
         colors = ButtonDefaults.buttonColors(
@@ -168,7 +181,14 @@ fun ForgePrimaryButton(
         elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp),
         contentPadding = PaddingValues(horizontal = 24.dp, vertical = 14.dp),
     ) {
-        if (icon != null) {
+        if (loading) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(18.dp),
+                strokeWidth = 2.dp,
+                color = ForgeThemeTokens.colors.inkMuted,
+            )
+            Spacer(Modifier.width(8.dp))
+        } else if (icon != null) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
@@ -191,12 +211,14 @@ fun ForgeAccentButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    loading: Boolean = false,
     icon: ImageVector? = null,
 ) {
     val c = ForgeThemeTokens.colors
+    val effectiveEnabled = enabled && !loading
     Button(
         onClick = onClick,
-        enabled = enabled,
+        enabled = effectiveEnabled,
         modifier = modifier.heightIn(min = 54.dp),
         shape = RoundedCornerShape(percent = 50),
         colors = ButtonDefaults.buttonColors(
@@ -208,7 +230,14 @@ fun ForgeAccentButton(
         elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp),
         contentPadding = PaddingValues(horizontal = 24.dp, vertical = 14.dp),
     ) {
-        if (icon != null) {
+        if (loading) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(18.dp),
+                strokeWidth = 2.dp,
+                color = c.inkMuted,
+            )
+            Spacer(Modifier.width(8.dp))
+        } else if (icon != null) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
@@ -232,23 +261,40 @@ fun ForgeTonalButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    loading: Boolean = false,
     icon: ImageVector? = null,
+    leadingContent: (@Composable () -> Unit)? = null,
     containerColor: Color = ForgeThemeTokens.colors.surfaceSubtle,
     contentColor: Color = ForgeThemeTokens.colors.inkPrimary,
+    textStyle: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.labelLarge,
 ) {
+    val c = ForgeThemeTokens.colors
+    val effectiveEnabled = enabled && !loading
     Button(
         onClick = onClick,
-        enabled = enabled,
+        enabled = effectiveEnabled,
         modifier = modifier.heightIn(min = 48.dp),
         shape = RoundedCornerShape(percent = 50),
         colors = ButtonDefaults.buttonColors(
             containerColor = containerColor,
             contentColor = contentColor,
+            disabledContainerColor = c.surfaceSubtle,
+            disabledContentColor = c.inkMuted,
         ),
         elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp),
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
     ) {
-        if (icon != null) {
+        if (loading) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(18.dp),
+                strokeWidth = 2.dp,
+                color = c.inkMuted,
+            )
+            Spacer(Modifier.width(8.dp))
+        } else if (leadingContent != null) {
+            leadingContent()
+            Spacer(Modifier.width(8.dp))
+        } else if (icon != null) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
@@ -258,7 +304,7 @@ fun ForgeTonalButton(
         }
         Text(
             text = text,
-            style = MaterialTheme.typography.labelLarge,
+            style = textStyle,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -273,6 +319,7 @@ fun ForgeSearchBar(
     modifier: Modifier = Modifier,
 ) {
     val c = ForgeThemeTokens.colors
+    val focusManager = LocalFocusManager.current
     OutlinedTextField(
         value = query,
         onValueChange = onQueryChange,
@@ -305,6 +352,10 @@ fun ForgeSearchBar(
             }
         },
         singleLine = true,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(
+            onSearch = { focusManager.clearFocus() },
+        ),
         shape = RoundedCornerShape(16.dp),
         colors = OutlinedTextFieldDefaults.colors(
             focusedContainerColor = c.surfaceSubtle,
@@ -389,6 +440,7 @@ fun ForgeSegmentedControl(
     modifier: Modifier = Modifier,
 ) {
     val c = ForgeThemeTokens.colors
+    val haptics = LocalHapticFeedback.current
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(percent = 50),
@@ -402,15 +454,30 @@ fun ForgeSegmentedControl(
         ) {
             options.forEachIndexed { idx, label ->
                 val selected = idx == selectedIndex
+                val bgColor by animateColorAsState(
+                    targetValue = if (selected) c.surfaceSheet else Color.Transparent,
+                    label = "segment_bg",
+                )
+                val labelColor by animateColorAsState(
+                    targetValue = if (selected) c.inkPrimary else c.inkSecondary,
+                    label = "segment_fg",
+                )
                 Box(
                     modifier = Modifier
                         .weight(1f)
                         .clip(RoundedCornerShape(percent = 50))
-                        .background(if (selected) c.surfaceSheet else Color.Transparent)
-                        .clickable(
+                        .background(bgColor)
+                        .selectable(
+                            selected = selected,
+                            role = Role.Tab,
                             interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = { onSelect(idx) },
+                            indication = ripple(bounded = true, color = c.accent),
+                            onClick = {
+                                if (!selected) {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onSelect(idx)
+                                }
+                            },
                         )
                         .padding(vertical = 10.dp),
                     contentAlignment = Alignment.Center,
@@ -419,7 +486,7 @@ fun ForgeSegmentedControl(
                         text = label,
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                        color = if (selected) c.inkPrimary else c.inkSecondary,
+                        color = labelColor,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -435,22 +502,36 @@ fun ForgeTonalChip(
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     val c = ForgeThemeTokens.colors
+    val haptics = LocalHapticFeedback.current
     Surface(
         modifier = modifier
             .clip(RoundedCornerShape(percent = 50))
-            .clickable(onClick = onClick),
+            .clickable(enabled = enabled, role = Role.Button) {
+                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onClick()
+            },
         shape = RoundedCornerShape(percent = 50),
-        color = if (selected) c.accentTint else c.surfaceSubtle,
+        color = when {
+            !enabled -> c.surfaceSubtle.copy(alpha = 0.6f)
+            selected -> c.accentTint
+            else -> c.surfaceSubtle
+        },
         border = null,
     ) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-            color = if (selected) c.onAccentTint else c.inkSecondary,
+            color = when {
+                !enabled -> c.inkMuted
+                selected -> c.onAccentTint
+                else -> c.inkSecondary
+            },
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
         )
     }
@@ -466,6 +547,8 @@ fun ForgeEmptyBlock(
     onPrimaryAction: (() -> Unit)? = null,
     secondaryActionLabel: String? = null,
     onSecondaryAction: (() -> Unit)? = null,
+    iconContainerColor: Color = ForgeThemeTokens.colors.surfaceSubtle,
+    iconTint: Color = ForgeThemeTokens.colors.inkSecondary,
 ) {
     val c = ForgeThemeTokens.colors
     Column(
@@ -479,13 +562,13 @@ fun ForgeEmptyBlock(
                 modifier = Modifier
                     .size(52.dp)
                     .clip(CircleShape)
-                    .background(c.surfaceSubtle),
+                    .background(iconContainerColor),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = c.inkSecondary,
+                    tint = iconTint,
                     modifier = Modifier.size(24.dp),
                 )
             }
@@ -616,6 +699,8 @@ fun ForgeNumericStepper(
     suffix: String = "",
 ) {
     val c = ForgeThemeTokens.colors
+    val focusManager = LocalFocusManager.current
+    val haptics = LocalHapticFeedback.current
     Column(modifier = modifier) {
         Text(
             text = label,
@@ -632,7 +717,10 @@ fun ForgeNumericStepper(
                     .size(48.dp)
                     .clip(CircleShape)
                     .background(c.surfaceSubtle)
-                    .clickable { onStep(-1) },
+                    .clickable {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onStep(-1)
+                    },
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -648,7 +736,13 @@ fun ForgeNumericStepper(
                 onValueChange = onValueTextChange,
                 singleLine = true,
                 textStyle = ForgeNumericStyles.metricMedium.copy(textAlign = TextAlign.Center),
-                keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = keyboardType,
+                    imeAction = ImeAction.Done,
+                ),
+                keyboardActions = KeyboardActions(
+                    onDone = { focusManager.clearFocus() },
+                ),
                 suffix = if (suffix.isNotEmpty()) {
                     {
                         Text(
@@ -670,7 +764,10 @@ fun ForgeNumericStepper(
                     .size(48.dp)
                     .clip(CircleShape)
                     .background(c.surfaceSubtle)
-                    .clickable { onStep(1) },
+                    .clickable {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onStep(1)
+                    },
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(

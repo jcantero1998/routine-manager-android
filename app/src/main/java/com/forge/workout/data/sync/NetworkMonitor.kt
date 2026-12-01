@@ -68,6 +68,12 @@ class NetworkMonitor(context: Context) {
         }
     }
 
+    fun refreshOnline(): Boolean {
+        val online = checkCurrentlyOnline()
+        _isOnline.value = online
+        return online
+    }
+
     private fun checkCurrentlyOnline(): Boolean {
         val network = runCatching { connectivityManager.activeNetwork }.getOrNull() ?: return false
         val caps = runCatching { connectivityManager.getNetworkCapabilities(network) }.getOrNull() ?: return false

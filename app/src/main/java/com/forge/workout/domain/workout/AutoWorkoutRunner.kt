@@ -38,6 +38,8 @@ data class AutoRunnerUiState(
     val remainingSeconds: Int = 0,
     val totalSeconds: Int = 0,
     val nextUpLabel: String = "",
+    val hasPrevSet: Boolean = true,
+    val hasNextSet: Boolean = true,
 )
 
 class AutoWorkoutRunner(
@@ -176,6 +178,9 @@ class AutoWorkoutRunner(
 
             val entry = targetRef.entryWithSets.entry
             val set = targetRef.set
+            val flatIdx = flat.indexOfFirst { it.set.id == set.id }
+            val hasPrevSet = flatIdx > 0
+            val hasNextSet = flatIdx >= 0 && flatIdx < flat.lastIndex
             val targetLabel = formatTargetSpeechAndLabel(set, entry.exerciseKindSnapshot, settings, es)
             val useHalf = entry.unilateralSnapshot && settings.unilateralHalfSets
             val sideText = when {
@@ -203,6 +208,8 @@ class AutoWorkoutRunner(
                     remainingSeconds = prepSec,
                     totalSeconds = prepSec,
                     nextUpLabel = nextLabel,
+                    hasPrevSet = hasPrevSet,
+                    hasNextSet = hasNextSet,
                 )
                 if (settings.autoVoiceCues) {
                     voiceCuePlayer.speak(
@@ -244,6 +251,8 @@ class AutoWorkoutRunner(
                 remainingSeconds = workSec,
                 totalSeconds = workSec,
                 nextUpLabel = nextLabel,
+                hasPrevSet = hasPrevSet,
+                hasNextSet = hasNextSet,
             )
             alertPlayer.playWarningCue(settings.soundEnabled, settings.vibrationEnabled)
             if (settings.autoVoiceCues) {
@@ -307,6 +316,8 @@ class AutoWorkoutRunner(
                     remainingSeconds = restSec,
                     totalSeconds = restSec,
                     nextUpLabel = nextLabel,
+                    hasPrevSet = hasPrevSet,
+                    hasNextSet = hasNextSet,
                 )
                 if (settings.autoVoiceCues) {
                     voiceCuePlayer.speak(

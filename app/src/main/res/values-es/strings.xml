@@ -31,6 +31,7 @@
     <string name="common_saving">Guardando…</string>
     <string name="common_done">Hecho</string>
     <string name="common_delete">Eliminar</string>
+    <string name="common_discard">Descartar</string>
     <string name="common_remove">Quitar</string>
     <string name="common_edit">Editar</string>
     <string name="common_duplicate">Duplicar</string>
@@ -82,7 +83,12 @@
     <string name="common_bar_plus_short">+%1$s barra</string>
     <string name="common_rir_value">RIR %1$s</string>
     <string name="common_rpe_value">RPE %1$s</string>
+    <string name="common_pr_badge">PR</string>
+    <string name="common_reps_short">reps</string>
     <string name="common_skipped">Saltada</string>
+    <string name="common_copy">Copiar</string>
+    <string name="common_copied">Copiado</string>
+    <string name="common_retry">Reintentar</string>
 
     <!-- Plurals -->
     <plurals name="plural_exercises">
@@ -93,6 +99,7 @@
         <item quantity="one">%1$d serie</item>
         <item quantity="other">%1$d series</item>
     </plurals>
+    <string name="plural_sets_decimal">%1$s series</string>
     <plurals name="plural_sessions">
         <item quantity="one">%1$d sesión</item>
         <item quantity="other">%1$d sesiones</item>
@@ -100,6 +107,10 @@
     <plurals name="plural_weeks">
         <item quantity="one">%1$d semana</item>
         <item quantity="other">%1$d semanas</item>
+    </plurals>
+    <plurals name="plural_active_days">
+        <item quantity="one">%1$d día activo</item>
+        <item quantity="other">%1$d días activos</item>
     </plurals>
 
     <!-- Navigation Tabs -->
@@ -187,6 +198,23 @@
     <string name="muscle_cardio">Cardio</string>
     <string name="muscle_full_body">Cuerpo completo</string>
     <string name="muscle_other">Otro</string>
+    <string name="muscle_upper_chest">Pecho superior</string>
+    <string name="muscle_lats">Dorsal</string>
+    <string name="muscle_upper_back">Espalda alta</string>
+    <string name="muscle_traps">Trapecio</string>
+    <string name="muscle_lower_back">Lumbar</string>
+    <string name="muscle_front_delts">Deltoide anterior</string>
+    <string name="muscle_side_delts">Deltoide lateral</string>
+    <string name="muscle_rear_delts">Deltoide posterior</string>
+    <string name="muscle_adductors">Aductores</string>
+    <string name="muscle_abductors">Abductores</string>
+    <string name="muscle_abs">Abdominales</string>
+    <string name="muscle_obliques">Oblicuos</string>
+    <string name="exercises_specific_muscles_toggle">Músculos específicos</string>
+    <string name="exercises_specific_muscles_hint">Dorsal, Deltoide lateral, Pecho superior…</string>
+    <string name="exercises_primary_muscle_hint">Primero = principal (1,0 serie), resto = secundarios (0,5 serie)</string>
+    <string name="progress_muscle_view_detailed">Detallado</string>
+    <string name="progress_muscle_view_grouped">Agrupado</string>
 
     <string name="equipment_barbell">Barra</string>
     <string name="equipment_dumbbell">Mancuernas</string>
@@ -299,6 +327,7 @@
     <string name="home_last_workout_section">Último entreno</string>
     <string name="home_done_today_badge">COMPLETADO HOY</string>
     <string name="home_trained_today_next_badge">ENTRENADO HOY · SIGUIENTE</string>
+    <string name="home_train_again">Entrenar de nuevo</string>
     <string name="home_last_done_today">Última vez hoy</string>
     <string name="home_last_done_yesterday">Última vez ayer</string>
     <string name="home_last_done_days_ago">Última vez hace %1$d días</string>
@@ -319,6 +348,8 @@
     <string name="settings_available_plates">Discos disponibles (%1$s)</string>
     <string name="settings_section_workout_rest">Entreno y descanso</string>
     <string name="settings_default_rest">Descanso por defecto</string>
+    <string name="settings_warmup_rest">Descanso en calentamiento</string>
+    <string name="settings_warmup_rest_same">Igual que trabajo</string>
     <string name="settings_pre_finish_cue">Aviso antes de acabar</string>
     <string name="settings_auto_rest_title">Auto-iniciar descanso</string>
     <string name="settings_auto_rest_sub">Empieza la cuenta atrás automáticamente al marcar una serie</string>
@@ -442,6 +473,7 @@
     <string name="ex_detail_per_side">Peso por lado</string>
     <string name="ex_detail_total_weight">Peso total</string>
     <string name="ex_detail_bar_added"> · +%1$s barra</string>
+    <string name="ex_detail_bar_included"> · Incluye barra de %1$s</string>
     <string name="ex_detail_set_line">Serie %1$d: %2$s</string>
     <string name="ex_detail_instructions">Instrucciones y notas</string>
     <string name="ex_detail_alternatives">Alternativas</string>
@@ -524,7 +556,7 @@
     <string name="routines_delete_title">¿Eliminar rutina?</string>
     <string name="routines_delete_msg_short">¿Eliminar \"%1$s\"? Tus entrenos pasados seguirán intactos.</string>
     <string name="routines_delete_msg_detail">¿Eliminar \"%1$s\"? Los entrenos históricos con esta rutina seguirán intactos.</string>
-    <string name="routines_share_paste_label">Pega el enlace #share= o código de SetCounter</string>
+    <string name="routines_share_paste_label">Pega el enlace #share= o código de rutina</string>
     <string name="routines_share_ready">Lista: \"%1$s\" · %2$d ejercicios (%3$d nuevos, %4$d reutilizados)</string>
     <string name="routines_share_invalid">Pega un enlace o código #share= válido de rutina.</string>
     <string name="routines_import_btn">Importar</string>
@@ -918,7 +950,7 @@
     <string name="progress_stat_workouts">ENTRENOS</string>
     <string name="progress_stat_streak">RACHA</string>
     <string name="progress_stat_best_streak">MEJOR RACHA</string>
-    <string name="progress_month_summary">%1$d sesiones · %2$d días activos · %3$s</string>
+    <string name="progress_month_summary">%1$s · %2$s · %3$s</string>
     <string name="progress_trends_empty_title">Sin tendencias aún</string>
     <string name="progress_trends_empty_desc">Completa entrenos para desbloquear mapas de constancia, récords y gráficas.</string>
     <string name="progress_muscle_focus">Foco muscular · Últimos 30d</string>
@@ -1033,6 +1065,17 @@
     <string name="workout_discard_short">Descartar</string>
     <string name="workout_set_n_type">Serie %1$d · %2$s</string>
     <string name="workout_completed_desc">Completada</string>
+    <string name="workout_split_lr_toggle">I / D</string>
+    <string name="workout_split_lr_toggle_desc">Registrar lado izquierdo y derecho por separado</string>
+    <string name="workout_split_lr_switch_label">Izquierda / Derecha independiente</string>
+    <string name="workout_side_left_short">I</string>
+    <string name="workout_side_right_short">D</string>
+    <string name="workout_side_left_label">Izquierda</string>
+    <string name="workout_side_right_label">Derecha</string>
+    <string name="ses_detail_left_weight_unit">Peso I (%1$s)</string>
+    <string name="ses_detail_right_weight_unit">Peso D (%1$s)</string>
+    <string name="ses_detail_left_reps">Reps I</string>
+    <string name="ses_detail_right_reps">Reps D</string>
     <string name="workout_prev_prefix">Ant. %1$s</string>
     <string name="workout_goal_prefix">Obj. %1$s</string>
     <string name="workout_stop_use_timer">Parar y usar %1$s</string>
@@ -1061,7 +1104,7 @@
     <!-- Fase 2: Cuenta, Autenticación y Sincronización en la nube -->
     <string name="settings_section_account">Cuenta y sincronización</string>
     <string name="settings_account_signed_out_title">Sincronización en la nube</string>
-    <string name="settings_account_signed_out_subtitle">Inicia sesión para sincronizar rutinas, entrenos y medidas con SetCounter web.</string>
+    <string name="settings_account_signed_out_subtitle">Inicia sesión para sincronizar rutinas, entrenos y medidas entre dispositivos.</string>
     <string name="settings_account_signed_in_subtitle">Sesión iniciada como %1$s</string>
     <string name="settings_account_open">Gestionar cuenta</string>
     <string name="settings_account_sign_in">Iniciar sesión</string>
@@ -1073,7 +1116,7 @@
 
     <string name="account_title">Cuenta y sincronización</string>
     <string name="account_signed_out_headline">Sincroniza tu entrenamiento</string>
-    <string name="account_signed_out_body" formatted="false">Routine Manager funciona 100% sin conexión por defecto. Inicia sesión con tu cuenta de SetCounter para guardar copias en la nube y sincronizar con la web.</string>
+    <string name="account_signed_out_body" formatted="false">Routine Manager funciona 100% sin conexión por defecto. Inicia sesión con tu cuenta de Routine Manager para guardar copias en la nube y sincronizar entre dispositivos.</string>
     <string name="account_sign_in_cta">Iniciar sesión</string>
     <string name="account_sign_up_cta">Crear cuenta</string>
     <string name="account_offline_assurance">Tus entrenamientos y rutinas locales permanecen en este dispositivo incluso si cierras sesión.</string>
@@ -1099,7 +1142,7 @@
     <string name="account_reupload_confirm_title">¿Resubir todos los datos locales?</string>
     <string name="account_reupload_confirm_message">Esto volverá a poner en cola todos los ejercicios, rutinas, sesiones, medidas y mesociclos locales para subirlos a tu cuenta.</string>
     <string name="account_reupload_started">Datos locales en cola de subida</string>
-    <string name="account_conflicts_section">Conflictos y errores de sync</string>
+    <string name="account_conflicts_section">Conflictos y errores de sincronización</string>
     <string name="account_conflicts_summary">%1$d conflictos (versión más reciente en el servidor)</string>
     <string name="account_fatals_summary">%1$d elementos no se pudieron subir</string>
     <string name="account_conflict_item_desc">%1$s · Hay una copia más reciente en el servidor</string>
@@ -1115,11 +1158,11 @@
     <string name="account_section_security">Seguridad</string>
     <string name="account_change_password">Cambiar contraseña</string>
     <string name="account_sign_out">Cerrar sesión</string>
-    <string name="account_sign_out_confirm_title">¿Cerrar sesión en SetCounter?</string>
+    <string name="account_sign_out_confirm_title">¿Cerrar sesión en Routine Manager?</string>
     <string name="account_sign_out_confirm_message">La sincronización se detendrá hasta que vuelvas a iniciar sesión. Tus entrenos locales siguen seguros.</string>
     <string name="account_danger_zone">Zona de peligro</string>
     <string name="account_delete_account">Eliminar cuenta permanentemente</string>
-    <string name="account_delete_step1_title">¿Eliminar tu cuenta de SetCounter?</string>
+    <string name="account_delete_step1_title">¿Eliminar tu cuenta de Routine Manager?</string>
     <string name="account_delete_step1_message">Esto elimina permanentemente tu cuenta en la nube y todos los datos sincronizados en Supabase. La copia local en este dispositivo no se borra automáticamente salvo que la restablezcas.</string>
     <string name="account_delete_step2_title">Confirmación final</string>
     <string name="account_delete_step2_message">Confirma para eliminar de forma definitiva tu cuenta en la nube (%1$s). Esta acción no se puede deshacer.</string>
@@ -1133,15 +1176,17 @@
     <string name="account_pw_updated">Contraseña actualizada correctamente</string>
 
     <string name="auth_login_title">Iniciar sesión</string>
-    <string name="auth_login_subtitle">Accede a tus entrenamientos y rutinas de SetCounter en la nube.</string>
+    <string name="auth_login_subtitle">Accede a tus entrenamientos y rutinas de Routine Manager en la nube.</string>
     <string name="auth_signup_title">Crear cuenta</string>
     <string name="auth_signup_subtitle">Empieza a guardar y sincronizar tus entrenos entre dispositivos.</string>
     <string name="auth_reset_title">Recuperar contraseña</string>
     <string name="auth_reset_subtitle">Introduce tu correo y te enviaremos un enlace de recuperación.</string>
     <string name="auth_recovery_title">Nueva contraseña</string>
-    <string name="auth_recovery_subtitle">Elige una nueva contraseña para tu cuenta de SetCounter.</string>
+    <string name="auth_recovery_subtitle">Elige una nueva contraseña para tu cuenta de Routine Manager.</string>
     <string name="auth_email_label">Correo electrónico</string>
     <string name="auth_password_label">Contraseña</string>
+    <string name="auth_show_password">Mostrar contraseña</string>
+    <string name="auth_hide_password">Ocultar contraseña</string>
     <string name="auth_continue_google">Continuar con Google</string>
     <string name="auth_or_divider">o</string>
     <string name="auth_forgot_password">¿Olvidaste tu contraseña?</string>
@@ -1209,7 +1254,7 @@
     <string name="coaching_allow_edit_exercises">Editar ejercicios</string>
     <string name="coaching_allow_edit_mesocycles">Editar mesociclos</string>
 
-    <string name="coaching_err_not_found">Invitación no encontrada</string>
+    <string name="coaching_err_not_found">No se encontró el elemento solicitado</string>
     <string name="coaching_err_expired">Esta invitación ha caducado</string>
     <string name="coaching_err_exhausted">Esta invitación ha alcanzado el límite de usos</string>
     <string name="coaching_err_self_invitation">No puedes aceptar tu propia invitación</string>
@@ -1243,7 +1288,7 @@
     <string name="invite_code_placeholder">com.forge.workout://invite/…</string>
     <string name="invite_accept_cta">Aceptar invitación</string>
     <string name="invite_auth_required_title">Inicio de sesión necesario</string>
-    <string name="invite_auth_required_desc">Inicia sesión en tu cuenta de SetCounter para vincularte con este entrenador.</string>
+    <string name="invite_auth_required_desc">Inicia sesión en tu cuenta de Routine Manager para vincularte con este entrenador.</string>
     <string name="invite_accepting">Canjeando invitación…</string>
     <string name="invite_accepted_title">Vinculado con tu entrenador</string>
     <string name="invite_reused_title">Ya estabas vinculado</string>
@@ -1413,9 +1458,11 @@
     <string name="assistant_error_invalid_key">La clave API de Gemini no es válida o no tiene permiso. Revísala en Ajustes.</string>
     <string name="assistant_error_rate_limit">Límite de peticiones alcanzado. Espera unos segundos e inténtalo de nuevo.</string>
     <string name="assistant_error_network">No se pudo conectar con el servicio IA. Revisa tu conexión a internet.</string>
+    <string name="assistant_error_timeout">El servicio IA tardó demasiado en responder. Inténtalo de nuevo.</string>
     <string name="assistant_error_server">El servicio IA devolvió un error de servidor. Inténtalo más tarde.</string>
     <string name="assistant_error_unknown">Error inesperado de IA: %1$s</string>
     <string name="assistant_error_dismiss">Cerrar</string>
+    <string name="assistant_offline_banner">Sin conexión — conéctate a internet para usar el asistente IA.</string>
     <string name="assistant_input_placeholder">Pregunta sobre rutinas, ejercicios, progreso…</string>
     <string name="assistant_send_aria">Enviar mensaje</string>
     <string name="assistant_delete_confirm_title">¿Eliminar conversación?</string>
@@ -1466,13 +1513,20 @@
     <string name="theme_color_rose">Rosa</string>
 
     <string name="settings_search_hint">Buscar ajustes…</string>
+    <string name="settings_search_empty_title">Sin ajustes coincidentes</string>
+    <string name="settings_search_empty_desc">Ningún ajuste coincide con \"%1$s\".</string>
+    <string name="settings_clear_search">Limpiar búsqueda</string>
+    <string name="settings_msg_barbell_ok">Barra predeterminada actualizada</string>
+    <string name="settings_msg_plates_ok">Discos disponibles actualizados</string>
+    <string name="settings_ai_show_key">Mostrar clave API</string>
+    <string name="settings_ai_hide_key">Ocultar clave API</string>
     <string name="settings_theme_color_label">Paleta de acento</string>
     <string name="settings_oled_dim_title">Atenuación OLED</string>
     <string name="settings_oled_dim_sub">Atenúa la pantalla automáticamente tras un tiempo sin uso</string>
     <string name="settings_auto_open_set_title">Abrir detalle tras completar serie</string>
     <string name="settings_auto_open_set_sub">Abre automáticamente el editor de RPE, RIR y notas al completar</string>
-    <string name="settings_timer_presets_label">Presets de cuenta atrás (s)</string>
-    <string name="settings_msg_presets_ok">Guardados %1$d presets de cuenta atrás</string>
+    <string name="settings_timer_presets_label">Preajustes de cuenta atrás (s)</string>
+    <string name="settings_msg_presets_ok">Guardados %1$d preajustes de cuenta atrás</string>
     <string name="settings_msg_presets_err">Introduce segundos válidos entre 5 y 36000</string>
     <string name="settings_section_help">Ayuda y configuración</string>
     <string name="settings_open_help">Abrir guía de uso</string>
@@ -1494,12 +1548,12 @@
     <string name="common_undo">DESHACER</string>
 
     <string name="help_title">Guía de uso</string>
-    <string name="help_intro">Todo en Routine Manager funciona offline-first en tu teléfono y puede sincronizarse opcionalmente con tu cuenta en la nube.</string>
+    <string name="help_intro">Todo en Routine Manager funciona sin conexión por defecto en tu teléfono y puede sincronizarse opcionalmente con tu cuenta en la nube.</string>
     <string name="help_routines_title">Rutinas y ejercicios</string>
     <string name="help_routines_p1">Organiza tu catálogo con 7 tipos de ejercicio (peso/reps, tiempo, distancia, peso corporal, unilaterales y barra personalizada).</string>
     <string name="help_routines_p2">Agrupa rutinas por bloques, asigna días de la semana, usa plantillas integradas o lanza mesociclos semanales.</string>
     <string name="help_training_title">Entreno activo y temporizadores</string>
-    <string name="help_training_p1">Completa series con avisos de récord e1RM en directo, descansos con notificación en segundo plano, calculadora de discos y pantallas opcionales de calentamiento/enfriamiento.</string>
+    <string name="help_training_p1">Completa series con avisos de récord 1RM est. en directo, descansos con notificación en segundo plano, calculadora de discos y pantallas opcionales de calentamiento/vuelta a la calma.</string>
     <string name="help_training_p2">El cronómetro, cuenta atrás, Tabata y las indicaciones por voz Manos Libres continúan en segundo plano de forma fiable.</string>
     <string name="help_progress_title">Progreso y métricas corporales</string>
     <string name="help_progress_p1">Analiza tu 1RM estimado, foco muscular de 30 días, evolución de peso corporal y medidas, con edición completa y comparativa entre sesiones.</string>
@@ -1510,7 +1564,7 @@
     <string name="help_account_title">Cuenta y sincronización</string>
     <string name="help_account_p1">Inicia sesión con correo o Google OAuth para disfrutar de sesión cifrada, sincronización bidireccional segura y actualizaciones en tiempo real.</string>
     <string name="help_data_title">Copias de seguridad y mantenimiento</string>
-    <string name="help_data_p1">Exporta o restaura copias JSON (incluyendo backups de SetCounter PWA), informes CSV/TXT, calendarios .ics y mantenimiento automático.</string>
+    <string name="help_data_p1">Exporta o restaura copias JSON (incluyendo copias de SetCounter PWA), informes CSV/TXT, calendarios .ics y mantenimiento automático.</string>
 
     <string name="onboarding_title">Asistente inicial</string>
     <string name="onboarding_open_from_home">O abre el asistente guiado inicial</string>
@@ -1577,4 +1631,15 @@
     <string name="workout_quick_notes">Notas</string>
     <string name="workout_actions_exercise_section">Ejercicio actual</string>
     <string name="workout_actions_session_section">Sesión</string>
+    <string name="workout_set_target_header">Serie %1$d/%2$d</string>
+    <string name="workout_weight_step_desc">Cambiar incremento de peso</string>
+    <string name="warmup_cancel_title">¿Cancelar entreno?</string>
+    <string name="warmup_cancel_desc">Aún no has registrado ninguna serie. ¿Descartar este entreno y volver atrás?</string>
+    <string name="unsaved_changes_title">¿Descartar cambios?</string>
+    <string name="unsaved_changes_message">Tienes cambios sin guardar que se perderán si sales.</string>
+    <string name="superset_badge_prefix">Superserie</string>
+    <string name="superset_link_previous">Enlazar en superserie con el anterior</string>
+    <string name="superset_unlink">Desvincular de la superserie</string>
+    <string name="superset_linked_short">Enlazado</string>
+    <string name="superset_link_short">Superserie</string>
 </resources>

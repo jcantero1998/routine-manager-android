@@ -1,5 +1,6 @@
 package com.forge.workout.ui.components
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -82,6 +83,11 @@ fun OledDimHost(
             enter = fadeIn(),
             exit = fadeOut(),
         ) {
+            BackHandler(enabled = enabled && dimmed) {
+                lastActivityMs = System.currentTimeMillis()
+                dimmed = false
+                onUserInteraction()
+            }
             Box(
                 modifier = Modifier
                     .fillMaxSize()

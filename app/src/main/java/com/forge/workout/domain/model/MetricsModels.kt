@@ -83,8 +83,8 @@ enum class WeightUnit(val symbol: String, val displayName: String) {
 
 @Serializable
 enum class ThemeColor {
-    COBALT,
     VIBRANT,
+    COBALT,
     CYAN,
     VIOLET,
     ROSE,
@@ -93,12 +93,13 @@ enum class ThemeColor {
 @Serializable
 data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
-    val themeColor: ThemeColor = ThemeColor.COBALT,
+    val themeColor: ThemeColor = ThemeColor.VIBRANT,
     val language: AppLanguage = AppLanguage.SYSTEM,
     val weightUnit: WeightUnit = WeightUnit.KG,
     val defaultBarbellKg: Double = 20.0,
     val availablePlatesKg: List<Double> = listOf(25.0, 20.0, 15.0, 10.0, 5.0, 2.5, 1.25),
     val defaultRestSeconds: Int = 90,
+    val warmupRestSeconds: Int = 0,
     val preWarningSeconds: Int = 10,
     val autoRestTimer: Boolean = true,
     val autoCloseRest: Boolean = false,

@@ -47,6 +47,7 @@ data class ExerciseLibraryUiState(
     val items: List<ExerciseListItemUi> = emptyList(),
     val allNormalizedNames: Set<String> = emptySet(),
     val totalCatalogCount: Int = 0,
+    val hasArchivedExercises: Boolean = false,
     val settings: AppSettings = AppSettings(),
 )
 
@@ -91,7 +92,9 @@ class ExerciseLibraryViewModel(
             val archivedOk = filter.archived || !ex.isArchived
             val queryOk = UnitConverter.matchesSearch(ex.name, filter.query)
             val kindOk = filter.kind == null || ex.kind == filter.kind
-            val muscleOk = filter.muscles.isEmpty() || ex.muscleGroups.any { it in filter.muscles }
+            val muscleOk = filter.muscles.isEmpty() || ex.muscleGroups.any { m ->
+                filter.muscles.any { f -> m.matchesFilter(f) }
+            }
             val equipOk = filter.equipment.isEmpty() || ex.equipment.any { it in filter.equipment }
             archivedOk && queryOk && kindOk && muscleOk && equipOk
         }
@@ -142,6 +145,7 @@ class ExerciseLibraryViewModel(
             items = sorted,
             allNormalizedNames = exercises.mapTo(mutableSetOf()) { UnitConverter.normalizeSearch(it.name) },
             totalCatalogCount = exercises.size,
+            hasArchivedExercises = exercises.any { it.isArchived },
             settings = settings,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), ExerciseLibraryUiState())

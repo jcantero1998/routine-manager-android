@@ -31,6 +31,7 @@
     <string name="common_saving">Saving…</string>
     <string name="common_done">Done</string>
     <string name="common_delete">Delete</string>
+    <string name="common_discard">Discard</string>
     <string name="common_remove">Remove</string>
     <string name="common_edit">Edit</string>
     <string name="common_duplicate">Duplicate</string>
@@ -82,7 +83,12 @@
     <string name="common_bar_plus_short">+%1$s bar</string>
     <string name="common_rir_value">RIR %1$s</string>
     <string name="common_rpe_value">RPE %1$s</string>
+    <string name="common_pr_badge">PR</string>
+    <string name="common_reps_short">reps</string>
     <string name="common_skipped">Skipped</string>
+    <string name="common_copy">Copy</string>
+    <string name="common_copied">Copied</string>
+    <string name="common_retry">Retry</string>
 
     <!-- Plurals -->
     <plurals name="plural_exercises">
@@ -93,6 +99,7 @@
         <item quantity="one">%1$d set</item>
         <item quantity="other">%1$d sets</item>
     </plurals>
+    <string name="plural_sets_decimal">%1$s sets</string>
     <plurals name="plural_sessions">
         <item quantity="one">%1$d session</item>
         <item quantity="other">%1$d sessions</item>
@@ -100,6 +107,10 @@
     <plurals name="plural_weeks">
         <item quantity="one">%1$d week</item>
         <item quantity="other">%1$d weeks</item>
+    </plurals>
+    <plurals name="plural_active_days">
+        <item quantity="one">%1$d active day</item>
+        <item quantity="other">%1$d active days</item>
     </plurals>
 
     <!-- Navigation Tabs -->
@@ -187,6 +198,23 @@
     <string name="muscle_cardio">Cardio</string>
     <string name="muscle_full_body">Full Body</string>
     <string name="muscle_other">Other</string>
+    <string name="muscle_upper_chest">Upper Chest</string>
+    <string name="muscle_lats">Lats</string>
+    <string name="muscle_upper_back">Upper Back</string>
+    <string name="muscle_traps">Traps</string>
+    <string name="muscle_lower_back">Lower Back</string>
+    <string name="muscle_front_delts">Front Delts</string>
+    <string name="muscle_side_delts">Side Delts</string>
+    <string name="muscle_rear_delts">Rear Delts</string>
+    <string name="muscle_adductors">Adductors</string>
+    <string name="muscle_abductors">Abductors</string>
+    <string name="muscle_abs">Abs</string>
+    <string name="muscle_obliques">Obliques</string>
+    <string name="exercises_specific_muscles_toggle">Specific muscles</string>
+    <string name="exercises_specific_muscles_hint">Lats, Side Delts, Upper Chest…</string>
+    <string name="exercises_primary_muscle_hint">First selected = primary (1.0 set), others = secondary (0.5 set)</string>
+    <string name="progress_muscle_view_detailed">Detailed</string>
+    <string name="progress_muscle_view_grouped">Grouped</string>
 
     <string name="equipment_barbell">Barbell</string>
     <string name="equipment_dumbbell">Dumbbell</string>
@@ -299,6 +327,7 @@
     <string name="home_last_workout_section">Last Workout</string>
     <string name="home_done_today_badge">DONE TODAY</string>
     <string name="home_trained_today_next_badge">TRAINED TODAY · UP NEXT</string>
+    <string name="home_train_again">Train Again</string>
     <string name="home_last_done_today">Last done today</string>
     <string name="home_last_done_yesterday">Last done yesterday</string>
     <string name="home_last_done_days_ago">Last done %1$d days ago</string>
@@ -319,6 +348,8 @@
     <string name="settings_available_plates">Available Plates (%1$s)</string>
     <string name="settings_section_workout_rest">Workout &amp; Rest Timer</string>
     <string name="settings_default_rest">Default Rest Duration</string>
+    <string name="settings_warmup_rest">Warm-up Set Rest</string>
+    <string name="settings_warmup_rest_same">Same as working</string>
     <string name="settings_pre_finish_cue">Pre-finish Cue</string>
     <string name="settings_auto_rest_title">Auto-start Rest Timer</string>
     <string name="settings_auto_rest_sub">Begin countdown automatically when a set is marked done</string>
@@ -442,6 +473,7 @@
     <string name="ex_detail_per_side">Weight per side</string>
     <string name="ex_detail_total_weight">Total weight</string>
     <string name="ex_detail_bar_added"> · +%1$s bar</string>
+    <string name="ex_detail_bar_included"> · Includes %1$s bar</string>
     <string name="ex_detail_set_line">Set %1$d: %2$s</string>
     <string name="ex_detail_instructions">Instructions &amp; Notes</string>
     <string name="ex_detail_alternatives">Alternatives</string>
@@ -524,7 +556,7 @@
     <string name="routines_delete_title">Delete Routine?</string>
     <string name="routines_delete_msg_short">Delete \"%1$s\"? Historical workouts will remain intact.</string>
     <string name="routines_delete_msg_detail">Delete \"%1$s\"? Historical workouts using this routine will remain intact.</string>
-    <string name="routines_share_paste_label">Paste SetCounter #share= URL or code</string>
+    <string name="routines_share_paste_label">Paste #share= URL or routine code</string>
     <string name="routines_share_ready">Ready: \"%1$s\" · %2$d exercises (%3$d new, %4$d reused)</string>
     <string name="routines_share_invalid">Paste a valid #share= routine link or token.</string>
     <string name="routines_import_btn">Import</string>
@@ -833,7 +865,7 @@
     <string name="summary_share_pr_highlights">Personal Records</string>
 
     <!-- History & Comparison & Manual Log -->
-    <string name="history_search_hint">Search log...</string>
+    <string name="history_search_hint">Search log…</string>
     <string name="history_toggle_calendar_desc">Toggle calendar</string>
     <string name="history_compare_desc">Compare sessions</string>
     <string name="history_log_past_desc">Log past workout</string>
@@ -918,7 +950,7 @@
     <string name="progress_stat_workouts">WORKOUTS</string>
     <string name="progress_stat_streak">STREAK</string>
     <string name="progress_stat_best_streak">BEST STREAK</string>
-    <string name="progress_month_summary">%1$d sessions · %2$d active days · %3$s</string>
+    <string name="progress_month_summary">%1$s · %2$s · %3$s</string>
     <string name="progress_trends_empty_title">No Trends Yet</string>
     <string name="progress_trends_empty_desc">Complete workouts to unlock consistency heatmaps, personal records, and lift curves.</string>
     <string name="progress_muscle_focus">Muscle Focus · Last 30d</string>
@@ -1033,6 +1065,17 @@
     <string name="workout_discard_short">Discard</string>
     <string name="workout_set_n_type">Set %1$d · %2$s</string>
     <string name="workout_completed_desc">Completed</string>
+    <string name="workout_split_lr_toggle">L / R</string>
+    <string name="workout_split_lr_toggle_desc">Log left and right sides independently</string>
+    <string name="workout_split_lr_switch_label">Independent Left / Right</string>
+    <string name="workout_side_left_short">L</string>
+    <string name="workout_side_right_short">R</string>
+    <string name="workout_side_left_label">Left</string>
+    <string name="workout_side_right_label">Right</string>
+    <string name="ses_detail_left_weight_unit">L Weight (%1$s)</string>
+    <string name="ses_detail_right_weight_unit">R Weight (%1$s)</string>
+    <string name="ses_detail_left_reps">L Reps</string>
+    <string name="ses_detail_right_reps">R Reps</string>
     <string name="workout_prev_prefix">Prev %1$s</string>
     <string name="workout_goal_prefix">Goal %1$s</string>
     <string name="workout_stop_use_timer">Stop &amp; Use %1$s</string>
@@ -1060,8 +1103,8 @@
     <string name="timers_interval_beep_sub">Audible cue during stopwatch/countdown</string>
     <!-- Phase 2: Account, Auth & Cloud Sync -->
     <string name="settings_section_account">Account &amp; Sync</string>
-    <string name="settings_account_signed_out_title">SetCounter Cloud Sync</string>
-    <string name="settings_account_signed_out_subtitle">Sign in to sync routines, workouts and metrics with SetCounter web.</string>
+    <string name="settings_account_signed_out_title">Cloud Sync</string>
+    <string name="settings_account_signed_out_subtitle">Sign in to sync routines, workouts and metrics across devices.</string>
     <string name="settings_account_signed_in_subtitle">Signed in as %1$s</string>
     <string name="settings_account_open">Manage account</string>
     <string name="settings_account_sign_in">Sign in</string>
@@ -1073,7 +1116,7 @@
 
     <string name="account_title">Account &amp; Sync</string>
     <string name="account_signed_out_headline">Sync your training everywhere</string>
-    <string name="account_signed_out_body" formatted="false">Routine Manager works 100% offline by default. Sign in with your SetCounter account to back up to the cloud and stay in sync with the web app.</string>
+    <string name="account_signed_out_body" formatted="false">Routine Manager works 100% offline by default. Sign in with your Routine Manager account to back up to the cloud and sync across devices.</string>
     <string name="account_sign_in_cta">Sign in</string>
     <string name="account_sign_up_cta">Create account</string>
     <string name="account_offline_assurance">Your local workouts and routines stay on this device even if you sign out.</string>
@@ -1115,11 +1158,11 @@
     <string name="account_section_security">Security</string>
     <string name="account_change_password">Change password</string>
     <string name="account_sign_out">Sign out</string>
-    <string name="account_sign_out_confirm_title">Sign out of SetCounter?</string>
+    <string name="account_sign_out_confirm_title">Sign out of Routine Manager?</string>
     <string name="account_sign_out_confirm_message">Sync will stop until you sign in again. Local workouts on this device remain safe.</string>
     <string name="account_danger_zone">Danger Zone</string>
     <string name="account_delete_account">Delete account permanently</string>
-    <string name="account_delete_step1_title">Delete your SetCounter account?</string>
+    <string name="account_delete_step1_title">Delete your Routine Manager account?</string>
     <string name="account_delete_step1_message">This permanently deletes your cloud account and all synced data on Supabase. Your local copy on this device is not automatically erased unless you reset it.</string>
     <string name="account_delete_step2_title">Final confirmation</string>
     <string name="account_delete_step2_message">Confirm to permanently delete your cloud account (%1$s). This cannot be undone.</string>
@@ -1133,15 +1176,17 @@
     <string name="account_pw_updated">Password updated successfully</string>
 
     <string name="auth_login_title">Sign in</string>
-    <string name="auth_login_subtitle">Access your SetCounter cloud workouts and routines.</string>
+    <string name="auth_login_subtitle">Access your Routine Manager cloud workouts and routines.</string>
     <string name="auth_signup_title">Create account</string>
     <string name="auth_signup_subtitle">Start backing up and syncing your training across devices.</string>
     <string name="auth_reset_title">Reset password</string>
     <string name="auth_reset_subtitle">Enter your email and we\'ll send a recovery link.</string>
     <string name="auth_recovery_title">Set new password</string>
-    <string name="auth_recovery_subtitle">Choose a new password for your SetCounter account.</string>
+    <string name="auth_recovery_subtitle">Choose a new password for your Routine Manager account.</string>
     <string name="auth_email_label">Email</string>
     <string name="auth_password_label">Password</string>
+    <string name="auth_show_password">Show password</string>
+    <string name="auth_hide_password">Hide password</string>
     <string name="auth_continue_google">Continue with Google</string>
     <string name="auth_or_divider">or</string>
     <string name="auth_forgot_password">Forgot password?</string>
@@ -1151,7 +1196,7 @@
     <string name="auth_update_password_cta">Update password</string>
     <string name="auth_check_email_signup">Account created. Check %1$s to confirm your email before signing in.</string>
     <string name="auth_check_email_reset">Recovery link sent to %1$s. Open it on this device to continue.</string>
-    <string name="auth_callback_signed_in">Signed in cleanly</string>
+    <string name="auth_callback_signed_in">Signed in successfully</string>
     <string name="auth_callback_error">Could not complete authentication link</string>
     <string name="auth_error_invalid_credentials">Incorrect email or password</string>
     <string name="auth_error_email_not_confirmed">Confirm your email address before signing in</string>
@@ -1209,7 +1254,7 @@
     <string name="coaching_allow_edit_exercises">Edit exercises</string>
     <string name="coaching_allow_edit_mesocycles">Edit mesocycles</string>
 
-    <string name="coaching_err_not_found">Invitation not found</string>
+    <string name="coaching_err_not_found">Requested item not found</string>
     <string name="coaching_err_expired">This invitation has expired</string>
     <string name="coaching_err_exhausted">This invitation has reached its maximum uses</string>
     <string name="coaching_err_self_invitation">You cannot accept your own coaching invitation</string>
@@ -1243,7 +1288,7 @@
     <string name="invite_code_placeholder">com.forge.workout://invite/…</string>
     <string name="invite_accept_cta">Accept invitation</string>
     <string name="invite_auth_required_title">Sign in required</string>
-    <string name="invite_auth_required_desc">Sign in to your SetCounter account to link with this trainer.</string>
+    <string name="invite_auth_required_desc">Sign in to your Routine Manager account to link with this trainer.</string>
     <string name="invite_accepting">Redeeming invitation…</string>
     <string name="invite_accepted_title">Linked with your trainer</string>
     <string name="invite_reused_title">Already linked</string>
@@ -1413,9 +1458,11 @@
     <string name="assistant_error_invalid_key">The configured Gemini API key is invalid or unauthorized. Check it in Settings.</string>
     <string name="assistant_error_rate_limit">Rate limit reached. Wait a few seconds and try again.</string>
     <string name="assistant_error_network">Could not reach the AI service. Check your internet connection.</string>
+    <string name="assistant_error_timeout">The AI service took too long to respond. Try again.</string>
     <string name="assistant_error_server">The AI service returned a server error. Try again shortly.</string>
     <string name="assistant_error_unknown">Unexpected AI error: %1$s</string>
     <string name="assistant_error_dismiss">Dismiss</string>
+    <string name="assistant_offline_banner">You\'re offline — connect to the internet to use the AI assistant.</string>
     <string name="assistant_input_placeholder">Ask about routines, exercises, progress…</string>
     <string name="assistant_send_aria">Send message</string>
     <string name="assistant_delete_confirm_title">Delete conversation?</string>
@@ -1466,6 +1513,13 @@
     <string name="theme_color_rose">Rose</string>
 
     <string name="settings_search_hint">Search settings…</string>
+    <string name="settings_search_empty_title">No matching settings</string>
+    <string name="settings_search_empty_desc">No settings match \"%1$s\".</string>
+    <string name="settings_clear_search">Clear search</string>
+    <string name="settings_msg_barbell_ok">Default barbell updated</string>
+    <string name="settings_msg_plates_ok">Available plates updated</string>
+    <string name="settings_ai_show_key">Show API key</string>
+    <string name="settings_ai_hide_key">Hide API key</string>
     <string name="settings_theme_color_label">Accent palette</string>
     <string name="settings_oled_dim_title">OLED burn-in dim</string>
     <string name="settings_oled_dim_sub">Dim the screen automatically after inactivity</string>
@@ -1577,4 +1631,15 @@
     <string name="workout_quick_notes">Notes</string>
     <string name="workout_actions_exercise_section">Current exercise</string>
     <string name="workout_actions_session_section">Session</string>
+    <string name="workout_set_target_header">Set %1$d/%2$d</string>
+    <string name="workout_weight_step_desc">Change weight increment</string>
+    <string name="warmup_cancel_title">Cancel Workout?</string>
+    <string name="warmup_cancel_desc">No sets have been logged yet. Discard this workout and go back?</string>
+    <string name="unsaved_changes_title">Discard Changes?</string>
+    <string name="unsaved_changes_message">You have unsaved changes that will be lost if you go back.</string>
+    <string name="superset_badge_prefix">Superset</string>
+    <string name="superset_link_previous">Link as superset with previous</string>
+    <string name="superset_unlink">Unlink from superset</string>
+    <string name="superset_linked_short">Linked</string>
+    <string name="superset_link_short">Superset</string>
 </resources>

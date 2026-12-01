@@ -60,6 +60,7 @@ import com.forge.workout.R
 import com.forge.workout.data.coaching.RelationshipStatus
 import com.forge.workout.data.coaching.ShareScope
 import com.forge.workout.di.AppContainer
+import com.forge.workout.domain.model.AppSettings
 import com.forge.workout.domain.model.BodyweightEntry
 import com.forge.workout.domain.model.Exercise
 import com.forge.workout.domain.model.Mesocycle
@@ -98,6 +99,8 @@ fun CoachClientDetailScreen(
         factory = CoachClientDetailViewModel.factory(container, clientId),
     )
     val state by vm.uiState.collectAsStateWithLifecycle()
+    val settings by container.settingsRepository.settingsFlow
+        .collectAsStateWithLifecycle(initialValue = AppSettings())
     val statusMessage by vm.statusMessage.collectAsStateWithLifecycle()
 
     val c = ForgeThemeTokens.colors
@@ -262,6 +265,7 @@ fun CoachClientDetailScreen(
                         sessions = snap.sessions,
                         activeRoutinesCount = snap.routines.count { !it.routine.isArchived },
                         latestBodyweight = snap.bodyweight.maxByOrNull { it.takenAt },
+                        weightUnit = settings.weightUnit,
                     )
 
                     // Scrollable Section Chips
@@ -349,6 +353,7 @@ fun CoachClientDetailScreen(
                                 scope = scope,
                                 bodyweight = snap.bodyweight,
                                 measurements = snap.measurements,
+                                weightUnit = settings.weightUnit,
                             )
                         }
                     }
@@ -359,8 +364,8 @@ fun CoachClientDetailScreen(
 
     if (showEndConfirm) {
         ForgeConfirmDialog(
-            title = stringResource(R.string.coach_client_end_confirm_title),
-            message = stringResource(R.string.coach_client_end_confirm_message, clientName),
+            title = stringResource(R.string.coach_client_end_confirm_title, clientName),
+            message = stringResource(R.string.coach_client_end_confirm_message),
             confirmLabel = stringResource(R.string.coach_client_end_cta),
             isDestructive = true,
             onConfirm = {
@@ -442,6 +447,7 @@ fun CoachClientDetailScreen(
             clientRoutines = state.snapshot.routines,
             nextOrder = state.snapshot.mesocycles.size,
             isSaving = state.isSavingCatalog,
+            weightUnit = settings.weightUnit,
             onSave = { built, creating ->
                 vm.saveMesocycle(built, creating) { editingMesocycle = null }
             },
@@ -480,6 +486,7 @@ private fun ClientSummaryCard(
     sessions: List<com.forge.workout.domain.model.WorkoutSessionWithDetails>,
     activeRoutinesCount: Int,
     latestBodyweight: BodyweightEntry?,
+    weightUnit: WeightUnit = WeightUnit.KG,
 ) {
     val c = ForgeThemeTokens.colors
     val locale = LocalAppLocale.current
@@ -522,7 +529,7 @@ private fun ClientSummaryCard(
                 label = stringResource(R.string.coach_summary_bodyweight),
                 value = when {
                     !scope.bodyweight -> "—"
-                    latestBodyweight != null -> UnitConverter.formatWeight(latestBodyweight.weightKg, WeightUnit.KG)
+                    latestBodyweight != null -> UnitConverter.formatWeight(latestBodyweight.weightKg, weightUnit)
                     else -> stringResource(R.string.coach_summary_never)
                 },
                 modifier = Modifier.weight(1f),
@@ -942,6 +949,7 @@ private fun MetricsSectionContent(
     scope: ShareScope,
     bodyweight: List<BodyweightEntry>,
     measurements: List<com.forge.workout.domain.model.BodyMeasurementEntry>,
+    weightUnit: com.forge.workout.domain.model.WeightUnit = com.forge.workout.domain.model.WeightUnit.KG,
 ) {
     val c = ForgeThemeTokens.colors
     val locale = LocalAppLocale.current
@@ -967,7 +975,7 @@ private fun MetricsSectionContent(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = UnitConverter.formatWeight(entry.weightKg, WeightUnit.KG),
+                        text = UnitConverter.formatWeight(entry.weightKg, weightUnit),
                         style = ForgeNumericStyles.metricMedium,
                         color = c.inkPrimary,
                     )

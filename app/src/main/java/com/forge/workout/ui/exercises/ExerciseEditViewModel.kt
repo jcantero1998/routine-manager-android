@@ -73,8 +73,23 @@ class ExerciseEditViewModel(
     val uiState: StateFlow<ExerciseEditUiState> = _uiState.asStateFlow()
 
     private var existingExercise: Exercise? = null
+    private var initialState: ExerciseEditUiState? = null
     private val pendingAddedImages = mutableListOf<String>()
     private val pendingDeletedImages = mutableListOf<String>()
+
+    private fun normalizedSnapshot(s: ExerciseEditUiState): ExerciseEditUiState = s.copy(
+        nameError = null,
+        isSaving = false,
+        allCatalogExercises = emptyList(),
+        settings = AppSettings(),
+    )
+
+    fun hasUnsavedChanges(): Boolean {
+        val base = initialState ?: return false
+        val cur = _uiState.value
+        if (!cur.isLoaded) return false
+        return normalizedSnapshot(cur) != base
+    }
 
     init {
         viewModelScope.launch {
@@ -140,6 +155,7 @@ class ExerciseEditViewModel(
                     )
                 }
             }
+            initialState = normalizedSnapshot(_uiState.value)
         }
     }
 

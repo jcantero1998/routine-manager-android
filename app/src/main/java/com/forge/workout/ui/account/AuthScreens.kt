@@ -4,20 +4,21 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -33,7 +34,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -45,6 +50,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.forge.workout.R
 import com.forge.workout.data.auth.AuthState
 import com.forge.workout.di.AppContainer
+import com.forge.workout.ui.components.ForgeHairline
 import com.forge.workout.ui.components.ForgePrimaryButton
 import com.forge.workout.ui.components.ForgeSurface
 import com.forge.workout.ui.components.ForgeTonalButton
@@ -66,6 +72,7 @@ fun LoginScreen(
     val form by vm.form.collectAsStateWithLifecycle()
     val authState by vm.authState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val focusManager = LocalFocusManager.current
     val c = ForgeThemeTokens.colors
     var showPassword by rememberSaveable { mutableStateOf(false) }
     val scrollState = rememberScrollState()
@@ -95,10 +102,10 @@ fun LoginScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
+                .consumeWindowInsets(padding)
                 .imePadding()
-                .navigationBarsPadding()
                 .verticalScroll(scrollState)
-                .padding(horizontal = 24.dp, vertical = 14.dp),
+                .padding(horizontal = 20.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Text(
@@ -120,6 +127,9 @@ fun LoginScreen(
                     keyboardType = KeyboardType.Email,
                     imeAction = ImeAction.Next,
                 ),
+                keyboardActions = KeyboardActions(
+                    onNext = { focusManager.moveFocus(FocusDirection.Down) },
+                ),
                 shape = RoundedCornerShape(14.dp),
                 colors = forgeFieldColors(),
             )
@@ -136,7 +146,9 @@ fun LoginScreen(
                     IconButton(onClick = { showPassword = !showPassword }) {
                         Icon(
                             imageVector = if (showPassword) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
-                            contentDescription = null,
+                            contentDescription = stringResource(
+                                if (showPassword) R.string.auth_hide_password else R.string.auth_show_password,
+                            ),
                             tint = c.inkSecondary,
                         )
                     }
@@ -144,6 +156,12 @@ fun LoginScreen(
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.Password,
                     imeAction = ImeAction.Done,
+                ),
+                keyboardActions = KeyboardActions(
+                    onDone = {
+                        focusManager.clearFocus()
+                        vm.signInWithPassword()
+                    },
                 ),
                 shape = RoundedCornerShape(14.dp),
                 colors = forgeFieldColors(),
@@ -163,7 +181,11 @@ fun LoginScreen(
                 text = stringResource(R.string.auth_login_title),
                 modifier = Modifier.fillMaxWidth(),
                 enabled = !form.isBusy,
-                onClick = vm::signInWithPassword,
+                loading = form.busyMode == AuthBusyMode.PASSWORD,
+                onClick = {
+                    focusManager.clearFocus()
+                    vm.signInWithPassword()
+                },
             )
 
             AuthOrDivider()
@@ -171,8 +193,13 @@ fun LoginScreen(
             ForgeTonalButton(
                 text = stringResource(R.string.auth_continue_google),
                 enabled = !form.isBusy,
+                loading = form.busyMode == AuthBusyMode.GOOGLE,
+                leadingContent = { GoogleLogoIcon() },
                 modifier = Modifier.fillMaxWidth(),
-                onClick = { vm.startGoogleSignIn { url -> launchAuthCustomTab(context, url) } },
+                onClick = {
+                    focusManager.clearFocus()
+                    vm.startGoogleSignIn { url -> launchAuthCustomTab(context, url) }
+                },
             )
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
@@ -199,6 +226,7 @@ fun SignUpScreen(
     val form by vm.form.collectAsStateWithLifecycle()
     val authState by vm.authState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val focusManager = LocalFocusManager.current
     val c = ForgeThemeTokens.colors
     var showPassword by rememberSaveable { mutableStateOf(false) }
     val scrollState = rememberScrollState()
@@ -228,10 +256,10 @@ fun SignUpScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
+                .consumeWindowInsets(padding)
                 .imePadding()
-                .navigationBarsPadding()
                 .verticalScroll(scrollState)
-                .padding(horizontal = 24.dp, vertical = 14.dp),
+                .padding(horizontal = 20.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Text(
@@ -253,6 +281,9 @@ fun SignUpScreen(
                     keyboardType = KeyboardType.Email,
                     imeAction = ImeAction.Next,
                 ),
+                keyboardActions = KeyboardActions(
+                    onNext = { focusManager.moveFocus(FocusDirection.Down) },
+                ),
                 shape = RoundedCornerShape(14.dp),
                 colors = forgeFieldColors(),
             )
@@ -270,7 +301,9 @@ fun SignUpScreen(
                     IconButton(onClick = { showPassword = !showPassword }) {
                         Icon(
                             imageVector = if (showPassword) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
-                            contentDescription = null,
+                            contentDescription = stringResource(
+                                if (showPassword) R.string.auth_hide_password else R.string.auth_show_password,
+                            ),
                             tint = c.inkSecondary,
                         )
                     }
@@ -278,6 +311,9 @@ fun SignUpScreen(
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.Password,
                     imeAction = ImeAction.Next,
+                ),
+                keyboardActions = KeyboardActions(
+                    onNext = { focusManager.moveFocus(FocusDirection.Down) },
                 ),
                 shape = RoundedCornerShape(14.dp),
                 colors = forgeFieldColors(),
@@ -295,6 +331,12 @@ fun SignUpScreen(
                     keyboardType = KeyboardType.Password,
                     imeAction = ImeAction.Done,
                 ),
+                keyboardActions = KeyboardActions(
+                    onDone = {
+                        focusManager.clearFocus()
+                        vm.signUpWithPassword()
+                    },
+                ),
                 shape = RoundedCornerShape(14.dp),
                 colors = forgeFieldColors(),
             )
@@ -305,7 +347,11 @@ fun SignUpScreen(
                 text = stringResource(R.string.auth_signup_title),
                 modifier = Modifier.fillMaxWidth(),
                 enabled = !form.isBusy,
-                onClick = vm::signUpWithPassword,
+                loading = form.busyMode == AuthBusyMode.PASSWORD,
+                onClick = {
+                    focusManager.clearFocus()
+                    vm.signUpWithPassword()
+                },
             )
 
             AuthOrDivider()
@@ -313,8 +359,13 @@ fun SignUpScreen(
             ForgeTonalButton(
                 text = stringResource(R.string.auth_continue_google),
                 enabled = !form.isBusy,
+                loading = form.busyMode == AuthBusyMode.GOOGLE,
+                leadingContent = { GoogleLogoIcon() },
                 modifier = Modifier.fillMaxWidth(),
-                onClick = { vm.startGoogleSignIn { url -> launchAuthCustomTab(context, url) } },
+                onClick = {
+                    focusManager.clearFocus()
+                    vm.startGoogleSignIn { url -> launchAuthCustomTab(context, url) }
+                },
             )
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
@@ -339,6 +390,7 @@ fun ResetPasswordScreen(
 ) {
     val vm: AuthViewModel = viewModel(factory = AuthViewModel.factory(container))
     val form by vm.form.collectAsStateWithLifecycle()
+    val focusManager = LocalFocusManager.current
     val c = ForgeThemeTokens.colors
     var showPassword by rememberSaveable { mutableStateOf(false) }
     val scrollState = rememberScrollState()
@@ -370,10 +422,10 @@ fun ResetPasswordScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
+                .consumeWindowInsets(padding)
                 .imePadding()
-                .navigationBarsPadding()
                 .verticalScroll(scrollState)
-                .padding(horizontal = 24.dp, vertical = 14.dp),
+                .padding(horizontal = 20.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Text(
@@ -400,7 +452,9 @@ fun ResetPasswordScreen(
                         IconButton(onClick = { showPassword = !showPassword }) {
                             Icon(
                                 imageVector = if (showPassword) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
-                                contentDescription = null,
+                                contentDescription = stringResource(
+                                    if (showPassword) R.string.auth_hide_password else R.string.auth_show_password,
+                                ),
                                 tint = c.inkSecondary,
                             )
                         }
@@ -408,6 +462,9 @@ fun ResetPasswordScreen(
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Password,
                         imeAction = ImeAction.Next,
+                    ),
+                    keyboardActions = KeyboardActions(
+                        onNext = { focusManager.moveFocus(FocusDirection.Down) },
                     ),
                     shape = RoundedCornerShape(14.dp),
                     colors = forgeFieldColors(),
@@ -425,6 +482,12 @@ fun ResetPasswordScreen(
                         keyboardType = KeyboardType.Password,
                         imeAction = ImeAction.Done,
                     ),
+                    keyboardActions = KeyboardActions(
+                        onDone = {
+                            focusManager.clearFocus()
+                            vm.updateRecoveryPassword()
+                        },
+                    ),
                     shape = RoundedCornerShape(14.dp),
                     colors = forgeFieldColors(),
                 )
@@ -433,7 +496,11 @@ fun ResetPasswordScreen(
                     text = stringResource(R.string.auth_update_password_cta),
                     modifier = Modifier.fillMaxWidth(),
                     enabled = !form.isBusy,
-                    onClick = vm::updateRecoveryPassword,
+                    loading = form.busyMode == AuthBusyMode.RESET,
+                    onClick = {
+                        focusManager.clearFocus()
+                        vm.updateRecoveryPassword()
+                    },
                 )
             } else {
                 OutlinedTextField(
@@ -447,6 +514,12 @@ fun ResetPasswordScreen(
                         keyboardType = KeyboardType.Email,
                         imeAction = ImeAction.Done,
                     ),
+                    keyboardActions = KeyboardActions(
+                        onDone = {
+                            focusManager.clearFocus()
+                            vm.sendPasswordReset()
+                        },
+                    ),
                     shape = RoundedCornerShape(14.dp),
                     colors = forgeFieldColors(),
                 )
@@ -455,11 +528,25 @@ fun ResetPasswordScreen(
                     text = stringResource(R.string.auth_send_reset_cta),
                     modifier = Modifier.fillMaxWidth(),
                     enabled = !form.isBusy,
-                    onClick = vm::sendPasswordReset,
+                    loading = form.busyMode == AuthBusyMode.RESET,
+                    onClick = {
+                        focusManager.clearFocus()
+                        vm.sendPasswordReset()
+                    },
                 )
             }
         }
     }
+}
+
+@Composable
+private fun GoogleLogoIcon() {
+    Icon(
+        painter = painterResource(R.drawable.ic_google_g),
+        contentDescription = null,
+        tint = Color.Unspecified,
+        modifier = Modifier.size(18.dp),
+    )
 }
 
 @Composable
@@ -472,13 +559,13 @@ private fun AuthOrDivider() {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        HorizontalDivider(modifier = Modifier.weight(1f), color = c.hairline)
+        ForgeHairline(modifier = Modifier.weight(1f), color = c.hairline)
         Text(
             text = stringResource(R.string.auth_or_divider),
             style = MaterialTheme.typography.labelMedium,
             color = c.inkMuted,
         )
-        HorizontalDivider(modifier = Modifier.weight(1f), color = c.hairline)
+        ForgeHairline(modifier = Modifier.weight(1f), color = c.hairline)
     }
 }
 

@@ -25,13 +25,18 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
@@ -63,6 +68,8 @@ import com.forge.workout.ui.components.ForgeTonalButton
 import com.forge.workout.ui.components.ForgeTonalChip
 import com.forge.workout.ui.i18n.LocalAppLocale
 import com.forge.workout.ui.i18n.localizedLabel
+import com.forge.workout.ui.i18n.localizedPluralsActiveDays
+import com.forge.workout.ui.i18n.localizedPluralsEffectiveSets
 import com.forge.workout.ui.i18n.localizedPluralsSessions
 import com.forge.workout.ui.i18n.localizedPluralsSets
 import com.forge.workout.ui.i18n.localizedValue
@@ -273,8 +280,8 @@ fun rememberProgressShareCardData(state: ProgressUiState): ProgressShareCardData
     val subtitle = if (ms.sessionCount > 0 && ms.totalVolumeKg > 0.0) {
         stringResource(
             R.string.progress_month_summary,
-            ms.sessionCount,
-            ms.activeDays,
+            localizedPluralsSessions(ms.sessionCount),
+            localizedPluralsActiveDays(ms.activeDays),
             UnitConverter.formatVolume(ms.totalVolumeKg, unit),
         )
     } else null
@@ -282,7 +289,7 @@ fun rememberProgressShareCardData(state: ProgressUiState): ProgressShareCardData
     val muscles = state.muscleFocusLast30d.map { mf ->
         ShareMuscleRow(
             name = mf.muscle.localizedLabel(),
-            setsText = localizedPluralsSets(mf.setCount),
+            setsText = localizedPluralsEffectiveSets(mf.effectiveSets),
             share = mf.share,
         )
     }
@@ -389,6 +396,7 @@ object ProgressShareReportRenderer {
         val inkMutedInt = colors.inkMuted.toArgb()
         val accentInt = colors.accent.toArgb()
         val accentTintInt = colors.accentTint.toArgb()
+        val onAccentTintInt = colors.onAccentTint.toArgb()
 
         canvas.drawColor(canvasInt)
         val glowAlpha = if (darkMode) 0x26 else 0x16
@@ -437,7 +445,7 @@ object ProgressShareReportRenderer {
 
         // 2. Hero Block
         val badgePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = accentInt; textSize = 21f; typeface = boldTf; letterSpacing = 0.06f
+            color = onAccentTintInt; textSize = 21f; typeface = boldTf; letterSpacing = 0.06f
         }
         val badgeStr = data.periodBadge.uppercase()
         val badgeW = badgePaint.measureText(badgeStr)
@@ -773,6 +781,7 @@ object ProgressShareReportRenderer {
         val inkMutedInt = colors.inkMuted.toArgb()
         val accentInt = colors.accent.toArgb()
         val accentTintInt = colors.accentTint.toArgb()
+        val onAccentTintInt = colors.onAccentTint.toArgb()
         val surfaceInt = colors.surfaceSubtle.toArgb()
         val hairlineInt = colors.hairline.toArgb()
 
@@ -868,7 +877,7 @@ object ProgressShareReportRenderer {
             TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = inkMutedInt; textSize = 10f; typeface = semiTf; textAlign = Paint.Align.RIGHT },
         )
 
-        val badgePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = accentInt; textSize = 9.5f; typeface = boldTf }
+        val badgePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = onAccentTintInt; textSize = 9.5f; typeface = boldTf }
         val badgeStr = data.periodBadge.uppercase()
         val badgeW = badgePaint.measureText(badgeStr)
         canvas.drawRoundRect(RectF(padX, 68f, (padX + badgeW + 18f).coerceAtMost(contentRight), 88f), 10f, 10f, accentBgPaint)
@@ -1039,7 +1048,8 @@ object ProgressShareReportRenderer {
                         bwDateP,
                     )
                     if (!row.deltaText.isNullOrBlank()) {
-                        canvas.drawText(row.deltaText, contentRight - 56f, y + 10f, bwDeltaP)
+                        val valW = bwValP.measureText(row.valueText)
+                        canvas.drawText(row.deltaText, contentRight - valW - 10f, y + 10f, bwDeltaP)
                     }
                     canvas.drawText(row.valueText, contentRight, y + 10f, bwValP)
                     y += 16f
@@ -1128,12 +1138,21 @@ fun ProgressSharePreviewSheet(
                 .padding(bottom = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(
-                text = stringResource(R.string.progress_share_preview_title),
-                style = MaterialTheme.typography.titleLarge,
-                color = c.inkPrimary,
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-            )
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.progress_share_preview_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = c.inkPrimary,
+                    modifier = Modifier.weight(1f),
+                )
+                IconButton(onClick = onDismiss) {
+                    Icon(Icons.Default.Close, contentDescription = stringResource(R.string.common_close), tint = c.inkSecondary)
+                }
+            }
             Spacer(Modifier.height(12.dp))
 
             Box(
@@ -1154,6 +1173,19 @@ fun ProgressSharePreviewSheet(
                         contentScale = ContentScale.FillWidth,
                         modifier = Modifier.fillMaxWidth(),
                     )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(240.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CircularProgressIndicator(
+                            color = c.accent,
+                            strokeWidth = 2.5.dp,
+                            modifier = Modifier.size(28.dp),
+                        )
+                    }
                 }
             }
 
@@ -1182,23 +1214,27 @@ fun ProgressSharePreviewSheet(
                 text = stringResource(R.string.summary_share_as_image),
                 icon = Icons.Default.Share,
                 enabled = previewBitmap != null && !isSharing,
+                loading = isSharing,
                 onClick = {
                     val bmp = previewBitmap ?: return@ForgePrimaryButton
                     isSharing = true
                     scope.launch {
-                        val file = withContext(Dispatchers.IO) {
-                            ProgressShareReportRenderer.savePngToShareCache(context, bmp)
-                        }
-                        withContext(Dispatchers.Main.immediate) {
-                            WorkoutShareCardRenderer.shareFile(
-                                context = context,
-                                file = file,
-                                mimeType = "image/png",
-                                chooserTitle = chooserTitle,
-                                subject = shareSubject,
-                            )
+                        try {
+                            val file = withContext(Dispatchers.IO) {
+                                ProgressShareReportRenderer.savePngToShareCache(context, bmp)
+                            }
+                            withContext(Dispatchers.Main.immediate) {
+                                WorkoutShareCardRenderer.shareFile(
+                                    context = context,
+                                    file = file,
+                                    mimeType = "image/png",
+                                    chooserTitle = chooserTitle,
+                                    subject = shareSubject,
+                                )
+                                onDismiss()
+                            }
+                        } finally {
                             isSharing = false
-                            onDismiss()
                         }
                     }
                 },
@@ -1214,19 +1250,22 @@ fun ProgressSharePreviewSheet(
                 onClick = {
                     isSharing = true
                     scope.launch {
-                        val file = withContext(Dispatchers.IO) {
-                            ProgressShareReportRenderer.savePdfToShareCache(context, data, themeColor)
-                        }
-                        withContext(Dispatchers.Main.immediate) {
-                            WorkoutShareCardRenderer.shareFile(
-                                context = context,
-                                file = file,
-                                mimeType = "application/pdf",
-                                chooserTitle = chooserTitle,
-                                subject = shareSubject,
-                            )
+                        try {
+                            val file = withContext(Dispatchers.IO) {
+                                ProgressShareReportRenderer.savePdfToShareCache(context, data, themeColor)
+                            }
+                            withContext(Dispatchers.Main.immediate) {
+                                WorkoutShareCardRenderer.shareFile(
+                                    context = context,
+                                    file = file,
+                                    mimeType = "application/pdf",
+                                    chooserTitle = chooserTitle,
+                                    subject = shareSubject,
+                                )
+                                onDismiss()
+                            }
+                        } finally {
                             isSharing = false
-                            onDismiss()
                         }
                     }
                 },

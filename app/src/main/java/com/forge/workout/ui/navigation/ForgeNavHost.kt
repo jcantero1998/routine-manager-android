@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ShowChart
@@ -28,10 +29,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -39,7 +42,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -195,24 +202,97 @@ fun ForgeAppShell(
     onConsumedPasswordRecovery: () -> Unit = {},
     pendingInviteToken: String? = null,
     onConsumedInviteToken: () -> Unit = {},
+    sessionBootChecked: Boolean = true,
 ) {
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
     var progressSelectedSegment by rememberSaveable { mutableIntStateOf(0) }
     val appView by container.appModeManager.appView.collectAsStateWithLifecycle()
+    val canSwitchToTrainer by container.appModeManager.canSwitchToTrainer.collectAsStateWithLifecycle()
+    val haptics = LocalHapticFeedback.current
 
-    val isTrainerBar = appView == AppView.TRAINER &&
-        currentRoute in TrainerBottomTab.entries.map { it.route }
-    val isClientBar = appView == AppView.CLIENT &&
-        currentRoute in BottomTab.entries.map { it.route }
+    val loadedSettings by container.settingsRepository.settingsFlow
+        .collectAsStateWithLifecycle(initialValue = null)
+    val loadedExercises by container.exerciseRepository.observeAll()
+        .collectAsStateWithLifecycle(initialValue = null)
+    val loadedRoutines by container.routineRepository.observeAllWithExercises()
+        .collectAsStateWithLifecycle(initialValue = null)
+    val loadedSessions by container.workoutRepository.observeCompletedSessions()
+        .collectAsStateWithLifecycle(initialValue = null)
+    var autoPromptedOnboarding by rememberSaveable { mutableStateOf(false) }
+    var onboardingAutoOpened by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(
+        loadedSettings,
+        loadedExercises,
+        loadedRoutines,
+        loadedSessions,
+        activeSession,
+        currentRoute,
+        pendingInviteToken,
+        pendingPasswordRecovery,
+        pendingSharedRoutineText,
+    ) {
+        val s = loadedSettings ?: return@LaunchedEffect
+        val exs = loadedExercises ?: return@LaunchedEffect
+        val rts = loadedRoutines ?: return@LaunchedEffect
+        val sess = loadedSessions ?: return@LaunchedEffect
+        val isEmpty = exs.isEmpty() && rts.isEmpty() && sess.isEmpty() && activeSession == null
+        val needsOnboarding = !s.onboardingCompleted && isEmpty
+
+        if (!needsOnboarding) {
+            autoPromptedOnboarding = false
+            if (onboardingAutoOpened && currentRoute == ForgeRoutes.ONBOARDING) {
+                onboardingAutoOpened = false
+                navController.popBackStack(ForgeRoutes.HOME, inclusive = false)
+            }
+        } else if (
+            !autoPromptedOnboarding &&
+            currentRoute != ForgeRoutes.ONBOARDING &&
+            pendingInviteToken.isNullOrBlank() &&
+            !pendingPasswordRecovery &&
+            pendingSharedRoutineText.isNullOrBlank()
+        ) {
+            autoPromptedOnboarding = true
+            onboardingAutoOpened = true
+            navController.navigate(ForgeRoutes.ONBOARDING) {
+                popUpTo(ForgeRoutes.HOME) { inclusive = false }
+                launchSingleTop = true
+            }
+        }
+    }
+
+    val clientTabRoutes = remember { BottomTab.entries.map { it.route }.toSet() }
+    val trainerTabRoutes = remember { TrainerBottomTab.entries.map { it.route }.toSet() }
+    val isTrainerBar = currentRoute in trainerTabRoutes && canSwitchToTrainer
+    val isClientBar = currentRoute in clientTabRoutes
     val showBottomChrome = isTrainerBar || isClientBar
 
-    LaunchedEffect(openWorkoutSignal, activeSession) {
-        if (openWorkoutSignal > 0 && activeSession != null) {
-            onDismissRecoveryForIntent()
-            navController.navigate(ForgeRoutes.WORKOUT_ACTIVE) {
-                launchSingleTop = true
+    var previousRoute by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(currentRoute) {
+        val prev = previousRoute
+        previousRoute = currentRoute
+        if (prev?.startsWith("coach_") == true && currentRoute in clientTabRoutes) {
+            container.appModeManager.setAppView(AppView.CLIENT)
+        }
+    }
+
+    val openTrainerPortal: () -> Unit = {
+        container.appModeManager.setAppView(AppView.TRAINER)
+        navController.navigate(ForgeRoutes.COACH_CLIENTS) {
+            popUpTo(ForgeRoutes.HOME) { inclusive = false }
+            launchSingleTop = true
+        }
+    }
+
+    LaunchedEffect(openWorkoutSignal, activeSession, sessionBootChecked) {
+        if (openWorkoutSignal > 0 && sessionBootChecked) {
+            if (activeSession != null) {
+                onDismissRecoveryForIntent()
+                navController.navigate(ForgeRoutes.WORKOUT_ACTIVE) {
+                    launchSingleTop = true
+                }
             }
             onConsumedOpenWorkoutSignal()
         }
@@ -223,7 +303,7 @@ fun ForgeAppShell(
             navController.navigate(ForgeRoutes.ROUTINES) {
                 popUpTo(navController.graph.findStartDestination().id) { saveState = true }
                 launchSingleTop = true
-                restoreState = true
+                restoreState = false
             }
         }
     }
@@ -316,7 +396,7 @@ fun ForgeAppShell(
                         .background(c.canvas)
                         .navigationBarsPadding(),
                 ) {
-                    if (activeSession != null) {
+                    if (activeSession != null && currentRoute != ForgeRoutes.HOME) {
                         ActiveWorkoutMiniBar(
                             sessionDetails = activeSession,
                             restState = restTimerState,
@@ -343,26 +423,33 @@ fun ForgeAppShell(
                                 Column(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .clickable(
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .selectable(
+                                            selected = selected,
+                                            role = Role.Tab,
                                             interactionSource = remember { MutableInteractionSource() },
-                                            indication = null,
-                                        ) {
-                                            navController.navigate(tab.route) {
-                                                popUpTo(ForgeRoutes.COACH_CLIENTS) {
-                                                    saveState = true
+                                            indication = ripple(bounded = true, color = c.accent),
+                                            onClick = {
+                                                if (!selected) {
+                                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                                 }
-                                                launchSingleTop = true
-                                                restoreState = tab.route != ForgeRoutes.COACH_CLIENTS
-                                            }
-                                        }
-                                        .padding(vertical = 8.dp),
+                                                navController.navigate(tab.route) {
+                                                    popUpTo(ForgeRoutes.COACH_CLIENTS) {
+                                                        saveState = true
+                                                    }
+                                                    launchSingleTop = true
+                                                    restoreState = tab.route != ForgeRoutes.COACH_CLIENTS
+                                                }
+                                            },
+                                        )
+                                        .padding(vertical = 8.dp, horizontal = 4.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.Center,
                                 ) {
                                     val tabLabel = tab.localizedLabel()
                                     Icon(
                                         imageVector = tab.icon,
-                                        contentDescription = tabLabel,
+                                        contentDescription = null,
                                         tint = if (selected) c.accent else c.inkMuted,
                                         modifier = Modifier.size(22.dp),
                                     )
@@ -373,6 +460,7 @@ fun ForgeAppShell(
                                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                                         color = if (selected) c.accent else c.inkMuted,
                                         maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
                                     )
                                 }
                             }
@@ -384,26 +472,33 @@ fun ForgeAppShell(
                                 Column(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .clickable(
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .selectable(
+                                            selected = selected,
+                                            role = Role.Tab,
                                             interactionSource = remember { MutableInteractionSource() },
-                                            indication = null,
-                                        ) {
-                                            navController.navigate(tab.route) {
-                                                popUpTo(navController.graph.findStartDestination().id) {
-                                                    saveState = true
+                                            indication = ripple(bounded = true, color = c.accent),
+                                            onClick = {
+                                                if (!selected) {
+                                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                                 }
-                                                launchSingleTop = true
-                                                restoreState = tab.route != ForgeRoutes.HOME
-                                            }
-                                        }
-                                        .padding(vertical = 8.dp),
+                                                navController.navigate(tab.route) {
+                                                    popUpTo(navController.graph.findStartDestination().id) {
+                                                        saveState = true
+                                                    }
+                                                    launchSingleTop = true
+                                                    restoreState = !selected && tab.route != ForgeRoutes.HOME
+                                                }
+                                            },
+                                        )
+                                        .padding(vertical = 8.dp, horizontal = 4.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.Center,
                                 ) {
                                     val tabLabel = tab.localizedLabel()
                                     Icon(
                                         imageVector = tab.icon,
-                                        contentDescription = tabLabel,
+                                        contentDescription = null,
                                         tint = if (selected) c.accent else c.inkMuted,
                                         modifier = Modifier.size(22.dp),
                                     )
@@ -414,6 +509,7 @@ fun ForgeAppShell(
                                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                                         color = if (selected) c.accent else c.inkMuted,
                                         maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
                                     )
                                 }
                             }
@@ -435,20 +531,19 @@ fun ForgeAppShell(
                     container = container,
                     onOpenSettings = { navController.navigate(ForgeRoutes.SETTINGS) },
                     onOpenAccount = { navController.navigate(ForgeRoutes.ACCOUNT) },
-                    onOpenCoachPortal = {
-                        navController.navigate(ForgeRoutes.COACH_CLIENTS) {
-                            launchSingleTop = true
-                        }
-                    },
+                    onOpenCoachPortal = openTrainerPortal,
                     onOpenTimers = { navController.navigate(ForgeRoutes.TIMERS) },
                     onOpenAssistant = { navController.navigate(ForgeRoutes.ASSISTANT) },
-                    onOpenOnboarding = { navController.navigate(ForgeRoutes.ONBOARDING) },
+                    onOpenOnboarding = {
+                        onboardingAutoOpened = false
+                        navController.navigate(ForgeRoutes.ONBOARDING)
+                    },
                     onOpenMesocycle = { mId -> navController.navigate(ForgeRoutes.mesocycleDetail(mId)) },
                     onOpenRoutinesTab = {
                         navController.navigate(ForgeRoutes.ROUTINES) {
                             popUpTo(navController.graph.findStartDestination().id) { saveState = true }
                             launchSingleTop = true
-                            restoreState = true
+                            restoreState = false
                         }
                     },
                     onOpenRoutine = { id -> navController.navigate(ForgeRoutes.routineDetail(id)) },
@@ -514,7 +609,7 @@ fun ForgeAppShell(
                     onOpenRoutine = { id -> navController.navigate(ForgeRoutes.routineDetail(id)) },
                     onDuplicated = { copyId ->
                         navController.navigate(ForgeRoutes.exerciseDetail(copyId)) {
-                            popUpTo(ForgeRoutes.exerciseDetail(exId)) { inclusive = true }
+                            popUpTo(ForgeRoutes.EXERCISE_DETAIL) { inclusive = true }
                         }
                     },
                 )
@@ -556,7 +651,7 @@ fun ForgeAppShell(
                     onOpenExercise = { id -> navController.navigate(ForgeRoutes.exerciseDetail(id)) },
                     onDuplicated = { copyId ->
                         navController.navigate(ForgeRoutes.routineDetail(copyId)) {
-                            popUpTo(ForgeRoutes.routineDetail(rtId)) { inclusive = true }
+                            popUpTo(ForgeRoutes.ROUTINE_DETAIL) { inclusive = true }
                         }
                     },
                     onStartWorkout = { withWarmup ->
@@ -594,7 +689,7 @@ fun ForgeAppShell(
                     onSaved = { savedId ->
                         if (rtId == null) {
                             navController.navigate(ForgeRoutes.routineDetail(savedId)) {
-                                popUpTo(ForgeRoutes.routineEdit(null)) { inclusive = true }
+                                popUpTo(ForgeRoutes.ROUTINE_EDIT) { inclusive = true }
                             }
                         } else {
                             navController.popBackStack()
@@ -612,6 +707,7 @@ fun ForgeAppShell(
                             launchSingleTop = true
                         }
                     },
+                    onCancelWorkout = { navController.popBackStack() },
                 )
             }
 
@@ -649,8 +745,7 @@ fun ForgeAppShell(
                     sessionId = sId,
                     container = container,
                     onDone = {
-                        progressSelectedSegment = 0
-                        navController.navigate(ForgeRoutes.PROGRESS) {
+                        navController.navigate(ForgeRoutes.HOME) {
                             popUpTo(navController.graph.findStartDestination().id) {
                                 saveState = false
                             }
@@ -825,14 +920,13 @@ fun ForgeAppShell(
                     onBack = { navController.popBackStack() },
                     onOpenAccount = { navController.navigate(ForgeRoutes.ACCOUNT) },
                     onOpenMyTrainers = { navController.navigate(ForgeRoutes.MY_TRAINERS) },
-                    onOpenTrainerPortal = {
-                        navController.navigate(ForgeRoutes.COACH_CLIENTS) {
-                            launchSingleTop = true
-                        }
-                    },
+                    onOpenTrainerPortal = openTrainerPortal,
                     onOpenAssistant = { navController.navigate(ForgeRoutes.ASSISTANT) },
                     onOpenHelp = { navController.navigate(ForgeRoutes.HELP) },
-                    onOpenOnboarding = { navController.navigate(ForgeRoutes.ONBOARDING) },
+                    onOpenOnboarding = {
+                        onboardingAutoOpened = false
+                        navController.navigate(ForgeRoutes.ONBOARDING)
+                    },
                 )
             }
 
@@ -844,11 +938,7 @@ fun ForgeAppShell(
                     onOpenSignUp = { navController.navigate(ForgeRoutes.AUTH_SIGNUP) },
                     onOpenMyTrainers = { navController.navigate(ForgeRoutes.MY_TRAINERS) },
                     onOpenInviteAccept = { navController.navigate(ForgeRoutes.inviteAccept(null)) },
-                    onOpenTrainerPortal = {
-                        navController.navigate(ForgeRoutes.COACH_CLIENTS) {
-                            launchSingleTop = true
-                        }
-                    },
+                    onOpenTrainerPortal = openTrainerPortal,
                 )
             }
 
@@ -894,7 +984,9 @@ fun ForgeAppShell(
                     },
                     onOpenInvitations = {
                         navController.navigate(ForgeRoutes.COACH_INVITATIONS) {
+                            popUpTo(ForgeRoutes.COACH_CLIENTS) { saveState = true }
                             launchSingleTop = true
+                            restoreState = true
                         }
                     },
                     onOpenSettings = { navController.navigate(ForgeRoutes.SETTINGS) },
@@ -963,7 +1055,10 @@ fun ForgeAppShell(
                     },
                     onOpenResetPassword = { navController.navigate(ForgeRoutes.authReset(recovery = false)) },
                     onSignedIn = {
-                        if (!navController.popBackStack(ForgeRoutes.ACCOUNT, inclusive = false)) {
+                        if (
+                            !navController.popBackStack(ForgeRoutes.INVITE_ACCEPT, inclusive = false) &&
+                            !navController.popBackStack(ForgeRoutes.ACCOUNT, inclusive = false)
+                        ) {
                             navController.navigate(ForgeRoutes.ACCOUNT) {
                                 popUpTo(ForgeRoutes.AUTH_LOGIN) { inclusive = true }
                             }
@@ -982,7 +1077,10 @@ fun ForgeAppShell(
                         }
                     },
                     onSignedIn = {
-                        if (!navController.popBackStack(ForgeRoutes.ACCOUNT, inclusive = false)) {
+                        if (
+                            !navController.popBackStack(ForgeRoutes.INVITE_ACCEPT, inclusive = false) &&
+                            !navController.popBackStack(ForgeRoutes.ACCOUNT, inclusive = false)
+                        ) {
                             navController.navigate(ForgeRoutes.ACCOUNT) {
                                 popUpTo(ForgeRoutes.AUTH_SIGNUP) { inclusive = true }
                             }
@@ -1038,16 +1136,21 @@ fun ForgeAppShell(
             composable(ForgeRoutes.ONBOARDING) {
                 OnboardingScreen(
                     container = container,
-                    onBack = { navController.popBackStack() },
+                    onBack = {
+                        onboardingAutoOpened = false
+                        navController.popBackStack(ForgeRoutes.HOME, inclusive = false)
+                    },
                     onOpenTemplates = { navController.navigate(ForgeRoutes.ROUTINE_TEMPLATES) },
                     onOpenAccount = { navController.navigate(ForgeRoutes.ACCOUNT) },
                     onOpenHelp = { navController.navigate(ForgeRoutes.HELP) },
                     onCompletedRoutine = { rId ->
+                        onboardingAutoOpened = false
                         navController.navigate(ForgeRoutes.routineDetail(rId)) {
                             popUpTo(ForgeRoutes.ONBOARDING) { inclusive = true }
                         }
                     },
                     onCompletedDashboard = {
+                        onboardingAutoOpened = false
                         navController.popBackStack(ForgeRoutes.HOME, inclusive = false)
                     },
                 )

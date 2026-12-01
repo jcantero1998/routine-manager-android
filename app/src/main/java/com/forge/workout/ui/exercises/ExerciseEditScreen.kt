@@ -1,5 +1,6 @@
 package com.forge.workout.ui.exercises
 
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -34,6 +36,7 @@ import androidx.compose.material.icons.filled.AddAPhoto
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -63,6 +66,7 @@ import com.forge.workout.domain.model.ExerciseKind
 import com.forge.workout.domain.model.MuscleGroup
 import com.forge.workout.domain.model.WeightCountMode
 import com.forge.workout.domain.util.UnitConverter
+import com.forge.workout.ui.components.ForgeConfirmDialog
 import com.forge.workout.ui.components.ForgeHairline
 import com.forge.workout.ui.components.ForgePrimaryButton
 import com.forge.workout.ui.components.ForgeSectionLabel
@@ -95,6 +99,13 @@ fun ExerciseEditScreen(
     val c = ForgeThemeTokens.colors
     var showAdvanced by remember(state.isLoaded) { mutableStateOf(state.perSetEnabled) }
     var showAlternativePicker by remember { mutableStateOf(false) }
+    var showDiscardConfirm by remember { mutableStateOf(false) }
+    val hasUnsaved = state.isLoaded && vm.hasUnsavedChanges()
+    val requestBack: () -> Unit = {
+        if (hasUnsaved) showDiscardConfirm = true else onBack()
+    }
+
+    BackHandler(enabled = hasUnsaved) { showDiscardConfirm = true }
 
     val photoPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia(),
@@ -107,7 +118,7 @@ fun ExerciseEditScreen(
         topBar = {
             ForgeTopBar(
                 title = stringResource(if (state.isEditing) R.string.ex_edit_title else R.string.ex_new_title),
-                onBack = onBack,
+                onBack = requestBack,
             )
         },
         bottomBar = {
@@ -123,6 +134,7 @@ fun ExerciseEditScreen(
                     ForgePrimaryButton(
                         text = stringResource(if (state.isEditing) R.string.ex_edit_save else R.string.ex_edit_create),
                         enabled = !state.isSaving && state.isLoaded,
+                        loading = state.isSaving,
                         onClick = { vm.save(onSaved) },
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -131,7 +143,18 @@ fun ExerciseEditScreen(
         },
     ) { padding ->
         if (!state.isLoaded) {
-            Box(modifier = Modifier.fillMaxSize().padding(padding))
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding),
+                contentAlignment = Alignment.Center,
+            ) {
+                CircularProgressIndicator(
+                    color = c.accent,
+                    strokeWidth = 2.5.dp,
+                    modifier = Modifier.size(28.dp),
+                )
+            }
             return@Scaffold
         }
 
@@ -141,6 +164,8 @@ fun ExerciseEditScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
+                .consumeWindowInsets(padding)
+                .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 12.dp),
         ) {
@@ -188,18 +213,10 @@ fun ExerciseEditScreen(
 
             ForgeSectionLabel(title = stringResource(R.string.exercises_muscle_label))
             Spacer(Modifier.height(10.dp))
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                MuscleGroup.entries.forEach { muscle ->
-                    ForgeTonalChip(
-                        label = muscle.localizedLabel(),
-                        selected = muscle in state.muscleGroups,
-                        onClick = { vm.toggleMuscle(muscle) },
-                    )
-                }
-            }
+            MuscleGroupSelector(
+                selectedMuscles = state.muscleGroups,
+                onToggleMuscle = vm::toggleMuscle,
+            )
 
             Spacer(Modifier.height(20.dp))
             ForgeSectionLabel(title = stringResource(R.string.exercises_equipment_label))
@@ -679,6 +696,20 @@ fun ExerciseEditScreen(
                 showAlternativePicker = false
             },
             onDismiss = { showAlternativePicker = false },
+        )
+    }
+
+    if (showDiscardConfirm) {
+        ForgeConfirmDialog(
+            title = stringResource(R.string.unsaved_changes_title),
+            message = stringResource(R.string.unsaved_changes_message),
+            confirmLabel = stringResource(R.string.common_discard),
+            isDestructive = true,
+            onConfirm = {
+                showDiscardConfirm = false
+                onBack()
+            },
+            onDismiss = { showDiscardConfirm = false },
         )
     }
 }

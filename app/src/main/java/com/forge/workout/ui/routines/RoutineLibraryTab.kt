@@ -1,5 +1,6 @@
 package com.forge.workout.ui.routines
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -157,6 +158,12 @@ fun RoutinesScreen(
     }
 
     val hasAnyFilters = state.availableGroups.isNotEmpty() || state.hasArchivedRoutines || state.showArchived
+
+    BackHandler(enabled = selectionMode || reorderMode) {
+        selectionMode = false
+        bulkSelectedIds = emptySet()
+        reorderMode = false
+    }
 
     Box(modifier = Modifier.fillMaxSize()) {
     Column(
@@ -331,8 +338,9 @@ fun RoutinesScreen(
                         color = c.inkPrimary,
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        val hasSel = bulkSelectedIds.isNotEmpty()
                         IconButton(
-                            enabled = bulkSelectedIds.isNotEmpty(),
+                            enabled = hasSel,
                             onClick = {
                                 val ids = bulkSelectedIds
                                 vm.bulkSetArchived(ids, true)
@@ -341,10 +349,14 @@ fun RoutinesScreen(
                                 showArchiveUndoSnackbar(ids, archived = true)
                             },
                         ) {
-                            Icon(Icons.Default.Archive, stringResource(R.string.common_archive), tint = c.inkPrimary)
+                            Icon(
+                                Icons.Default.Archive,
+                                stringResource(R.string.common_archive),
+                                tint = if (hasSel) c.inkPrimary else c.inkMuted.copy(alpha = 0.4f),
+                            )
                         }
                         IconButton(
-                            enabled = bulkSelectedIds.isNotEmpty(),
+                            enabled = hasSel,
                             onClick = {
                                 val ids = bulkSelectedIds
                                 vm.bulkSetArchived(ids, false)
@@ -353,13 +365,21 @@ fun RoutinesScreen(
                                 showArchiveUndoSnackbar(ids, archived = false)
                             },
                         ) {
-                            Icon(Icons.Default.Unarchive, stringResource(R.string.common_unarchive), tint = c.inkPrimary)
+                            Icon(
+                                Icons.Default.Unarchive,
+                                stringResource(R.string.common_unarchive),
+                                tint = if (hasSel) c.inkPrimary else c.inkMuted.copy(alpha = 0.4f),
+                            )
                         }
                         IconButton(
-                            enabled = bulkSelectedIds.isNotEmpty(),
+                            enabled = hasSel,
                             onClick = { showBulkDeleteConfirm = true },
                         ) {
-                            Icon(Icons.Default.Delete, stringResource(R.string.common_delete), tint = c.destructive)
+                            Icon(
+                                Icons.Default.Delete,
+                                stringResource(R.string.common_delete),
+                                tint = if (hasSel) c.destructive else c.inkMuted.copy(alpha = 0.4f),
+                            )
                         }
                         IconButton(
                             onClick = {
@@ -395,12 +415,15 @@ fun RoutinesScreen(
                 }
             }
         } else if (state.items.isEmpty()) {
+            val offerShowArchived = state.hasArchivedRoutines && !state.showArchived
             Box(modifier = Modifier.padding(horizontal = 20.dp)) {
                 ForgeEmptyBlock(
                     title = stringResource(R.string.routines_no_match_title),
                     description = stringResource(R.string.routines_no_match_desc),
                     primaryActionLabel = stringResource(R.string.exercises_clear_filters),
                     onPrimaryAction = vm::clearFilters,
+                    secondaryActionLabel = if (offerShowArchived) stringResource(R.string.common_archived) else null,
+                    onSecondaryAction = if (offerShowArchived) vm::toggleShowArchived else null,
                 )
             }
         } else {
@@ -497,7 +520,7 @@ fun RoutinesScreen(
                                     Icon(
                                         imageVector = Icons.Default.ArrowUpward,
                                         contentDescription = stringResource(R.string.routines_move_up_desc),
-                                        tint = if (idx > 0) c.inkPrimary else c.inkMuted,
+                                        tint = if (idx > 0) c.inkPrimary else c.inkMuted.copy(alpha = 0.4f),
                                         modifier = Modifier.size(18.dp),
                                     )
                                 }
@@ -509,7 +532,7 @@ fun RoutinesScreen(
                                     Icon(
                                         imageVector = Icons.Default.ArrowDownward,
                                         contentDescription = stringResource(R.string.routines_move_down_desc),
-                                        tint = if (idx < state.items.lastIndex) c.inkPrimary else c.inkMuted,
+                                        tint = if (idx < state.items.lastIndex) c.inkPrimary else c.inkMuted.copy(alpha = 0.4f),
                                         modifier = Modifier.size(18.dp),
                                     )
                                 }

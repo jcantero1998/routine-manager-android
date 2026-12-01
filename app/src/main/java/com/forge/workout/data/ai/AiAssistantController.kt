@@ -4,6 +4,7 @@ import com.forge.workout.data.ai.tools.AiToolDeps
 import com.forge.workout.data.ai.tools.AiToolsRegistry
 import java.time.LocalDate
 import java.util.UUID
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -217,6 +218,9 @@ class AiAssistantController(
             _error.value = e.code
             _errorDetail.value = e.message
             persistCurrentState()
+        } catch (e: CancellationException) {
+            _status.value = AssistantStatus.IDLE
+            throw e
         } catch (t: Throwable) {
             _status.value = AssistantStatus.IDLE
             _error.value = AiErrorCode.UNKNOWN
@@ -237,7 +241,7 @@ class AiAssistantController(
 
         return if (isEs) {
             listOf(
-                "Eres el asistente de Forge (Routine Manager), una app local-first para gestionar entrenamientos de fuerza.",
+                "Eres el asistente de Routine Manager, una app local-first para gestionar entrenamientos de fuerza.",
                 "Hoy es $isoDate (dia de la semana $jsDay; convencion Date.getDay(): 0=domingo, 6=sabado).",
                 "El primer dia de la semana configurado es ${if (settings.firstDayOfWeek == 7) "domingo" else "lunes"}.",
                 "El usuario tiene $routinesCount rutinas activas y $exercisesCount ejercicios activos.",
@@ -257,7 +261,7 @@ class AiAssistantController(
             ).joinToString("\n")
         } else {
             listOf(
-                "You are the assistant for Forge (Routine Manager), a local-first strength training app.",
+                "You are the assistant for Routine Manager, a local-first strength training app.",
                 "Today is $isoDate (weekday $jsDay; Date.getDay() convention: 0=Sunday, 6=Saturday).",
                 "Configured first day of the week is ${if (settings.firstDayOfWeek == 7) "Sunday" else "Monday"}.",
                 "The user has $routinesCount active routines and $exercisesCount active exercises.",

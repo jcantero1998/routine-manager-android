@@ -84,6 +84,7 @@ enum class AiErrorCode {
     INVALID_KEY,
     RATE_LIMIT,
     NETWORK,
+    TIMEOUT,
     SERVER,
     UNKNOWN,
 }
@@ -177,4 +178,4 @@ data class ToolDefinition(
 )
 
 const val DEFAULT_AI_MODEL = "gemini-2.5-flash"
-val SUPPORTED_AI_MODELS = listOf("gemini-2.5-flash", "gemini-2.5-pro")
+val SUPPORTED_AI_MODELS = listOf("gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.5-pro")

@@ -351,7 +351,7 @@ fun MesocycleDetailScreen(
                                     color = if (prog.deload) c.inkSecondary else c.accent,
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(8.dp))
-                                        .background(if (prog.deload) c.surfaceSubtle else c.accentTint)
+                                        .background(if (prog.deload) c.canvas else c.accentTint)
                                         .padding(horizontal = 7.dp, vertical = 3.dp),
                                 )
                             }
@@ -379,9 +379,9 @@ fun MesocycleDetailScreen(
                                 Box(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(10.dp))
-                                        .background(if (rId != null) c.surfaceSubtle else c.canvas)
+                                        .background(if (rName != null) c.canvas else c.surfaceSubtle)
                                         .then(
-                                            if (rId != null && activeSession == null) {
+                                            if (rId != null && rName != null && activeSession == null) {
                                                 Modifier.clickable { launchBlockWorkout(block, wkIdx, dayIdx, rId) }
                                             } else Modifier,
                                         )

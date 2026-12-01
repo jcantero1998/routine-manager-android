@@ -49,6 +49,9 @@ class MainViewModel(
     private val _authFeedback = MutableStateFlow<UiText?>(null)
     val authFeedback: StateFlow<UiText?> = _authFeedback.asStateFlow()
 
+    private val _sessionBootChecked = MutableStateFlow(false)
+    val sessionBootChecked: StateFlow<Boolean> = _sessionBootChecked.asStateFlow()
+
     private var bootCheckCompleted = false
     private var hasObservedDbSession = false
 
@@ -70,6 +73,7 @@ class MainViewModel(
         viewModelScope.launch {
             val active = container.workoutRepository.getActiveSession()
             bootCheckCompleted = true
+            _sessionBootChecked.value = true
             if (active != null) {
                 hasObservedDbSession = true
                 _pendingRecovery.value = active

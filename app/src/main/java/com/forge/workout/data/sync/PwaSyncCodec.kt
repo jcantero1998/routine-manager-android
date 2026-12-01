@@ -94,7 +94,20 @@ object PwaSyncCodec {
         put("id", ex.id)
         put("name", ex.name)
         put("kind", ex.kind.toWire())
-        put("muscleGroups", buildJsonArray { ex.muscleGroups.forEach { add(JsonPrimitive(it.toWire())) } })
+        put(
+            "muscleGroups",
+            buildJsonArray {
+                ex.muscleGroups.map { it.broadGroup }.distinct().forEach { add(JsonPrimitive(it.toWire())) }
+            },
+        )
+        if (ex.muscleGroups.any { it.isSubMuscle }) {
+            put(
+                "forgeGranularMuscles",
+                buildJsonArray {
+                    ex.muscleGroups.distinct().forEach { add(JsonPrimitive(it.toWire())) }
+                },
+            )
+        }
         put("equipment", buildJsonArray { ex.equipment.forEach { add(JsonPrimitive(it.toWire())) } })
         put("unilateral", ex.unilateral)
         put("alternativeIds", buildJsonArray { ex.alternativeIds.forEach { add(JsonPrimitive(it)) } })
@@ -126,15 +139,28 @@ object PwaSyncCodec {
         if (name.isEmpty()) return null
         val created = obj.lng("createdAt") ?: fallbackUpdatedAt
         val updated = obj.lng("updatedAt") ?: fallbackUpdatedAt
+        val broadFromWire = (obj["muscleGroups"] as? JsonArray)
+            ?.mapNotNull { parseMuscle(it.strSafe()) }
+            ?.distinct()
+            .orEmpty()
+        val granularFromWire = (obj["forgeGranularMuscles"] as? JsonArray)
+            ?.mapNotNull { parseMuscle(it.strSafe()) }
+            ?.distinct()
+            .orEmpty()
+        val resolvedMuscles = if (
+            granularFromWire.isNotEmpty() &&
+            (broadFromWire.isEmpty() || granularFromWire.map { it.broadGroup }.toSet() == broadFromWire.toSet())
+        ) {
+            granularFromWire
+        } else {
+            broadFromWire
+        }
 
         return Exercise(
             id = id,
             name = name,
             kind = parseKind(obj.str("kind")),
-            muscleGroups = (obj["muscleGroups"] as? JsonArray)
-                ?.mapNotNull { parseMuscle(it.strSafe()) }
-                ?.distinct()
-                .orEmpty(),
+            muscleGroups = resolvedMuscles,
             equipment = (obj["equipment"] as? JsonArray)
                 ?.mapNotNull { parseEquipment(it.strSafe()) }
                 ?.distinct()
@@ -320,6 +346,12 @@ object PwaSyncCodec {
                                                     put("side", st.side.toWire())
                                                     putNullableNumber("weightKg", st.weightKg)
                                                     putNullableInt("reps", st.reps)
+                                                    if (st.rightWeightKg != null) {
+                                                        put("forgeRightWeightKg", st.rightWeightKg)
+                                                    }
+                                                    if (st.rightReps != null) {
+                                                        put("forgeRightReps", st.rightReps)
+                                                    }
                                                     putNullableInt("timeSeconds", st.timeSeconds)
                                                     putNullableNumber("distanceMeters", st.distanceMeters)
                                                     putNullableNumber("rpe", st.rpe)
@@ -346,6 +378,9 @@ object PwaSyncCodec {
                                 putNullableInt("forgeDefaultRestSecondsSnapshot", e.defaultRestSecondsSnapshot)
                                 if (e.targetSummarySnapshot.isNotEmpty()) {
                                     put("forgeTargetSummarySnapshot", e.targetSummarySnapshot)
+                                }
+                                if (!e.supersetGroup.isNullOrBlank()) {
+                                    put("forgeSupersetGroup", e.supersetGroup)
                                 }
                             },
                         )
@@ -465,6 +500,7 @@ object PwaSyncCodec {
                 defaultRestSecondsSnapshot = eObj.int("forgeDefaultRestSecondsSnapshot")
                     ?: ex?.defaultRestSeconds,
                 targetSummarySnapshot = eObj.str("forgeTargetSummarySnapshot") ?: "",
+                supersetGroup = eObj.str("forgeSupersetGroup")?.takeIf { it.isNotBlank() },
                 notes = eObj.str("notes") ?: "",
             )
 
@@ -479,6 +515,8 @@ object PwaSyncCodec {
                     side = parseSide(sObj.str("side")),
                     weightKg = sObj.dbl("weightKg"),
                     reps = sObj.int("reps"),
+                    rightWeightKg = sObj.dbl("forgeRightWeightKg"),
+                    rightReps = sObj.int("forgeRightReps"),
                     timeSeconds = sObj.int("timeSeconds"),
                     distanceMeters = sObj.dbl("distanceMeters"),
                     rpe = sObj.dbl("rpe"),
@@ -831,6 +869,18 @@ object PwaSyncCodec {
         MuscleGroup.CARDIO -> "cardio"
         MuscleGroup.FULL_BODY -> "fullbody"
         MuscleGroup.OTHER -> "other"
+        MuscleGroup.UPPER_CHEST -> "upper_chest"
+        MuscleGroup.LATS -> "lats"
+        MuscleGroup.UPPER_BACK -> "upper_back"
+        MuscleGroup.TRAPS -> "traps"
+        MuscleGroup.LOWER_BACK -> "lower_back"
+        MuscleGroup.FRONT_DELTS -> "front_delts"
+        MuscleGroup.SIDE_DELTS -> "side_delts"
+        MuscleGroup.REAR_DELTS -> "rear_delts"
+        MuscleGroup.ADDUCTORS -> "adductors"
+        MuscleGroup.ABDUCTORS -> "abductors"
+        MuscleGroup.ABS -> "abs"
+        MuscleGroup.OBLIQUES -> "obliques"
     }
 
     private fun parseMuscle(raw: String?): MuscleGroup? = when (raw) {
@@ -848,6 +898,18 @@ object PwaSyncCodec {
         "cardio" -> MuscleGroup.CARDIO
         "fullbody" -> MuscleGroup.FULL_BODY
         "other" -> MuscleGroup.OTHER
+        "upper_chest" -> MuscleGroup.UPPER_CHEST
+        "lats" -> MuscleGroup.LATS
+        "upper_back" -> MuscleGroup.UPPER_BACK
+        "traps" -> MuscleGroup.TRAPS
+        "lower_back" -> MuscleGroup.LOWER_BACK
+        "front_delts" -> MuscleGroup.FRONT_DELTS
+        "side_delts" -> MuscleGroup.SIDE_DELTS
+        "rear_delts" -> MuscleGroup.REAR_DELTS
+        "adductors" -> MuscleGroup.ADDUCTORS
+        "abductors" -> MuscleGroup.ABDUCTORS
+        "abs" -> MuscleGroup.ABS
+        "obliques" -> MuscleGroup.OBLIQUES
         else -> null
     }
 

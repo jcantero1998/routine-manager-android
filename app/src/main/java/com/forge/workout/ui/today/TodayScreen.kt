@@ -2,6 +2,7 @@ package com.forge.workout.ui.today
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,6 +26,7 @@ import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CloudSync
+import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.WarningAmber
@@ -34,15 +36,25 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.forge.workout.R
@@ -57,7 +69,6 @@ import com.forge.workout.ui.components.ForgeHeroCard
 import com.forge.workout.ui.components.ForgePrimaryButton
 import com.forge.workout.ui.components.ForgeSectionLabel
 import com.forge.workout.ui.components.ForgeSurface
-import com.forge.workout.ui.components.ForgeTonalChip
 import com.forge.workout.ui.i18n.LocalAppLocale
 import com.forge.workout.ui.i18n.localizedActiveTimerSummary
 import com.forge.workout.ui.i18n.localizedLabel
@@ -87,6 +98,7 @@ fun TodayScreen(
 ) {
     val vm: TodayViewModel = viewModel(factory = TodayViewModel.factory(container))
     val state by vm.uiState.collectAsStateWithLifecycle()
+    val isStarting by vm.isStarting.collectAsStateWithLifecycle()
     val standaloneTimerState by container.standaloneTimersController.uiState.collectAsStateWithLifecycle()
     val authState by container.authManager.authState.collectAsStateWithLifecycle()
     val syncState by container.syncOrchestrator.state.collectAsStateWithLifecycle()
@@ -102,6 +114,17 @@ fun TodayScreen(
     val active = state.activeSession
     val mesoToday = state.activeMesoToday
     val heroRoutine = state.suggestedRoutine
+
+    var heroNowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(active?.session?.id, active?.session?.status) {
+        heroNowMs = System.currentTimeMillis()
+        if (active?.session?.status == SessionStatus.IN_PROGRESS) {
+            while (true) {
+                delay(1000L)
+                heroNowMs = System.currentTimeMillis()
+            }
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -139,17 +162,6 @@ fun TodayScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                if (canSwitchToTrainer) {
-                    ForgeTonalChip(
-                        label = stringResource(R.string.app_mode_coach_chip),
-                        selected = false,
-                        onClick = {
-                            container.appModeManager.setAppView(AppView.TRAINER)
-                            onOpenCoachPortal()
-                        },
-                    )
-                    Spacer(Modifier.width(4.dp))
-                }
                 if (authState is AuthState.SignedIn &&
                     (syncState.status == SyncStatus.SYNCING ||
                         syncState.status == SyncStatus.ERROR ||
@@ -159,7 +171,7 @@ fun TodayScreen(
                     val hasError = syncState.status == SyncStatus.ERROR || syncState.fatalCount > 0
                     IconButton(
                         onClick = onOpenAccount,
-                        modifier = Modifier.size(44.dp),
+                        modifier = Modifier.size(48.dp),
                     ) {
                         Icon(
                             imageVector = if (hasError) Icons.Outlined.WarningAmber else Icons.Outlined.CloudSync,
@@ -169,28 +181,8 @@ fun TodayScreen(
                     }
                 }
                 IconButton(
-                    onClick = onOpenAssistant,
-                    modifier = Modifier.size(44.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.AutoAwesome,
-                        contentDescription = stringResource(R.string.home_assistant_desc),
-                        tint = c.inkSecondary,
-                    )
-                }
-                IconButton(
-                    onClick = onOpenTimers,
-                    modifier = Modifier.size(44.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Timer,
-                        contentDescription = stringResource(R.string.home_timers_desc),
-                        tint = c.inkSecondary,
-                    )
-                }
-                IconButton(
                     onClick = onOpenSettings,
-                    modifier = Modifier.size(44.dp),
+                    modifier = Modifier.size(48.dp),
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Settings,
@@ -199,6 +191,38 @@ fun TodayScreen(
                     )
                 }
             }
+        }
+
+        Spacer(Modifier.height(12.dp))
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (canSwitchToTrainer) {
+                HomeQuickActionChip(
+                    label = stringResource(R.string.app_mode_coach_chip),
+                    icon = Icons.Outlined.Groups,
+                    iconTint = c.accent,
+                    onClick = {
+                        container.appModeManager.setAppView(AppView.TRAINER)
+                        onOpenCoachPortal()
+                    },
+                )
+            }
+            HomeQuickActionChip(
+                label = stringResource(R.string.home_assistant_desc),
+                icon = Icons.Outlined.AutoAwesome,
+                onClick = onOpenAssistant,
+            )
+            HomeQuickActionChip(
+                label = stringResource(R.string.home_timers_desc),
+                icon = Icons.Outlined.Timer,
+                onClick = onOpenTimers,
+            )
         }
 
         Spacer(Modifier.height(16.dp))
@@ -258,7 +282,7 @@ fun TodayScreen(
                             R.string.home_sets_of_total,
                             active.totalCompletedSets,
                             active.totalSets,
-                            UnitConverter.formatDurationMs(active.session.netDurationMs()),
+                            UnitConverter.formatDurationMs(active.session.netDurationMs(heroNowMs)),
                         ),
                         style = ForgeNumericStyles.metricSmall,
                         color = c.inkSecondary,
@@ -295,6 +319,8 @@ fun TodayScreen(
                         text = badgeText,
                         style = MaterialTheme.typography.labelSmall,
                         color = badgeColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                     Spacer(Modifier.height(10.dp))
                     Text(
@@ -305,16 +331,21 @@ fun TodayScreen(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Spacer(Modifier.height(6.dp))
-                    val muscleNames = heroRoutine.items
+                    val allHeroMuscles = heroRoutine.items
                         .flatMap { it.exercise.muscleGroups }
                         .distinct()
-                        .take(3)
-                        .map { it.localizedLabel() }
+                    val heroMuscleText = if (allHeroMuscles.isEmpty()) {
+                        ""
+                    } else {
+                        val shown = allHeroMuscles.take(3).map { it.localizedLabel() }.joinToString(", ")
+                        val extra = allHeroMuscles.size - 3
+                        if (extra > 0) "$shown +$extra" else shown
+                    }
                     val totalSets = heroRoutine.items.sumOf { it.prescription.targetSets }
                     val exCountStr = localizedPluralsExercises(heroRoutine.items.size)
                     val setCountStr = localizedPluralsSets(totalSets)
                     val heroMeta = buildList {
-                        if (muscleNames.isNotEmpty()) add(muscleNames.joinToString(", "))
+                        if (heroMuscleText.isNotEmpty()) add(heroMuscleText)
                         add(exCountStr)
                         if (totalSets > 0) add(setCountStr)
                     }.joinToString(" · ")
@@ -341,8 +372,12 @@ fun TodayScreen(
                     }
                     Spacer(Modifier.height(20.dp))
                     ForgePrimaryButton(
-                        text = stringResource(R.string.home_start_workout),
+                        text = stringResource(
+                            if (state.isSuggestedDoneToday) R.string.home_train_again else R.string.home_start_workout,
+                        ),
                         icon = Icons.Default.PlayArrow,
+                        enabled = !isStarting,
+                        loading = isStarting,
                         onClick = { vm.startRoutine(heroRoutine.routine.id, onWorkoutStarted) },
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -491,12 +526,15 @@ fun TodayScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { vm.startFreeWorkout(onWorkoutStarted) }
+                    .clickable(enabled = !isStarting) { vm.startFreeWorkout(onWorkoutStarted) }
                     .padding(vertical = 15.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f),
+                ) {
                     Icon(
                         imageVector = Icons.Default.Bolt,
                         contentDescription = null,
@@ -509,6 +547,8 @@ fun TodayScreen(
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Medium,
                         color = c.inkPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
                 Icon(
@@ -574,7 +614,7 @@ fun TodayScreen(
                 }
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                    contentDescription = stringResource(R.string.home_open_last_session_desc),
+                    contentDescription = null,
                     tint = c.inkMuted,
                     modifier = Modifier.size(20.dp),
                 )
@@ -628,14 +668,19 @@ fun TodayScreen(
                             }
                         }
                         Spacer(Modifier.height(2.dp))
-                        val rowMuscles = rwe.items
+                        val allRowMuscles = rwe.items
                             .flatMap { it.exercise.muscleGroups }
                             .distinct()
-                            .take(2)
-                            .map { it.localizedLabel() }
+                        val rowMuscleText = if (allRowMuscles.isEmpty()) {
+                            ""
+                        } else {
+                            val shown = allRowMuscles.take(2).map { it.localizedLabel() }.joinToString(", ")
+                            val extra = allRowMuscles.size - 2
+                            if (extra > 0) "$shown +$extra" else shown
+                        }
                         val rowSets = rwe.items.sumOf { it.prescription.targetSets }
                         val rowSub = buildList {
-                            if (rowMuscles.isNotEmpty()) add(rowMuscles.joinToString(", "))
+                            if (rowMuscleText.isNotEmpty()) add(rowMuscleText)
                             add(localizedPluralsExercises(rwe.items.size))
                             if (rowSets > 0) add(localizedPluralsSets(rowSets))
                         }.joinToString(" · ")
@@ -648,21 +693,30 @@ fun TodayScreen(
                         )
                     }
                     if (active == null) {
-                        Spacer(Modifier.width(12.dp))
+                        Spacer(Modifier.width(8.dp))
                         Box(
                             modifier = Modifier
-                                .size(38.dp)
+                                .size(48.dp)
                                 .clip(CircleShape)
-                                .background(c.surfaceSubtle)
-                                .clickable { vm.startRoutine(rwe.routine.id, onWorkoutStarted) },
+                                .clickable(enabled = !isStarting) {
+                                    vm.startRoutine(rwe.routine.id, onWorkoutStarted)
+                                },
                             contentAlignment = Alignment.Center,
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.PlayArrow,
-                                contentDescription = stringResource(R.string.home_start_routine_desc, rwe.routine.name),
-                                tint = c.inkPrimary,
-                                modifier = Modifier.size(18.dp),
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(CircleShape)
+                                    .background(c.surfaceSubtle),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.PlayArrow,
+                                    contentDescription = stringResource(R.string.home_start_routine_desc, rwe.routine.name),
+                                    tint = c.inkPrimary,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
                         }
                     }
                 }
@@ -675,12 +729,53 @@ fun TodayScreen(
 }
 
 @Composable
+private fun HomeQuickActionChip(
+    label: String,
+    icon: ImageVector,
+    onClick: () -> Unit,
+    iconTint: Color = ForgeThemeTokens.colors.inkSecondary,
+    modifier: Modifier = Modifier,
+) {
+    val c = ForgeThemeTokens.colors
+    Surface(
+        modifier = modifier
+            .clip(RoundedCornerShape(percent = 50))
+            .clickable(role = Role.Button, onClick = onClick),
+        shape = RoundedCornerShape(percent = 50),
+        color = c.surfaceSubtle,
+        border = null,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = iconTint,
+                modifier = Modifier.size(16.dp),
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Medium,
+                color = c.inkSecondary,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+@Composable
 private fun WeekStripRow(
     weekStatus: List<WeekDayStatus>,
     locale: java.util.Locale,
 ) {
     if (weekStatus.isEmpty()) return
     val c = ForgeThemeTokens.colors
+    val todayLabel = stringResource(R.string.common_today)
+    val trainedLabel = stringResource(R.string.common_done)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -688,13 +783,27 @@ private fun WeekStripRow(
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         weekStatus.forEach { day ->
+            val dayOfWeek = DayOfWeek.of(day.isoDay)
             val letter = remember(day.isoDay, locale) {
-                DayOfWeek.of(day.isoDay)
-                    .getDisplayName(TextStyle.NARROW, locale)
-                    .uppercase(locale)
+                dayOfWeek.getDisplayName(TextStyle.NARROW, locale).uppercase(locale)
+            }
+            val fullDayName = remember(day.isoDay, locale) {
+                dayOfWeek.getDisplayName(TextStyle.FULL, locale)
+            }
+            val dayDesc = buildString {
+                append(fullDayName)
+                if (day.isToday) append(", ").append(todayLabel)
+                if (day.trained) append(", ").append(trainedLabel)
             }
             Column(
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .weight(1f)
+                    .semantics(mergeDescendants = true) {
+                        contentDescription = dayDesc
+                        if (day.trained) {
+                            stateDescription = trainedLabel
+                        }
+                    },
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(

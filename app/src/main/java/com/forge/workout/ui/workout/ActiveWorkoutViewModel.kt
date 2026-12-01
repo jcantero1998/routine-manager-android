@@ -12,6 +12,7 @@ import com.forge.workout.domain.model.LoggedSet
 import com.forge.workout.domain.model.SessionEntryWithSets
 import com.forge.workout.domain.model.SessionStatus
 import com.forge.workout.domain.model.SetType
+import com.forge.workout.domain.model.Side
 import com.forge.workout.domain.model.WorkoutSessionWithDetails
 import com.forge.workout.domain.stats.StatsEngine
 import com.forge.workout.domain.util.UnitConverter
@@ -23,6 +24,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -65,6 +67,9 @@ class ActiveWorkoutViewModel(
 
     private val _autoOpenSetIds = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val autoOpenSetIds: SharedFlow<String> = _autoOpenSetIds.asSharedFlow()
+
+    private val _isFinishing = MutableStateFlow(false)
+    val isFinishing: StateFlow<Boolean> = _isFinishing.asStateFlow()
     private val mutationMutex = Mutex()
     private var initializedEntryForSessionId: String? = null
     private var lastRestStartedAt: Long = 0L
@@ -243,14 +248,18 @@ class ActiveWorkoutViewModel(
                 }
 
                 if (!wasCompleted && outcome.updatedSet.isCompleted) {
-                    val curIdx = currentEntryIndexState.value
-                    val entryAllDone = entryWithSets.sets.all { it.id == set.id || it.isCompleted }
-                    if (entryAllDone) {
-                        val nextPendingIdx = active.entries.indices.firstOrNull { idx ->
-                            idx > curIdx && active.entries[idx].sets.any { s -> !s.isCompleted }
-                        }
-                        if (nextPendingIdx != null) {
-                            currentEntryIndexState.value = nextPendingIdx
+                    if (outcome.nextEntryIndex != null) {
+                        currentEntryIndexState.value = outcome.nextEntryIndex
+                    } else {
+                        val curIdx = currentEntryIndexState.value
+                        val entryAllDone = entryWithSets.sets.all { it.id == set.id || it.isCompleted }
+                        if (entryAllDone) {
+                            val nextPendingIdx = active.entries.indices.firstOrNull { idx ->
+                                idx > curIdx && active.entries[idx].sets.any { s -> !s.isCompleted }
+                            }
+                            if (nextPendingIdx != null) {
+                                currentEntryIndexState.value = nextPendingIdx
+                            }
                         }
                     }
                 }
@@ -259,7 +268,6 @@ class ActiveWorkoutViewModel(
                 if (outcome.cancelActiveRest) {
                     container.restTimerController.skip()
                 } else if (restSec != null && restSec > 0) {
-                    restCollapsedState.value = false
                     val lctx = container.localizedContext(settings.language)
                     container.restTimerController.start(
                         durationSeconds = restSec,
@@ -267,6 +275,15 @@ class ActiveWorkoutViewModel(
                         setLabel = lctx.getString(R.string.workout_set_completed_label, set.position + 1),
                     )
                 }
+            }
+        }
+    }
+
+    fun toggleSupersetWithPrevious(entryId: String) {
+        viewModelScope.launch {
+            mutationMutex.withLock {
+                val sessionId = container.workoutRepository.getActiveSession()?.session?.id ?: return@withLock
+                container.workoutEngine.toggleSupersetWithPrevious(sessionId, entryId)
             }
         }
     }
@@ -288,14 +305,20 @@ class ActiveWorkoutViewModel(
         }
     }
 
-    fun stepWeight(setId: String, allowNegative: Boolean, direction: Int) {
+    fun stepWeight(
+        setId: String,
+        allowNegative: Boolean,
+        direction: Int,
+        stepDisplayOverride: Double? = null,
+    ) {
         val unit = uiState.value.settings.weightUnit
-        val stepDisplay = UnitConverter.weightStepDisplay(unit)
+        val stepDisplay = stepDisplayOverride ?: UnitConverter.weightStepDisplay(unit)
         patchSet(setId) { fresh ->
             val currentDisplay = fresh.weightKg?.let { UnitConverter.kgToDisplay(it, unit) } ?: 0.0
             val rawNext = currentDisplay + direction * stepDisplay
-            val nextDisplay = if (allowNegative) rawNext else rawNext.coerceAtLeast(0.0)
-            val nextKg = UnitConverter.displayToKg(nextDisplay, unit)
+            val clampedDisplay = if (allowNegative) rawNext else rawNext.coerceAtLeast(0.0)
+            val roundedDisplay = kotlin.math.round(clampedDisplay * 10.0) / 10.0
+            val nextKg = UnitConverter.displayToKg(roundedDisplay, unit)
             fresh.copy(weightKg = nextKg)
         }
     }
@@ -305,6 +328,50 @@ class ActiveWorkoutViewModel(
             val current = fresh.reps ?: 0
             val next = (current + direction).coerceAtLeast(0)
             fresh.copy(reps = next)
+        }
+    }
+
+    fun toggleSplitSides(setId: String, enabled: Boolean) {
+        if (enabled) {
+            patchSet(setId) { fresh ->
+                val seedRightWeight = fresh.rightWeightKg ?: fresh.weightKg
+                val seedRightReps = fresh.rightReps ?: fresh.reps ?: fresh.targetReps ?: 0
+                fresh.copy(
+                    side = Side.BOTH,
+                    rightWeightKg = seedRightWeight,
+                    rightReps = seedRightReps,
+                )
+            }
+        } else {
+            patchSet(setId) { fresh ->
+                fresh.copy(rightWeightKg = null, rightReps = null)
+            }
+        }
+    }
+
+    fun stepRightWeight(
+        setId: String,
+        allowNegative: Boolean,
+        direction: Int,
+        stepDisplayOverride: Double? = null,
+    ) {
+        val unit = uiState.value.settings.weightUnit
+        val stepDisplay = stepDisplayOverride ?: UnitConverter.weightStepDisplay(unit)
+        patchSet(setId) { fresh ->
+            val currentDisplay = fresh.resolvedRightWeightKg()?.let { UnitConverter.kgToDisplay(it, unit) } ?: 0.0
+            val rawNext = currentDisplay + direction * stepDisplay
+            val clampedDisplay = if (allowNegative) rawNext else rawNext.coerceAtLeast(0.0)
+            val roundedDisplay = kotlin.math.round(clampedDisplay * 10.0) / 10.0
+            val nextKg = UnitConverter.displayToKg(roundedDisplay, unit)
+            fresh.copy(rightWeightKg = nextKg)
+        }
+    }
+
+    fun stepRightReps(setId: String, direction: Int) {
+        patchSet(setId) { fresh ->
+            val current = fresh.resolvedRightReps() ?: 0
+            val next = (current + direction).coerceAtLeast(0)
+            fresh.copy(rightReps = next)
         }
     }
 
@@ -472,30 +539,42 @@ class ActiveWorkoutViewModel(
     }
 
     fun finishWorkout(onFinished: (String) -> Unit) {
+        if (_isFinishing.value) return
+        _isFinishing.value = true
         viewModelScope.launch {
-            val finishedId = mutationMutex.withLock {
-                val active = container.workoutRepository.getActiveSession() ?: return@withLock null
-                container.autoWorkoutRunner.stop(clearRest = false)
-                container.restTimerController.skip()
-                container.workoutEngine.finishWorkout(active.session.id)
-                active.session.id
-            } ?: return@launch
-            withContext(Dispatchers.Main.immediate) {
-                onFinished(finishedId)
+            try {
+                val finishedId = mutationMutex.withLock {
+                    val active = container.workoutRepository.getActiveSession() ?: return@withLock null
+                    container.autoWorkoutRunner.stop(clearRest = false)
+                    container.restTimerController.skip()
+                    container.workoutEngine.finishWorkout(active.session.id)
+                    active.session.id
+                } ?: return@launch
+                withContext(Dispatchers.Main.immediate) {
+                    onFinished(finishedId)
+                }
+            } finally {
+                _isFinishing.value = false
             }
         }
     }
 
     fun discardWorkout(onDiscarded: () -> Unit) {
+        if (_isFinishing.value) return
+        _isFinishing.value = true
         viewModelScope.launch {
-            mutationMutex.withLock {
-                val active = container.workoutRepository.getActiveSession() ?: return@withLock
-                container.autoWorkoutRunner.stop(clearRest = false)
-                container.restTimerController.skip()
-                container.workoutEngine.discardWorkout(active.session.id)
-            }
-            withContext(Dispatchers.Main.immediate) {
-                onDiscarded()
+            try {
+                mutationMutex.withLock {
+                    val active = container.workoutRepository.getActiveSession() ?: return@withLock
+                    container.autoWorkoutRunner.stop(clearRest = false)
+                    container.restTimerController.skip()
+                    container.workoutEngine.discardWorkout(active.session.id)
+                }
+                withContext(Dispatchers.Main.immediate) {
+                    onDiscarded()
+                }
+            } finally {
+                _isFinishing.value = false
             }
         }
     }

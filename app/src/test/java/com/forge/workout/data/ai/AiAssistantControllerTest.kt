@@ -20,6 +20,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -193,6 +194,46 @@ class AiAssistantControllerTest {
             controller.deleteConversation(active)
             advanceUntilIdle()
             assertEquals(1, controller.conversations.value.size)
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun `cancellation resets status to IDLE and rethrows without error state`() = runTest {
+        val started = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val neverReturns = kotlinx.coroutines.CompletableDeferred<GeminiTurn>()
+        val suspendingClient = object : AiChatClient {
+            override suspend fun generateContent(
+                config: AiConfig,
+                history: List<ChatMessage>,
+                systemInstruction: String,
+                tools: List<ToolDefinition>,
+            ): GeminiTurn {
+                started.complete(Unit)
+                return neverReturns.await()
+            }
+        }
+        val (controller, scope) = buildController(testScheduler, suspendingClient)
+        var caughtCancellation = false
+        try {
+            val sendJob = scope.launch {
+                try {
+                    controller.send("Long running request")
+                } catch (_: kotlinx.coroutines.CancellationException) {
+                    caughtCancellation = true
+                }
+            }
+            testScheduler.runCurrent()
+            started.await()
+            assertEquals(AssistantStatus.THINKING, controller.status.value)
+
+            sendJob.cancel()
+            advanceUntilIdle()
+
+            assertTrue(caughtCancellation)
+            assertEquals(AssistantStatus.IDLE, controller.status.value)
+            assertNull(controller.error.value)
         } finally {
             scope.cancel()
         }

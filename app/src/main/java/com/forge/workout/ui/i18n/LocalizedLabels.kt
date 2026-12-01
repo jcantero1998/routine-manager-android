@@ -113,6 +113,18 @@ fun MuscleGroup.labelResId(): Int = when (this) {
     MuscleGroup.CARDIO -> R.string.muscle_cardio
     MuscleGroup.FULL_BODY -> R.string.muscle_full_body
     MuscleGroup.OTHER -> R.string.muscle_other
+    MuscleGroup.UPPER_CHEST -> R.string.muscle_upper_chest
+    MuscleGroup.LATS -> R.string.muscle_lats
+    MuscleGroup.UPPER_BACK -> R.string.muscle_upper_back
+    MuscleGroup.TRAPS -> R.string.muscle_traps
+    MuscleGroup.LOWER_BACK -> R.string.muscle_lower_back
+    MuscleGroup.FRONT_DELTS -> R.string.muscle_front_delts
+    MuscleGroup.SIDE_DELTS -> R.string.muscle_side_delts
+    MuscleGroup.REAR_DELTS -> R.string.muscle_rear_delts
+    MuscleGroup.ADDUCTORS -> R.string.muscle_adductors
+    MuscleGroup.ABDUCTORS -> R.string.muscle_abductors
+    MuscleGroup.ABS -> R.string.muscle_abs
+    MuscleGroup.OBLIQUES -> R.string.muscle_obliques
 }
 
 @Composable
@@ -384,8 +396,22 @@ fun localizedPluralsSets(count: Int): String =
     pluralStringResource(R.plurals.plural_sets, count, count)
 
 @Composable
+fun localizedPluralsEffectiveSets(effectiveSets: Double): String {
+    val rounded = kotlin.math.round(effectiveSets * 10.0) / 10.0
+    return if (kotlin.math.abs(rounded - rounded.toInt()) < 0.001) {
+        localizedPluralsSets(rounded.toInt())
+    } else {
+        stringResource(R.string.plural_sets_decimal, UnitConverter.formatDecimal(rounded, 1))
+    }
+}
+
+@Composable
 fun localizedPluralsSessions(count: Int): String =
     pluralStringResource(R.plurals.plural_sessions, count, count)
+
+@Composable
+fun localizedPluralsActiveDays(count: Int): String =
+    pluralStringResource(R.plurals.plural_active_days, count, count)
 
 @Composable
 fun localizedPluralsWeeks(count: Int): String =

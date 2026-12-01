@@ -67,7 +67,7 @@ fun ActiveWorkoutMiniBar(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .padding(horizontal = 20.dp, vertical = 8.dp)
             .clip(RoundedCornerShape(18.dp))
             .clickable(onClick = onResumeClick),
         shape = RoundedCornerShape(18.dp),
@@ -126,7 +126,7 @@ fun ActiveWorkoutMiniBar(
                 }
                 Surface(
                     shape = RoundedCornerShape(percent = 50),
-                    color = if (restSec < 0) c.destructiveTint else c.accentTint,
+                    color = if (restSec < 0) c.successTint else c.accentTint,
                     modifier = Modifier.padding(end = 10.dp),
                 ) {
                     Row(
@@ -136,14 +136,14 @@ fun ActiveWorkoutMiniBar(
                         Icon(
                             imageVector = Icons.Default.Timer,
                             contentDescription = null,
-                            tint = if (restSec < 0) c.destructive else c.accent,
+                            tint = if (restSec < 0) c.success else c.onAccentTint,
                             modifier = Modifier.size(13.dp),
                         )
                         Spacer(Modifier.width(4.dp))
                         Text(
                             text = UnitConverter.formatCountdownSeconds(restSec),
                             style = ForgeNumericStyles.metricSmall,
-                            color = if (restSec < 0) c.destructive else c.accent,
+                            color = if (restSec < 0) c.success else c.onAccentTint,
                         )
                     }
                 }
@@ -161,7 +161,7 @@ fun ActiveWorkoutMiniBar(
                 Spacer(Modifier.width(4.dp))
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                    contentDescription = stringResource(R.string.minibar_resume_desc),
+                    contentDescription = null,
                     tint = c.accent,
                     modifier = Modifier.size(15.dp),
                 )

@@ -77,6 +77,7 @@ import com.forge.workout.domain.model.LoggedSet
 import com.forge.workout.domain.model.SessionEntryWithSets
 import com.forge.workout.domain.model.SetType
 import com.forge.workout.domain.model.Side
+import com.forge.workout.domain.model.SupersetLayout
 import com.forge.workout.domain.util.UnitConverter
 import com.forge.workout.ui.components.ForgeConfirmDialog
 import com.forge.workout.ui.components.ForgeEmptyBlock
@@ -94,6 +95,7 @@ import com.forge.workout.ui.i18n.localizedLabel
 import com.forge.workout.ui.theme.ForgeNumericStyles
 import com.forge.workout.ui.theme.ForgeThemeTokens
 import com.forge.workout.ui.workout.WorkoutSharePreviewSheet
+import com.forge.workout.ui.workout.formatLoggedSetSummary
 import com.forge.workout.ui.workout.rememberWorkoutShareCardData
 import java.text.DateFormat
 import java.time.Instant
@@ -441,18 +443,38 @@ fun SessionDetailScreen(
             }
 
             // Exercises & Sets
-            details.entries.forEach { entryWithSets ->
+            val supersetLabels = SupersetLayout.computeLabels(details.entries.map { it.entry.supersetGroup })
+            details.entries.forEachIndexed { entryIdx, entryWithSets ->
                 val entry = entryWithSets.entry
+                val ssLabel = supersetLabels.getOrNull(entryIdx)
                 item(key = "entry_header_${entry.id}") {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        ForgeSectionLabel(
-                            title = entry.exerciseNameSnapshot,
+                        Row(
                             modifier = Modifier.weight(1f),
-                        )
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            if (ssLabel != null) {
+                                Text(
+                                    text = ssLabel,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = c.accent,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .background(c.accentTint)
+                                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                                )
+                            }
+                            ForgeSectionLabel(
+                                title = entry.exerciseNameSnapshot,
+                                modifier = Modifier.weight(1f, fill = false),
+                            )
+                        }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             TextButton(
                                 onClick = {
@@ -546,16 +568,23 @@ fun SessionDetailScreen(
                             )
 
                             Column(modifier = Modifier.weight(1f)) {
+                                val leftCode = stringResource(R.string.workout_side_left_short)
+                                val rightCode = stringResource(R.string.workout_side_right_short)
                                 Text(
-                                    text = formatHistoricalSetMetrics(set, entry.exerciseKindSnapshot, state.settings)
-                                        .ifBlank { stringResource(R.string.ses_detail_logged_set) },
+                                    text = formatHistoricalSetMetrics(
+                                        set = set,
+                                        kind = entry.exerciseKindSnapshot,
+                                        settings = state.settings,
+                                        leftCode = leftCode,
+                                        rightCode = rightCode,
+                                    ).ifBlank { stringResource(R.string.ses_detail_logged_set) },
                                     style = ForgeNumericStyles.metricMedium,
                                     color = c.inkPrimary,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 val secondaryParts = buildList {
-                                    if (entry.unilateralSnapshot && set.side != Side.BOTH) {
+                                    if (entry.unilateralSnapshot && !set.hasSplitSides && set.side != Side.BOTH) {
                                         add(sideLabel)
                                     }
                                     rpeLabel?.let { add(it) }
@@ -583,7 +612,7 @@ fun SessionDetailScreen(
                                         .padding(horizontal = 7.dp, vertical = 2.dp),
                                 ) {
                                     Text(
-                                        text = "PR",
+                                        text = stringResource(R.string.common_pr_badge),
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.SemiBold,
                                         color = c.onAccentTint,
@@ -751,7 +780,9 @@ private fun EditHistoricalSetSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val kind = entryWithSets.entry.exerciseKindSnapshot
     val unit = settings.weightUnit
+    val canSplitSides = entryWithSets.entry.unilateralSnapshot && (kind.requiresReps || kind.allowsOptionalWeight)
 
+    var splitSides by remember(set.id) { mutableStateOf(canSplitSides && set.hasSplitSides) }
     var weightText by remember(set.id) {
         mutableStateOf(
             set.weightKg?.let {
@@ -760,6 +791,16 @@ private fun EditHistoricalSetSheet(
         )
     }
     var repsText by remember(set.id) { mutableStateOf(set.reps?.toString().orEmpty()) }
+    var rightWeightText by remember(set.id) {
+        mutableStateOf(
+            set.resolvedRightWeightKg()?.let {
+                UnitConverter.formatDecimal(UnitConverter.kgToDisplay(it, unit), 1)
+            }.orEmpty(),
+        )
+    }
+    var rightRepsText by remember(set.id) {
+        mutableStateOf(set.resolvedRightReps()?.toString().orEmpty())
+    }
     var timeText by remember(set.id) { mutableStateOf(set.timeSeconds?.toString().orEmpty()) }
     var distanceText by remember(set.id) {
         mutableStateOf(set.distanceMeters?.let { UnitConverter.formatDecimal(it, 2) }.orEmpty())
@@ -809,7 +850,116 @@ private fun EditHistoricalSetSheet(
                 }
             }
 
-            if (kind == ExerciseKind.WEIGHT_REPS_TIME_DISTANCE) {
+            if (canSplitSides) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.workout_split_lr_switch_label),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = c.inkPrimary,
+                    )
+                    Switch(
+                        checked = splitSides,
+                        onCheckedChange = { enabled ->
+                            splitSides = enabled
+                            if (enabled) {
+                                side = Side.BOTH
+                                if (rightWeightText.isBlank()) rightWeightText = weightText
+                                if (rightRepsText.isBlank()) rightRepsText = repsText
+                            }
+                        },
+                        colors = forgeSwitchColors(),
+                    )
+                }
+            }
+
+            if (splitSides && canSplitSides) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (kind.allowsOptionalWeight) {
+                            OutlinedTextField(
+                                value = weightText,
+                                onValueChange = { weightText = it },
+                                label = { Text(stringResource(R.string.ses_detail_left_weight_unit, unit.symbol)) },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                singleLine = true,
+                                shape = RoundedCornerShape(14.dp),
+                                colors = forgeFieldColors(),
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        if (kind.requiresReps) {
+                            OutlinedTextField(
+                                value = repsText,
+                                onValueChange = { repsText = it },
+                                label = { Text(stringResource(R.string.ses_detail_left_reps)) },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                singleLine = true,
+                                shape = RoundedCornerShape(14.dp),
+                                colors = forgeFieldColors(),
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (kind.allowsOptionalWeight) {
+                            OutlinedTextField(
+                                value = rightWeightText,
+                                onValueChange = { rightWeightText = it },
+                                label = { Text(stringResource(R.string.ses_detail_right_weight_unit, unit.symbol)) },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                singleLine = true,
+                                shape = RoundedCornerShape(14.dp),
+                                colors = forgeFieldColors(),
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        if (kind.requiresReps) {
+                            OutlinedTextField(
+                                value = rightRepsText,
+                                onValueChange = { rightRepsText = it },
+                                label = { Text(stringResource(R.string.ses_detail_right_reps)) },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                singleLine = true,
+                                shape = RoundedCornerShape(14.dp),
+                                colors = forgeFieldColors(),
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                    if (kind.requiresTime || kind.requiresDistance) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (kind.requiresTime) {
+                                OutlinedTextField(
+                                    value = timeText,
+                                    onValueChange = { timeText = it },
+                                    label = { Text(stringResource(R.string.ex_edit_time_s)) },
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                    singleLine = true,
+                                    shape = RoundedCornerShape(14.dp),
+                                    colors = forgeFieldColors(),
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                            if (kind.requiresDistance) {
+                                OutlinedTextField(
+                                    value = distanceText,
+                                    onValueChange = { distanceText = it },
+                                    label = { Text(stringResource(R.string.ses_detail_dist_m)) },
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                    singleLine = true,
+                                    shape = RoundedCornerShape(14.dp),
+                                    colors = forgeFieldColors(),
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                        }
+                    }
+                }
+            } else if (kind == ExerciseKind.WEIGHT_REPS_TIME_DISTANCE) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(
@@ -939,7 +1089,7 @@ private fun EditHistoricalSetSheet(
                 }
             }
 
-            if (entryWithSets.entry.unilateralSnapshot) {
+            if (entryWithSets.entry.unilateralSnapshot && !splitSides) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Side.entries.forEach { s ->
                         ForgeTonalChip(
@@ -951,40 +1101,44 @@ private fun EditHistoricalSetSheet(
                 }
             }
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("RPE", style = MaterialTheme.typography.labelMedium, color = c.inkSecondary)
-                Spacer(Modifier.width(4.dp))
-                listOf(6.0, 6.5, 7.0, 7.5, 8.0, 8.5, 9.0, 9.5, 10.0).forEach { v ->
-                    val label = if (v % 1.0 == 0.0) v.toInt().toString() else v.toString()
-                    ForgeTonalChip(
-                        label = label,
-                        selected = rpe == v,
-                        onClick = { rpe = if (rpe == v) null else v },
-                    )
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = stringResource(R.string.set_details_rpe),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = c.inkSecondary,
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    listOf(6.0, 6.5, 7.0, 7.5, 8.0, 8.5, 9.0, 9.5, 10.0).forEach { v ->
+                        val label = if (v % 1.0 == 0.0) v.toInt().toString() else v.toString()
+                        ForgeTonalChip(
+                            label = label,
+                            selected = rpe == v,
+                            onClick = { rpe = if (rpe == v) null else v },
+                        )
+                    }
                 }
             }
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("RIR", style = MaterialTheme.typography.labelMedium, color = c.inkSecondary)
-                Spacer(Modifier.width(4.dp))
-                (0..5).forEach { v ->
-                    ForgeTonalChip(
-                        label = "$v",
-                        selected = rir == v,
-                        onClick = { rir = if (rir == v) null else v },
-                    )
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = stringResource(R.string.set_details_rir),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = c.inkSecondary,
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    (0..5).forEach { v ->
+                        ForgeTonalChip(
+                            label = "$v",
+                            selected = rir == v,
+                            onClick = { rir = if (rir == v) null else v },
+                        )
+                    }
                 }
             }
 
@@ -1008,7 +1162,20 @@ private fun EditHistoricalSetSheet(
                             ?.let { w -> if (kind.usesBodyweight) w else w.coerceAtLeast(0.0) }
                             ?.let { UnitConverter.displayToKg(it, unit) }
                     } else null
-                    val r = if (kind.requiresReps) repsText.trim().toIntOrNull() else null
+                    val r = if (kind.requiresReps) repsText.trim().toIntOrNull()?.coerceAtLeast(0) else null
+                    val rwKg = if (splitSides && canSplitSides && kind.allowsOptionalWeight) {
+                        rightWeightText.trim().replace(',', '.').toDoubleOrNull()
+                            ?.let { w -> if (kind.usesBodyweight) w else w.coerceAtLeast(0.0) }
+                            ?.let { UnitConverter.displayToKg(it, unit) }
+                    } else null
+                    val rrParsed = if (splitSides && canSplitSides && kind.requiresReps) {
+                        rightRepsText.trim().toIntOrNull()?.coerceAtLeast(0)
+                    } else null
+                    val finalRightReps = if (splitSides && canSplitSides && rwKg == null && rrParsed == null) {
+                        0
+                    } else {
+                        rrParsed
+                    }
                     val t = if (kind.requiresTime) timeText.trim().toIntOrNull() else null
                     val d = if (kind.requiresDistance) {
                         distanceText.trim().replace(',', '.').toDoubleOrNull()
@@ -1017,10 +1184,16 @@ private fun EditHistoricalSetSheet(
                         set.copy(
                             weightKg = wKg,
                             reps = r,
+                            rightWeightKg = if (splitSides && canSplitSides) rwKg else null,
+                            rightReps = if (splitSides && canSplitSides) finalRightReps else null,
                             timeSeconds = t,
                             distanceMeters = d,
                             setType = setType,
-                            side = if (entryWithSets.entry.unilateralSnapshot) side else Side.BOTH,
+                            side = when {
+                                splitSides && canSplitSides -> Side.BOTH
+                                entryWithSets.entry.unilateralSnapshot -> side
+                                else -> Side.BOTH
+                            },
                             rpe = rpe,
                             rir = rir,
                             notes = notes.trim(),
@@ -1169,16 +1342,30 @@ fun formatHistoricalSetMetrics(
     set: LoggedSet,
     kind: ExerciseKind,
     settings: AppSettings,
+    leftCode: String = "L",
+    rightCode: String = "R",
+    repsUnit: String = "reps",
+    secSuffix: String = "s",
 ): String {
+    if (set.hasSplitSides) {
+        return formatLoggedSetSummary(
+            set = set,
+            unit = settings.weightUnit,
+            leftCode = leftCode,
+            rightCode = rightCode,
+            repsUnit = repsUnit,
+            secSuffix = secSuffix,
+        ).takeIf { it != "—" }.orEmpty()
+    }
     val parts = mutableListOf<String>()
     if (kind.requiresWeight || (kind.allowsOptionalWeight && set.weightKg != null)) {
         set.weightKg?.let { parts += UnitConverter.formatWeight(it, settings.weightUnit) }
     }
     if (kind.requiresReps) {
-        set.reps?.let { parts += "$it reps" }
+        set.reps?.let { parts += "$it $repsUnit" }
     }
     if (kind.requiresTime) {
-        set.timeSeconds?.let { parts += "${it}s" }
+        set.timeSeconds?.let { parts += "$it$secSuffix" }
     }
     if (kind.requiresDistance) {
         set.distanceMeters?.let { parts += UnitConverter.formatDistanceMeters(it) }

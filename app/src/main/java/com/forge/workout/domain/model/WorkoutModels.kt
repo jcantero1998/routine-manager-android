@@ -73,6 +73,7 @@ data class SessionEntry(
     val barWeightKgSnapshot: Double? = null,
     val defaultRestSecondsSnapshot: Int? = null,
     val targetSummarySnapshot: String = "",
+    val supersetGroup: String? = null,
     val notes: String = "",
 )
 
@@ -85,6 +86,8 @@ data class LoggedSet(
     val side: Side = Side.BOTH,
     val weightKg: Double? = null,
     val reps: Int? = null,
+    val rightWeightKg: Double? = null,
+    val rightReps: Int? = null,
     val timeSeconds: Int? = null,
     val distanceMeters: Double? = null,
     val rpe: Double? = null,
@@ -103,6 +106,9 @@ data class LoggedSet(
 ) {
     val isCompleted: Boolean get() = completedAt != null
     val isHalfCompleted: Boolean get() = completedAt == null && firstHalfCompletedAt != null
+    val hasSplitSides: Boolean get() = rightWeightKg != null || rightReps != null
+    fun resolvedRightWeightKg(): Double? = rightWeightKg ?: weightKg
+    fun resolvedRightReps(): Int? = rightReps ?: reps
 }
 
 @Serializable

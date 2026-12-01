@@ -33,6 +33,7 @@ data class RoutineExercise(
     val targetRirMax: Int? = null,
     val restSeconds: Int? = null,
     val setTargets: List<SetTarget> = emptyList(),
+    val supersetGroup: String? = null,
     val notes: String = "",
 )
 

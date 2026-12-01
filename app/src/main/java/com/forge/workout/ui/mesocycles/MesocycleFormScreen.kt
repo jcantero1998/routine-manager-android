@@ -1,5 +1,6 @@
 package com.forge.workout.ui.mesocycles
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -9,9 +10,11 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -138,13 +141,24 @@ fun MesocycleFormScreen(
 
     val routinesById = remember(allRoutines) { allRoutines.associate { it.routine.id to it.routine } }
     val dateFormat = remember(locale) { DateFormat.getDateInstance(DateFormat.MEDIUM, locale) }
+    val hasChanges = remember(name, notes, startDateMs, weekCount, baseWeek, progMode, perWeekText, deloadWeeks, deloadFactorPct, existing) {
+        if (existing == null) {
+            name.isNotBlank() || notes.isNotBlank() || startDateMs != null || baseWeek.any { it != null } || progMode != MesoProgressionMode.NONE
+        } else {
+            val e = existing!!
+            name != e.name || notes != e.notes || startDateMs != e.startDate || weekCount != e.weekCount ||
+                baseWeek != normalizeWeekDays(e.baseWeek) || progMode != e.progression.mode ||
+                deloadWeeks != e.progression.deloadWeeks.toSet() || deloadFactorPct != e.progression.deloadFactorPct
+        }
+    }
+    BackHandler(enabled = hasChanges && !isSaving) { onBack() }
 
     Scaffold(
         containerColor = c.canvas,
         topBar = {
             ForgeTopBar(
                 title = if (mesocycleId == null) stringResource(R.string.meso_form_new_title) else stringResource(R.string.meso_form_edit_title),
-                onBack = onBack,
+                onBack = { if (!isSaving) onBack() },
             )
         },
         bottomBar = {
@@ -159,7 +173,9 @@ fun MesocycleFormScreen(
                         text = if (isSaving) stringResource(R.string.common_saving) else stringResource(R.string.meso_form_save),
                         icon = Icons.Default.Check,
                         enabled = !isSaving,
+                        loading = isSaving,
                         onClick = {
+                            if (isSaving) return@ForgePrimaryButton
                             val trimmed = name.trim()
                             if (trimmed.isEmpty()) {
                                 hasNameError = true
@@ -167,39 +183,42 @@ fun MesocycleFormScreen(
                             }
                             isSaving = true
                             scope.launch {
-                                val parsedPerWeek = perWeekText.trim().replace(',', '.').toDoubleOrNull() ?: 0.0
-                                val storedPerWeek = when (progMode) {
-                                    MesoProgressionMode.NONE -> 0.0
-                                    MesoProgressionMode.PERCENT -> parsedPerWeek
-                                    MesoProgressionMode.ABSOLUTE -> UnitConverter.displayToKg(parsedPerWeek, settings.weightUnit)
-                                }
-                                val now = System.currentTimeMillis()
-                                val id = existing?.id ?: UUID.randomUUID().toString()
-                                val saved = Mesocycle(
-                                    id = id,
-                                    name = trimmed,
-                                    notes = notes.trim(),
-                                    startDate = startDateMs,
-                                    weekCount = weekCount.coerceIn(1, 16),
-                                    baseWeek = normalizeWeekDays(baseWeek),
-                                    weekOverrides = existing?.weekOverrides
-                                        ?.filter { it.weekIndex < weekCount.coerceIn(1, 16) }
-                                        .orEmpty(),
-                                    progression = MesoProgression(
-                                        mode = progMode,
-                                        perWeek = storedPerWeek,
-                                        deloadWeeks = deloadWeeks.filter { it in 0 until weekCount }.sorted(),
-                                        deloadFactorPct = deloadFactorPct.coerceIn(30, 95),
-                                    ),
-                                    isArchived = existing?.isArchived ?: false,
-                                    sortOrder = existing?.sortOrder ?: 0,
-                                    createdAt = existing?.createdAt ?: now,
-                                    updatedAt = now,
-                                )
-                                container.mesocycleRepository.upsert(saved)
-                                withContext(Dispatchers.Main.immediate) {
+                                try {
+                                    val parsedPerWeek = perWeekText.trim().replace(',', '.').toDoubleOrNull() ?: 0.0
+                                    val storedPerWeek = when (progMode) {
+                                        MesoProgressionMode.NONE -> 0.0
+                                        MesoProgressionMode.PERCENT -> parsedPerWeek
+                                        MesoProgressionMode.ABSOLUTE -> UnitConverter.displayToKg(parsedPerWeek, settings.weightUnit)
+                                    }
+                                    val now = System.currentTimeMillis()
+                                    val id = existing?.id ?: UUID.randomUUID().toString()
+                                    val saved = Mesocycle(
+                                        id = id,
+                                        name = trimmed,
+                                        notes = notes.trim(),
+                                        startDate = startDateMs,
+                                        weekCount = weekCount.coerceIn(1, 16),
+                                        baseWeek = normalizeWeekDays(baseWeek),
+                                        weekOverrides = existing?.weekOverrides
+                                            ?.filter { it.weekIndex < weekCount.coerceIn(1, 16) }
+                                            .orEmpty(),
+                                        progression = MesoProgression(
+                                            mode = progMode,
+                                            perWeek = storedPerWeek,
+                                            deloadWeeks = deloadWeeks.filter { it in 0 until weekCount }.sorted(),
+                                            deloadFactorPct = deloadFactorPct.coerceIn(30, 95),
+                                        ),
+                                        isArchived = existing?.isArchived ?: false,
+                                        sortOrder = existing?.sortOrder ?: 0,
+                                        createdAt = existing?.createdAt ?: now,
+                                        updatedAt = now,
+                                    )
+                                    container.mesocycleRepository.upsert(saved)
+                                    withContext(Dispatchers.Main.immediate) {
+                                        onSaved(id)
+                                    }
+                                } finally {
                                     isSaving = false
-                                    onSaved(id)
                                 }
                             }
                         },
@@ -213,6 +232,8 @@ fun MesocycleFormScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
+                .consumeWindowInsets(padding)
+                .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),

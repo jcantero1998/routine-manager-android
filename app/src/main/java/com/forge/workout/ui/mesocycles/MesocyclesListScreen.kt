@@ -119,8 +119,7 @@ fun MesocyclesListScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
-                .navigationBarsPadding(),
+                .padding(padding),
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -178,7 +177,7 @@ fun MesocyclesListScreen(
                                 color = if (curWeek != null && !meso.isArchived) c.accent else c.inkSecondary,
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(8.dp))
-                                    .background(if (curWeek != null && !meso.isArchived) c.accentTint else c.surfaceSubtle)
+                                    .background(if (curWeek != null && !meso.isArchived) c.accentTint else c.canvas)
                                     .padding(horizontal = 8.dp, vertical = 4.dp),
                             )
                         }
@@ -213,7 +212,7 @@ fun MesocyclesListScreen(
                             LinearProgressIndicator(
                                 progress = { adherence.ratio.toFloat().coerceIn(0f, 1f) },
                                 color = c.accent,
-                                trackColor = c.surfaceSubtle,
+                                trackColor = c.hairline,
                                 modifier = Modifier.fillMaxWidth(),
                             )
                         }

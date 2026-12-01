@@ -24,7 +24,9 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Unarchive
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -147,7 +149,18 @@ fun ExerciseDetailScreen(
         },
     ) { padding ->
         if (state.isLoading) {
-            Box(modifier = Modifier.fillMaxSize().padding(padding))
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding),
+                contentAlignment = Alignment.Center,
+            ) {
+                CircularProgressIndicator(
+                    color = c.accent,
+                    strokeWidth = 2.5.dp,
+                    modifier = Modifier.size(28.dp),
+                )
+            }
             return@Scaffold
         }
         if (ex == null) {
@@ -293,10 +306,17 @@ fun ExerciseDetailScreen(
                     else ->
                         stringResource(R.string.ex_detail_total_weight)
                 }
-                val barSuffix = if (!ex.weightIncludesBar) {
-                    val bar = ex.customBarWeightKg ?: state.settings.defaultBarbellKg
-                    stringResource(R.string.ex_detail_bar_added, UnitConverter.formatWeight(bar, state.settings.weightUnit))
-                } else ""
+                val barSuffix = when {
+                    !ex.weightIncludesBar -> {
+                        val bar = ex.customBarWeightKg ?: state.settings.defaultBarbellKg
+                        stringResource(R.string.ex_detail_bar_added, UnitConverter.formatWeight(bar, state.settings.weightUnit))
+                    }
+                    ex.usesBar -> {
+                        val bar = ex.customBarWeightKg ?: state.settings.defaultBarbellKg
+                        stringResource(R.string.ex_detail_bar_included, UnitConverter.formatWeight(bar, state.settings.weightUnit))
+                    }
+                    else -> ""
+                }
                 Text(
                     text = baseWeightMode + barSuffix,
                     style = MaterialTheme.typography.bodySmall,

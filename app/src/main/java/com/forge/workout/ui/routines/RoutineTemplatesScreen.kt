@@ -87,8 +87,7 @@ fun RoutineTemplatesScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
-                .navigationBarsPadding(),
+                .padding(padding),
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -229,19 +228,24 @@ fun RoutineTemplatesScreen(
                     text = if (isApplying) stringResource(R.string.tpl_adding) else stringResource(R.string.tpl_add_program),
                     icon = Icons.Default.Check,
                     enabled = !isApplying,
+                    loading = isApplying,
                     onClick = {
+                        if (isApplying) return@ForgePrimaryButton
                         isApplying = true
                         scope.launch {
-                            RoutineTemplates.applyProgram(
-                                program = prog,
-                                exerciseRepo = container.exerciseRepository,
-                                routineRepo = container.routineRepository,
-                            )
-                            container.settingsRepository.updateSettings { it.copy(onboardingCompleted = true) }
-                            withContext(Dispatchers.Main.immediate) {
+                            try {
+                                RoutineTemplates.applyProgram(
+                                    program = prog,
+                                    exerciseRepo = container.exerciseRepository,
+                                    routineRepo = container.routineRepository,
+                                )
+                                container.settingsRepository.updateSettings { it.copy(onboardingCompleted = true) }
+                                withContext(Dispatchers.Main.immediate) {
+                                    previewProgram = null
+                                    onApplied()
+                                }
+                            } finally {
                                 isApplying = false
-                                previewProgram = null
-                                onApplied()
                             }
                         }
                     },

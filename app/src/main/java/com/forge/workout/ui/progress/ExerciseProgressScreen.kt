@@ -97,8 +97,7 @@ fun ExerciseProgressScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
-                .navigationBarsPadding(),
+                .padding(padding),
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
         ) {
             // 1. Focal All-Time Best Hero Surface
@@ -217,9 +216,14 @@ fun ExerciseProgressScreen(
 
             if (reverseSeries.isEmpty()) {
                 item(key = "history_empty") {
+                    val offerAll = state.selectedRange != ProgressRange.ALL
                     ForgeEmptyBlock(
                         title = stringResource(R.string.ex_prog_empty_title),
                         description = stringResource(R.string.ex_prog_empty_desc),
+                        primaryActionLabel = if (offerAll) ProgressRange.ALL.localizedLabel() else null,
+                        onPrimaryAction = if (offerAll) {
+                            { vm.selectRange(ProgressRange.ALL) }
+                        } else null,
                     )
                 }
             } else {
@@ -259,7 +263,7 @@ fun ExerciseProgressScreen(
                             }
                             if (isPr) {
                                 Text(
-                                    text = "PR",
+                                    text = stringResource(R.string.common_pr_badge),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = c.accent,
                                     fontWeight = FontWeight.SemiBold,
@@ -292,7 +296,7 @@ private fun formatSignedMetricDelta(
     return when (metric) {
         BestMetric.E1RM, BestMetric.WEIGHT -> {
             val converted = UnitConverter.kgToDisplay(absVal, settings.weightUnit)
-            if (converted < 0.05) null else "$sign${UnitConverter.formatDecimal(converted, 1)}"
+            if (converted < 0.05) null else "$sign${UnitConverter.formatDecimal(converted, 1)} ${settings.weightUnit.symbol}"
         }
         BestMetric.REPS -> if (absVal < 1.0) null else "$sign${absVal.toInt()}"
         BestMetric.TIME -> if (absVal < 1.0) null else "$sign${absVal.toInt()}s"

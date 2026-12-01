@@ -109,6 +109,7 @@ data class RoutineExerciseEntity(
     val targetRirMax: Int?,
     val restSeconds: Int?,
     val setTargets: List<SetTarget>,
+    val supersetGroup: String? = null,
     val notes: String,
 )
 
@@ -170,6 +171,7 @@ data class SessionEntryEntity(
     val barWeightKgSnapshot: Double?,
     val defaultRestSecondsSnapshot: Int?,
     val targetSummarySnapshot: String,
+    val supersetGroup: String? = null,
     val notes: String,
 )
 
@@ -195,6 +197,8 @@ data class LoggedSetEntity(
     val side: Side,
     val weightKg: Double?,
     val reps: Int?,
+    val rightWeightKg: Double? = null,
+    val rightReps: Int? = null,
     val timeSeconds: Int?,
     val distanceMeters: Double?,
     val rpe: Double?,
@@ -402,6 +406,7 @@ fun RoutineExerciseEntity.toDomain() = RoutineExercise(
     targetRirMax = targetRirMax,
     restSeconds = restSeconds,
     setTargets = setTargets,
+    supersetGroup = supersetGroup,
     notes = notes,
 )
 
@@ -420,6 +425,7 @@ fun RoutineExercise.toEntity() = RoutineExerciseEntity(
     targetRirMax = targetRirMax,
     restSeconds = restSeconds,
     setTargets = setTargets,
+    supersetGroup = supersetGroup,
     notes = notes,
 )
 
@@ -495,6 +501,7 @@ fun SessionEntryEntity.toDomain() = SessionEntry(
     barWeightKgSnapshot = barWeightKgSnapshot,
     defaultRestSecondsSnapshot = defaultRestSecondsSnapshot,
     targetSummarySnapshot = targetSummarySnapshot,
+    supersetGroup = supersetGroup,
     notes = notes,
 )
 
@@ -511,6 +518,7 @@ fun SessionEntry.toEntity() = SessionEntryEntity(
     barWeightKgSnapshot = barWeightKgSnapshot,
     defaultRestSecondsSnapshot = defaultRestSecondsSnapshot,
     targetSummarySnapshot = targetSummarySnapshot,
+    supersetGroup = supersetGroup,
     notes = notes,
 )
 
@@ -522,6 +530,8 @@ fun LoggedSetEntity.toDomain() = LoggedSet(
     side = side,
     weightKg = weightKg,
     reps = reps,
+    rightWeightKg = rightWeightKg,
+    rightReps = rightReps,
     timeSeconds = timeSeconds,
     distanceMeters = distanceMeters,
     rpe = rpe,
@@ -547,6 +557,8 @@ fun LoggedSet.toEntity() = LoggedSetEntity(
     side = side,
     weightKg = weightKg,
     reps = reps,
+    rightWeightKg = rightWeightKg,
+    rightReps = rightReps,
     timeSeconds = timeSeconds,
     distanceMeters = distanceMeters,
     rpe = rpe,

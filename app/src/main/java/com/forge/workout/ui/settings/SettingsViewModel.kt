@@ -120,6 +120,13 @@ class SettingsViewModel(
         val unit = settings.value.weightUnit
         val kg = UnitConverter.displayToKg(displayValue.coerceIn(0.0, 200.0), unit)
         update { it.copy(defaultBarbellKg = kg) }
+        _statusMessage.value = UiText.Res(R.string.settings_msg_barbell_ok)
+    }
+
+    fun setAvailablePlatesKg(platesKg: List<Double>) {
+        if (platesKg.isEmpty()) return
+        update { it.copy(availablePlatesKg = platesKg) }
+        _statusMessage.value = UiText.Res(R.string.settings_msg_plates_ok)
     }
 
     fun exportForgeBackupToUri(context: Context, uri: Uri) {

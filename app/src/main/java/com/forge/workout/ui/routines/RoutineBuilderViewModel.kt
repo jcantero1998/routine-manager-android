@@ -10,6 +10,7 @@ import com.forge.workout.domain.model.Exercise
 import com.forge.workout.domain.model.Routine
 import com.forge.workout.domain.model.RoutineExercise
 import com.forge.workout.domain.model.RoutineExerciseDetail
+import com.forge.workout.domain.model.SupersetLayout
 import com.forge.workout.domain.model.normalizeFolderGroup
 import com.forge.workout.ui.i18n.UiText
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -44,6 +45,22 @@ class RoutineBuilderViewModel(
     val uiState: StateFlow<RoutineBuilderUiState> = _uiState.asStateFlow()
 
     private var existingRoutine: Routine? = null
+    private var initialState: RoutineBuilderUiState? = null
+
+    private fun normalizedSnapshot(s: RoutineBuilderUiState): RoutineBuilderUiState = s.copy(
+        nameError = null,
+        isSaving = false,
+        existingGroups = emptyList(),
+        catalogExercises = emptyList(),
+        settings = AppSettings(),
+    )
+
+    fun hasUnsavedChanges(): Boolean {
+        val base = initialState ?: return false
+        val cur = _uiState.value
+        if (!cur.isLoaded) return false
+        return normalizedSnapshot(cur) != base
+    }
 
     init {
         viewModelScope.launch {
@@ -84,6 +101,7 @@ class RoutineBuilderViewModel(
                     )
                 }
             }
+            initialState = normalizedSnapshot(_uiState.value)
         }
     }
 
@@ -207,6 +225,7 @@ class RoutineBuilderViewModel(
                 targetRirMax = safeRirMax,
                 restSeconds = oldRx.restSeconds ?: replacement.defaultRestSeconds,
                 setTargets = nextSetTargets,
+                supersetGroup = oldRx.supersetGroup,
                 notes = oldRx.notes,
             )
             mutable[index] = RoutineExerciseDetail(prescription = updatedRx, exercise = replacement)
@@ -229,12 +248,34 @@ class RoutineBuilderViewModel(
         }
     }
 
+    fun toggleSupersetWithPrevious(index: Int) {
+        _uiState.update { s ->
+            if (index <= 0 || index !in s.items.indices) return@update s
+            val prevGroup = s.items[index - 1].prescription.supersetGroup
+            val curGroup = s.items[index].prescription.supersetGroup
+            val rawGroups = s.items.map { it.prescription.supersetGroup }.toMutableList()
+            if (!curGroup.isNullOrBlank() && curGroup == prevGroup) {
+                rawGroups[index] = null
+            } else {
+                val targetGroup = prevGroup?.takeIf { it.isNotBlank() } ?: UUID.randomUUID().toString().take(8)
+                rawGroups[index - 1] = targetGroup
+                rawGroups[index] = targetGroup
+            }
+            val cleaned = SupersetLayout.cleanupSingletonGroups(rawGroups)
+            val updated = s.items.mapIndexed { idx, detail ->
+                detail.copy(prescription = detail.prescription.copy(supersetGroup = cleaned[idx]))
+            }
+            s.copy(items = updated)
+        }
+    }
+
     fun removeExercise(index: Int) {
         _uiState.update { s ->
-            val next = s.items.filterIndexed { i, _ -> i != index }
-                .mapIndexed { idx, detail ->
-                    detail.copy(prescription = detail.prescription.copy(position = idx))
-                }
+            val filtered = s.items.filterIndexed { i, _ -> i != index }
+            val cleanedGroups = SupersetLayout.cleanupSingletonGroups(filtered.map { it.prescription.supersetGroup })
+            val next = filtered.mapIndexed { idx, detail ->
+                detail.copy(prescription = detail.prescription.copy(position = idx, supersetGroup = cleanedGroups[idx]))
+            }
             s.copy(items = next)
         }
     }

@@ -11,6 +11,7 @@ import com.forge.workout.domain.model.SessionEntryWithSets
 import com.forge.workout.domain.model.SessionStatus
 import com.forge.workout.domain.model.SetTarget
 import com.forge.workout.domain.model.SetType
+import com.forge.workout.domain.model.WeightCountMode
 import com.forge.workout.domain.model.WorkoutSession
 import com.forge.workout.domain.model.WorkoutSessionWithDetails
 import com.forge.workout.domain.workout.WorkoutEngine
@@ -431,5 +432,190 @@ class WorkoutEngineTest {
         assertEquals(1000L, afterWarmupSkip.startedAt)
         assertEquals(5000L, afterWarmupSkip.totalPausedMs)
         assertEquals(SessionStatus.IN_PROGRESS, afterWarmupSkip.status)
+    }
+
+    @Test
+    fun `warmup sets respect warmupRestSeconds none custom same and per-set override`() = runTest {
+        val ex = Exercise(id = "ex-sq", name = "Squat", kind = ExerciseKind.WEIGHT_REPS, defaultRestSeconds = 120)
+        val rt = Routine(id = "rt-1", name = "Legs")
+
+        // 1. Default (warmupRestSeconds = 0 -> None / null startRestSeconds)
+        run {
+            val (engine, repos, _) = setupEngine(AppSettings(warmupRestSeconds = 0, defaultRestSeconds = 90, autoRestTimer = true))
+            repos.first.upsert(ex)
+            repos.second.saveRoutineWithExercises(rt, listOf(RoutineExercise("rx", rt.id, ex.id, 0, targetSets = 2)))
+            val ses = engine.startFromRoutine(rt.id)!!
+            val entryId = ses.entries[0].entry.id
+            val set0 = ses.entries[0].sets[0].copy(setType = SetType.WARMUP)
+            engine.updateSet(set0)
+            val out = engine.toggleSetCompletion(ses.session.id, entryId, set0.id, 1000L)!!
+            assertNull(out.startRestSeconds)
+        }
+
+        // 2. Custom warmup rest (30s)
+        run {
+            val (engine, repos, _) = setupEngine(AppSettings(warmupRestSeconds = 30, defaultRestSeconds = 90, autoRestTimer = true))
+            repos.first.upsert(ex)
+            repos.second.saveRoutineWithExercises(rt, listOf(RoutineExercise("rx", rt.id, ex.id, 0, targetSets = 2)))
+            val ses = engine.startFromRoutine(rt.id)!!
+            val entryId = ses.entries[0].entry.id
+            val set0 = ses.entries[0].sets[0].copy(setType = SetType.WARMUP)
+            engine.updateSet(set0)
+            val out = engine.toggleSetCompletion(ses.session.id, entryId, set0.id, 1000L)!!
+            assertEquals(30, out.startRestSeconds)
+        }
+
+        // 3. Same as working (-1) falls back to exercise/entry/global default (120s)
+        run {
+            val (engine, repos, _) = setupEngine(AppSettings(warmupRestSeconds = -1, defaultRestSeconds = 90, autoRestTimer = true))
+            repos.first.upsert(ex)
+            repos.second.saveRoutineWithExercises(rt, listOf(RoutineExercise("rx", rt.id, ex.id, 0, targetSets = 2)))
+            val ses = engine.startFromRoutine(rt.id)!!
+            val entryId = ses.entries[0].entry.id
+            val set0 = ses.entries[0].sets[0].copy(setType = SetType.WARMUP)
+            engine.updateSet(set0)
+            val out = engine.toggleSetCompletion(ses.session.id, entryId, set0.id, 1000L)!!
+            assertEquals(120, out.startRestSeconds)
+        }
+
+        // 4. Per-set override wins over warmupRestSeconds = 0
+        run {
+            val (engine, repos, _) = setupEngine(AppSettings(warmupRestSeconds = 0, defaultRestSeconds = 90, autoRestTimer = true))
+            repos.first.upsert(ex)
+            repos.second.saveRoutineWithExercises(rt, listOf(RoutineExercise("rx", rt.id, ex.id, 0, targetSets = 2)))
+            val ses = engine.startFromRoutine(rt.id)!!
+            val entryId = ses.entries[0].entry.id
+            val set0 = ses.entries[0].sets[0].copy(setType = SetType.WARMUP, restOverrideSeconds = 45)
+            engine.updateSet(set0)
+            val out = engine.toggleSetCompletion(ses.session.id, entryId, set0.id, 1000L)!!
+            assertEquals(45, out.startRestSeconds)
+        }
+    }
+
+    @Test
+    fun `startFromRoutine with varying setTargets produces range targetSummarySnapshot and stamps per-set targets`() = runTest {
+        val (engine, repos, _) = setupEngine(AppSettings(weightUnit = com.forge.workout.domain.model.WeightUnit.KG))
+        val (exRepo, rtRepo, _) = repos
+
+        val incline = Exercise(id = "ex-inc", name = "Incline Bench", kind = ExerciseKind.WEIGHT_REPS)
+        exRepo.upsert(incline)
+        val rt = Routine(id = "rt-push", name = "Push")
+        rtRepo.saveRoutineWithExercises(
+            rt,
+            listOf(
+                RoutineExercise(
+                    id = "rx-inc",
+                    routineId = rt.id,
+                    exerciseId = incline.id,
+                    position = 0,
+                    targetSets = 4,
+                    targetWeightKg = 60.0,
+                    targetReps = 10,
+                    targetRir = 2,
+                    setTargets = listOf(
+                        SetTarget(weightKg = 60.0, reps = 10, rir = 2),
+                        SetTarget(weightKg = 82.5, reps = 6, repsMax = 8, rir = 1, rirMax = 2),
+                        SetTarget(weightKg = 82.5, reps = 6, repsMax = 8, rir = 1, rirMax = 2),
+                        SetTarget(weightKg = 82.5, reps = 6, repsMax = 8, rir = 1),
+                    ),
+                )
+            ),
+        )
+
+        val started = engine.startFromRoutine(rt.id, nowEpochMs = 5_000L)!!
+        val entry = started.entries.single()
+        assertTrue(entry.entry.targetSummarySnapshot.contains("60–82.5 kg"))
+        assertTrue(entry.entry.targetSummarySnapshot.contains("6–10 reps"))
+        assertTrue(entry.entry.targetSummarySnapshot.contains("RIR 1–2"))
+        assertEquals(60.0, entry.sets[0].targetWeightKg!!, 0.001)
+        assertEquals(10, entry.sets[0].targetReps)
+        assertEquals(82.5, entry.sets[1].targetWeightKg!!, 0.001)
+        assertEquals(6, entry.sets[1].targetReps)
+        assertEquals(8, entry.sets[1].targetRepsMax)
+    }
+
+    @Test
+    fun `superset alternates A1 to A2 without rest then fires rest and wraps to A1 after round`() = runTest {
+        val (engine, repos, _) = setupEngine(AppSettings(defaultRestSeconds = 90, autoRestTimer = true))
+        val (exRepo, rtRepo, wkRepo) = repos
+
+        val curl = Exercise(id = "ex-curl", name = "Barbell Curl", kind = ExerciseKind.WEIGHT_REPS, defaultRestSeconds = 60)
+        val pushdown = Exercise(id = "ex-push", name = "Tricep Pushdown", kind = ExerciseKind.WEIGHT_REPS, defaultRestSeconds = 90)
+        exRepo.upsertAll(listOf(curl, pushdown))
+
+        val rt = Routine(id = "rt-arms", name = "Arms")
+        rtRepo.saveRoutineWithExercises(
+            rt,
+            listOf(
+                RoutineExercise("rx-1", rt.id, curl.id, 0, targetSets = 2, supersetGroup = "ss-arms", restSeconds = 60),
+                RoutineExercise("rx-2", rt.id, pushdown.id, 1, targetSets = 2, supersetGroup = "ss-arms", restSeconds = 90),
+            ),
+        )
+
+        val ses = engine.startFromRoutine(rt.id, nowEpochMs = 1_000L)!!
+        val e0 = ses.entries[0]
+        val e1 = ses.entries[1]
+
+        // Round 1 A1 -> advances to index 1 (A2), suppresses rest!
+        val out1 = engine.toggleSetCompletion(ses.session.id, e0.entry.id, e0.sets[0].id, 2_000L)!!
+        assertEquals(1, out1.nextEntryIndex)
+        assertNull(out1.startRestSeconds)
+
+        // Round 1 A2 -> wraps back to index 0 (A1), triggers A2's rest (90s)!
+        val out2 = engine.toggleSetCompletion(ses.session.id, e1.entry.id, e1.sets[0].id, 3_000L)!!
+        assertEquals(0, out2.nextEntryIndex)
+        assertEquals(90, out2.startRestSeconds)
+
+        // Unlink via toggleSupersetWithPrevious strips singleton groups from both
+        engine.toggleSupersetWithPrevious(ses.session.id, e1.entry.id)
+        val unlinked = wkRepo.getSessionById(ses.session.id)!!
+        assertNull(unlinked.entries[0].entry.supersetGroup)
+        assertNull(unlinked.entries[1].entry.supersetGroup)
+    }
+
+    @Test
+    fun `seedSetForSlot carries split L R weights and reps from previous completed session`() = runTest {
+        val (engine, repos, _) = setupEngine()
+        val (exRepo, rtRepo, _) = repos
+
+        val curl = Exercise(
+            id = "ex-db-curl",
+            name = "Single-Arm Curl",
+            kind = ExerciseKind.WEIGHT_REPS,
+            unilateral = true,
+            weightCountMode = WeightCountMode.PER_SIDE,
+        )
+        exRepo.upsert(curl)
+
+        val rt = Routine(id = "rt-curls", name = "Curls")
+        rtRepo.saveRoutineWithExercises(
+            rt,
+            listOf(RoutineExercise("rx-c", rt.id, curl.id, 0, targetSets = 2)),
+        )
+
+        val s1 = engine.startFromRoutine(rt.id, nowEpochMs = 1_000L)!!
+        val e1 = s1.entries.single()
+        engine.updateSet(
+            e1.sets[0].copy(
+                weightKg = 14.0,
+                reps = 10,
+                rightWeightKg = 12.5,
+                rightReps = 12,
+                completedAt = 2_000L,
+            ),
+        )
+        engine.finishWorkout(s1.session.id, nowEpochMs = 3_000L)
+
+        val s2 = engine.startFromRoutine(rt.id, nowEpochMs = 10_000L)!!
+        val seeded0 = s2.entries.single().sets[0]
+        assertTrue(seeded0.hasSplitSides)
+        assertEquals(14.0, seeded0.weightKg!!, 0.001)
+        assertEquals(10, seeded0.reps)
+        assertEquals(12.5, seeded0.rightWeightKg!!, 0.001)
+        assertEquals(12, seeded0.rightReps)
+
+        // Slot 1 had no split history -> stays non-split
+        val seeded1 = s2.entries.single().sets[1]
+        assertFalse(seeded1.hasSplitSides)
     }
 }

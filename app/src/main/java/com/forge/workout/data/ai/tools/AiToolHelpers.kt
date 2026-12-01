@@ -153,6 +153,8 @@ internal val WIRE_EXERCISE_KINDS = listOf(
 internal val WIRE_MUSCLE_GROUPS = listOf(
     "chest", "back", "shoulders", "biceps", "triceps", "forearms",
     "core", "quads", "hamstrings", "glutes", "calves", "cardio", "fullbody", "other",
+    "upper_chest", "lats", "upper_back", "traps", "lower_back",
+    "front_delts", "side_delts", "rear_delts", "adductors", "abductors", "abs", "obliques",
 )
 
 internal val WIRE_EQUIPMENT = listOf(
@@ -199,6 +201,18 @@ internal fun MuscleGroup.toWire(): String = when (this) {
     MuscleGroup.CARDIO -> "cardio"
     MuscleGroup.FULL_BODY -> "fullbody"
     MuscleGroup.OTHER -> "other"
+    MuscleGroup.UPPER_CHEST -> "upper_chest"
+    MuscleGroup.LATS -> "lats"
+    MuscleGroup.UPPER_BACK -> "upper_back"
+    MuscleGroup.TRAPS -> "traps"
+    MuscleGroup.LOWER_BACK -> "lower_back"
+    MuscleGroup.FRONT_DELTS -> "front_delts"
+    MuscleGroup.SIDE_DELTS -> "side_delts"
+    MuscleGroup.REAR_DELTS -> "rear_delts"
+    MuscleGroup.ADDUCTORS -> "adductors"
+    MuscleGroup.ABDUCTORS -> "abductors"
+    MuscleGroup.ABS -> "abs"
+    MuscleGroup.OBLIQUES -> "obliques"
 }
 
 internal fun parseMuscleGroup(raw: String?): MuscleGroup? = when (raw) {
@@ -216,6 +230,18 @@ internal fun parseMuscleGroup(raw: String?): MuscleGroup? = when (raw) {
     "cardio" -> MuscleGroup.CARDIO
     "fullbody" -> MuscleGroup.FULL_BODY
     "other" -> MuscleGroup.OTHER
+    "upper_chest" -> MuscleGroup.UPPER_CHEST
+    "lats" -> MuscleGroup.LATS
+    "upper_back" -> MuscleGroup.UPPER_BACK
+    "traps" -> MuscleGroup.TRAPS
+    "lower_back" -> MuscleGroup.LOWER_BACK
+    "front_delts" -> MuscleGroup.FRONT_DELTS
+    "side_delts" -> MuscleGroup.SIDE_DELTS
+    "rear_delts" -> MuscleGroup.REAR_DELTS
+    "adductors" -> MuscleGroup.ADDUCTORS
+    "abductors" -> MuscleGroup.ABDUCTORS
+    "abs" -> MuscleGroup.ABS
+    "obliques" -> MuscleGroup.OBLIQUES
     else -> null
 }
 

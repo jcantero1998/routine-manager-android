@@ -1,5 +1,6 @@
 package com.forge.workout.ui.exercises
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -136,6 +137,11 @@ fun ExercisesScreen(
         state.selectedEquipment.size +
         (if (state.showArchived) 1 else 0)
 
+    BackHandler(enabled = selectionMode) {
+        selectionMode = false
+        bulkSelectedIds = emptySet()
+    }
+
     Box(modifier = Modifier.fillMaxSize()) {
     Column(
         modifier = Modifier
@@ -270,8 +276,9 @@ fun ExercisesScreen(
                         color = c.inkPrimary,
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        val hasSel = bulkSelectedIds.isNotEmpty()
                         IconButton(
-                            enabled = bulkSelectedIds.isNotEmpty(),
+                            enabled = hasSel,
                             onClick = {
                                 val ids = bulkSelectedIds
                                 vm.bulkSetArchived(ids, true)
@@ -280,10 +287,14 @@ fun ExercisesScreen(
                                 showArchiveUndoSnackbar(ids, archived = true)
                             },
                         ) {
-                            Icon(Icons.Default.Archive, stringResource(R.string.common_archive), tint = c.inkPrimary)
+                            Icon(
+                                Icons.Default.Archive,
+                                stringResource(R.string.common_archive),
+                                tint = if (hasSel) c.inkPrimary else c.inkMuted.copy(alpha = 0.4f),
+                            )
                         }
                         IconButton(
-                            enabled = bulkSelectedIds.isNotEmpty(),
+                            enabled = hasSel,
                             onClick = {
                                 val ids = bulkSelectedIds
                                 vm.bulkSetArchived(ids, false)
@@ -292,13 +303,21 @@ fun ExercisesScreen(
                                 showArchiveUndoSnackbar(ids, archived = false)
                             },
                         ) {
-                            Icon(Icons.Default.Unarchive, stringResource(R.string.common_unarchive), tint = c.inkPrimary)
+                            Icon(
+                                Icons.Default.Unarchive,
+                                stringResource(R.string.common_unarchive),
+                                tint = if (hasSel) c.inkPrimary else c.inkMuted.copy(alpha = 0.4f),
+                            )
                         }
                         IconButton(
-                            enabled = bulkSelectedIds.isNotEmpty(),
+                            enabled = hasSel,
                             onClick = { showBulkDeleteConfirm = true },
                         ) {
-                            Icon(Icons.Default.Delete, stringResource(R.string.common_delete), tint = c.destructive)
+                            Icon(
+                                Icons.Default.Delete,
+                                stringResource(R.string.common_delete),
+                                tint = if (hasSel) c.destructive else c.inkMuted.copy(alpha = 0.4f),
+                            )
                         }
                         IconButton(
                             onClick = {
@@ -322,15 +341,20 @@ fun ExercisesScreen(
                     description = stringResource(R.string.exercises_empty_desc),
                     primaryActionLabel = stringResource(R.string.exercises_new_desc),
                     onPrimaryAction = onCreateExercise,
+                    secondaryActionLabel = stringResource(R.string.exercises_browse_starter),
+                    onSecondaryAction = { showStarterSheet = true },
                 )
             }
         } else if (state.items.isEmpty()) {
+            val offerShowArchived = state.hasArchivedExercises && !state.showArchived
             Box(modifier = Modifier.padding(horizontal = 20.dp)) {
                 ForgeEmptyBlock(
                     title = stringResource(R.string.exercises_not_found_title),
                     description = stringResource(R.string.exercises_not_found_desc),
                     primaryActionLabel = stringResource(R.string.exercises_clear_filters),
                     onPrimaryAction = vm::clearFilters,
+                    secondaryActionLabel = if (offerShowArchived) stringResource(R.string.common_archived) else null,
+                    onSecondaryAction = if (offerShowArchived) vm::toggleShowArchived else null,
                 )
             }
         } else {
@@ -501,18 +525,11 @@ fun ExercisesScreen(
                 Spacer(Modifier.height(18.dp))
                 Text(stringResource(R.string.exercises_muscle_label), style = MaterialTheme.typography.titleSmall, color = c.inkPrimary)
                 Spacer(Modifier.height(8.dp))
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    MuscleGroup.entries.forEach { muscle ->
-                        ForgeTonalChip(
-                            label = muscle.localizedLabel(),
-                            selected = muscle in state.selectedMuscles,
-                            onClick = { vm.toggleMuscleFilter(muscle) },
-                        )
-                    }
-                }
+                MuscleGroupSelector(
+                    selectedMuscles = state.selectedMuscles,
+                    onToggleMuscle = vm::toggleMuscleFilter,
+                    showPrimaryHint = false,
+                )
 
                 Spacer(Modifier.height(18.dp))
                 Text(stringResource(R.string.exercises_equipment_label), style = MaterialTheme.typography.titleSmall, color = c.inkPrimary)

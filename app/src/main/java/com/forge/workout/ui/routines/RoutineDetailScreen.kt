@@ -1,6 +1,7 @@
 package com.forge.workout.ui.routines
 
 import android.content.Intent
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -30,7 +32,9 @@ import androidx.compose.material.icons.filled.Unarchive
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -46,6 +50,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -56,6 +61,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.forge.workout.R
 import com.forge.workout.di.AppContainer
 import com.forge.workout.domain.model.RoutineExerciseDetail
+import com.forge.workout.domain.model.SupersetLayout
+import com.forge.workout.domain.model.formatRange
 import com.forge.workout.domain.share.RoutineShareCodec
 import com.forge.workout.domain.util.UnitConverter
 import com.forge.workout.ui.components.ForgeConfirmDialog
@@ -226,7 +233,18 @@ fun RoutineDetailScreen(
         },
     ) { padding ->
         if (state.isLoading) {
-            Box(modifier = Modifier.fillMaxSize().padding(padding))
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding),
+                contentAlignment = Alignment.Center,
+            ) {
+                CircularProgressIndicator(
+                    color = c.accent,
+                    strokeWidth = 2.5.dp,
+                    modifier = Modifier.size(28.dp),
+                )
+            }
             return@Scaffold
         }
         if (routine == null) {
@@ -301,7 +319,9 @@ fun RoutineDetailScreen(
                     modifier = Modifier.padding(vertical = 16.dp),
                 )
             } else {
+                val supersetLabels = SupersetLayout.computeLabels(detail.items.map { it.prescription.supersetGroup })
                 detail.items.forEachIndexed { idx, item ->
+                    val ssLabel = supersetLabels.getOrNull(idx)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -309,12 +329,29 @@ fun RoutineDetailScreen(
                             .padding(vertical = 16.dp),
                         verticalAlignment = Alignment.Top,
                     ) {
-                        Text(
-                            text = String.format(Locale.US, "%02d", idx + 1),
-                            style = ForgeNumericStyles.metricSmall,
-                            color = c.inkMuted,
-                            modifier = Modifier.width(30.dp),
-                        )
+                        Box(
+                            modifier = Modifier.width(38.dp),
+                            contentAlignment = Alignment.CenterStart,
+                        ) {
+                            if (ssLabel != null) {
+                                Text(
+                                    text = ssLabel,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = c.accent,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .background(c.accentTint)
+                                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                                )
+                            } else {
+                                Text(
+                                    text = String.format(Locale.US, "%02d", idx + 1),
+                                    style = ForgeNumericStyles.metricSmall,
+                                    color = c.inkMuted,
+                                )
+                            }
+                        }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = item.exercise.name,
@@ -330,6 +367,36 @@ fun RoutineDetailScreen(
                                 style = ForgeNumericStyles.metricSmall,
                                 color = c.inkSecondary,
                             )
+                            if (item.prescription.setTargets.isNotEmpty() && item.prescription.setTargets.distinct().size > 1) {
+                                Spacer(Modifier.height(6.dp))
+                                item.prescription.setTargets.forEachIndexed { sIdx, st ->
+                                    val setParts = buildList {
+                                        if (item.exercise.kind.allowsOptionalWeight && st.weightKg != null) {
+                                            add(UnitConverter.formatWeight(st.weightKg, state.settings.weightUnit))
+                                        }
+                                        if (item.exercise.kind.requiresReps) {
+                                            val r = formatRange(st.reps, st.repsMax)
+                                            if (r.isNotEmpty()) add(stringResource(R.string.common_reps_value, r))
+                                        }
+                                        if (item.exercise.kind.requiresTime && st.timeSeconds != null) {
+                                            add(stringResource(R.string.common_seconds_short, st.timeSeconds))
+                                        }
+                                        if (item.exercise.kind.requiresDistance && st.distanceMeters != null) {
+                                            add(UnitConverter.formatDistanceMeters(st.distanceMeters))
+                                        }
+                                        val rir = formatRange(st.rir, st.rirMax)
+                                        if (rir.isNotEmpty()) add(stringResource(R.string.common_rir_value, rir))
+                                    }
+                                    if (setParts.isNotEmpty()) {
+                                        Text(
+                                            text = stringResource(R.string.ex_detail_set_line, sIdx + 1, setParts.joinToString(" · ")),
+                                            style = ForgeNumericStyles.metricSmall,
+                                            color = c.inkMuted,
+                                            modifier = Modifier.padding(vertical = 1.dp),
+                                        )
+                                    }
+                                }
+                            }
                             if (item.prescription.notes.isNotBlank()) {
                                 Spacer(Modifier.height(3.dp))
                                 Text(

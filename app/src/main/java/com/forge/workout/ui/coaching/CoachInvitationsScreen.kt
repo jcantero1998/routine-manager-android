@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -23,6 +24,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.AddLink
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DeleteOutline
@@ -102,6 +104,7 @@ fun CoachInvitationsScreen(
 
     Scaffold(
         containerColor = c.canvas,
+        contentWindowInsets = WindowInsets(0),
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { padding ->
         Column(
@@ -140,11 +143,15 @@ fun CoachInvitationsScreen(
                             onSwitchToAthlete()
                         },
                     )
-                    IconButton(onClick = vm::refresh, modifier = Modifier.size(44.dp)) {
+                    IconButton(
+                        onClick = vm::refresh,
+                        enabled = !state.isLoading && !state.isCreating,
+                        modifier = Modifier.size(44.dp),
+                    ) {
                         Icon(
                             imageVector = Icons.Outlined.Refresh,
                             contentDescription = stringResource(R.string.coaching_refresh),
-                            tint = c.inkSecondary,
+                            tint = if (!state.isLoading && !state.isCreating) c.inkSecondary else c.inkMuted.copy(alpha = 0.4f),
                         )
                     }
                     IconButton(onClick = onOpenSettings, modifier = Modifier.size(44.dp)) {
@@ -214,6 +221,7 @@ fun CoachInvitationsScreen(
                     text = stringResource(R.string.coach_invite_generate_cta),
                     icon = Icons.Outlined.AddLink,
                     enabled = !state.isCreating,
+                    loading = state.isCreating,
                     modifier = Modifier.fillMaxWidth(),
                     onClick = vm::createInvitation,
                 )
@@ -326,10 +334,18 @@ private fun InvitationCard(
     val dateText = remember(invitation.expiresAt, locale) {
         DateFormat.getDateInstance(DateFormat.MEDIUM, locale).format(Date(invitation.expiresAt))
     }
+    val isUsable = !invitation.isExhausted() && !invitation.isExpired()
+    var justCopied by remember { mutableStateOf(false) }
+    LaunchedEffect(justCopied) {
+        if (justCopied) {
+            kotlinx.coroutines.delay(1500L)
+            justCopied = false
+        }
+    }
     val (badgeBg, badgeFg, badgeLabelRes) = when {
         invitation.isExhausted() -> Triple(c.surfaceSubtle, c.inkMuted, R.string.coach_invite_status_exhausted)
         invitation.isExpired() -> Triple(c.destructiveTint, c.destructive, R.string.coach_invite_status_expired)
-        else -> Triple(c.accentTint, c.accent, R.string.coach_invite_status_active)
+        else -> Triple(c.accentTint, c.onAccentTint, R.string.coach_invite_status_active)
     }
 
     ForgeSurface(
@@ -378,14 +394,19 @@ private fun InvitationCard(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             ForgeTonalButton(
-                text = stringResource(R.string.coach_invite_copy_cta),
-                icon = Icons.Outlined.ContentCopy,
+                text = stringResource(if (justCopied) R.string.common_copied else R.string.coach_invite_copy_cta),
+                icon = if (justCopied) Icons.Default.Check else Icons.Outlined.ContentCopy,
+                enabled = isUsable,
                 containerColor = c.canvas,
-                onClick = onCopy,
+                onClick = {
+                    justCopied = true
+                    onCopy()
+                },
             )
             ForgeTonalButton(
                 text = stringResource(R.string.coach_invite_share_cta),
                 icon = Icons.Outlined.Share,
+                enabled = isUsable,
                 containerColor = c.canvas,
                 onClick = onShare,
             )

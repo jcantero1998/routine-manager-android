@@ -339,16 +339,30 @@ fun CoachRoutineEditorDialog(
                 }
 
                 if (activePool.isNotEmpty()) {
+                    var exFilter by rememberSaveable { mutableStateOf("") }
+                    val matchingPool = remember(activePool, exFilter) {
+                        val q = exFilter.trim().lowercase()
+                        if (q.isEmpty()) activePool else activePool.filter { it.name.lowercase().contains(q) }
+                    }
                     Text(
                         text = stringResource(R.string.coach_routine_add_exercise_hint),
                         style = MaterialTheme.typography.labelSmall,
                         color = c.inkMuted,
                     )
+                    OutlinedTextField(
+                        value = exFilter,
+                        onValueChange = { exFilter = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        placeholder = { Text(stringResource(R.string.exercises_search_hint)) },
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        colors = forgeFieldColors(),
+                    )
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        activePool.take(24).forEach { ex ->
+                        matchingPool.forEach { ex ->
                             ForgeTonalChip(
                                 label = "+ ${ex.name}",
                                 selected = false,
@@ -502,21 +516,12 @@ fun CoachExerciseEditorDialog(
                     style = MaterialTheme.typography.labelMedium,
                     color = c.inkSecondary,
                 )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    MuscleGroup.entries.forEach { m ->
-                        val active = m in selectedMuscles
-                        ForgeTonalChip(
-                            label = m.localizedLabel(),
-                            selected = active,
-                            onClick = {
-                                if (active) selectedMuscles.remove(m) else selectedMuscles.add(m)
-                            },
-                        )
-                    }
-                }
+                com.forge.workout.ui.exercises.MuscleGroupSelector(
+                    selectedMuscles = selectedMuscles,
+                    onToggleMuscle = { m ->
+                        if (m in selectedMuscles) selectedMuscles.remove(m) else selectedMuscles.add(m)
+                    },
+                )
                 Text(
                     text = stringResource(R.string.exercise_edit_equipment_label),
                     style = MaterialTheme.typography.labelMedium,
@@ -643,6 +648,7 @@ fun CoachMesocycleEditorDialog(
     isSaving: Boolean,
     onSave: (Mesocycle, Boolean) -> Unit,
     onDismiss: () -> Unit,
+    weightUnit: WeightUnit = WeightUnit.KG,
 ) {
     val c = ForgeThemeTokens.colors
     val isNew = existing == null
@@ -731,7 +737,7 @@ fun CoachMesocycleEditorDialog(
                 ) {
                     MesoProgressionMode.entries.forEach { m ->
                         ForgeTonalChip(
-                            label = m.localizedLabel(WeightUnit.KG),
+                            label = m.localizedLabel(weightUnit),
                             selected = progMode == m,
                             onClick = { progMode = m },
                         )

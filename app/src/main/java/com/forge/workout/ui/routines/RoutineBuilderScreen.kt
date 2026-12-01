@@ -1,5 +1,6 @@
 package com.forge.workout.ui.routines
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -25,8 +27,12 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.LinkOff
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -51,6 +57,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.forge.workout.R
 import com.forge.workout.di.AppContainer
+import com.forge.workout.domain.model.SupersetLayout
+import com.forge.workout.ui.components.ForgeConfirmDialog
 import com.forge.workout.ui.components.ForgeHairline
 import com.forge.workout.ui.components.ForgePrimaryButton
 import com.forge.workout.ui.components.ForgeSectionLabel
@@ -85,6 +93,13 @@ fun RoutineBuilderScreen(
     var editingPrescriptionIndex by remember { mutableStateOf<Int?>(null) }
     var replacingExerciseIndex by remember { mutableStateOf<Int?>(null) }
     var pendingReplaceIndex by rememberSaveable { mutableStateOf<Int?>(null) }
+    var showDiscardConfirm by remember { mutableStateOf(false) }
+    val hasUnsaved = state.isLoaded && vm.hasUnsavedChanges()
+    val requestBack: () -> Unit = {
+        if (hasUnsaved) showDiscardConfirm = true else onBack()
+    }
+
+    BackHandler(enabled = hasUnsaved) { showDiscardConfirm = true }
 
     LaunchedEffect(newlyCreatedExerciseId) {
         if (newlyCreatedExerciseId != null) {
@@ -99,7 +114,7 @@ fun RoutineBuilderScreen(
         topBar = {
             ForgeTopBar(
                 title = stringResource(if (state.isEditing) R.string.rt_builder_edit_title else R.string.rt_builder_new_title),
-                onBack = onBack,
+                onBack = requestBack,
             )
         },
         bottomBar = {
@@ -115,6 +130,7 @@ fun RoutineBuilderScreen(
                     ForgePrimaryButton(
                         text = stringResource(if (state.isEditing) R.string.rt_builder_save else R.string.rt_builder_create),
                         enabled = state.isLoaded && !state.isSaving,
+                        loading = state.isSaving,
                         onClick = { vm.save(onSaved) },
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -123,7 +139,18 @@ fun RoutineBuilderScreen(
         },
     ) { padding ->
         if (!state.isLoaded) {
-            Box(modifier = Modifier.fillMaxSize().padding(padding))
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding),
+                contentAlignment = Alignment.Center,
+            ) {
+                CircularProgressIndicator(
+                    color = c.accent,
+                    strokeWidth = 2.5.dp,
+                    modifier = Modifier.size(28.dp),
+                )
+            }
             return@Scaffold
         }
 
@@ -131,6 +158,8 @@ fun RoutineBuilderScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
+                .consumeWindowInsets(padding)
+                .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 12.dp),
         ) {
@@ -265,79 +294,134 @@ fun RoutineBuilderScreen(
                     modifier = Modifier.padding(vertical = 16.dp),
                 )
             } else {
+                val supersetLabels = SupersetLayout.computeLabels(state.items.map { it.prescription.supersetGroup })
                 state.items.forEachIndexed { idx, detail ->
-                    Row(
+                    val ssLabel = supersetLabels.getOrNull(idx)
+                    val linkedToPrev = idx > 0 &&
+                        !detail.prescription.supersetGroup.isNullOrBlank() &&
+                        detail.prescription.supersetGroup == state.items[idx - 1].prescription.supersetGroup
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { editingPrescriptionIndex = idx }
-                            .padding(vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                            .padding(top = 14.dp, bottom = 6.dp),
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            if (ssLabel != null) {
+                                Text(
+                                    text = ssLabel,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = c.accent,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .background(c.accentTint)
+                                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                                )
+                            }
                             Text(
                                 text = "${idx + 1}. ${detail.exercise.name}",
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.SemiBold,
                                 color = c.inkPrimary,
-                                maxLines = 1,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
-                            )
-                            Spacer(Modifier.height(3.dp))
-                            Text(
-                                text = formatPrescriptionSummary(
-                                    detail.prescription,
-                                    detail.exercise,
-                                    state.settings,
-                                ),
-                                style = ForgeNumericStyles.metricSmall,
-                                color = c.inkSecondary,
+                                modifier = Modifier.weight(1f, fill = false),
                             )
                         }
-
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(
-                                onClick = { vm.moveExercise(idx, idx - 1) },
-                                enabled = idx > 0,
-                                modifier = Modifier.size(34.dp),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.ArrowUpward,
-                                    contentDescription = stringResource(R.string.rt_builder_move_up),
-                                    modifier = Modifier.size(18.dp),
-                                )
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            text = formatPrescriptionSummary(
+                                detail.prescription,
+                                detail.exercise,
+                                state.settings,
+                            ),
+                            style = ForgeNumericStyles.metricSmall,
+                            color = c.inkSecondary,
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            if (idx > 0) {
+                                Row(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(percent = 50))
+                                        .background(if (linkedToPrev) c.accentTint else c.surfaceSubtle)
+                                        .clickable { vm.toggleSupersetWithPrevious(idx) }
+                                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = if (linkedToPrev) Icons.Default.LinkOff else Icons.Default.Link,
+                                        contentDescription = stringResource(
+                                            if (linkedToPrev) R.string.superset_unlink else R.string.superset_link_previous,
+                                        ),
+                                        tint = if (linkedToPrev) c.accent else c.inkSecondary,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                    Text(
+                                        text = stringResource(
+                                            if (linkedToPrev) R.string.superset_linked_short else R.string.superset_link_short,
+                                        ),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = if (linkedToPrev) FontWeight.SemiBold else FontWeight.Medium,
+                                        color = if (linkedToPrev) c.onAccentTint else c.inkSecondary,
+                                    )
+                                }
+                            } else {
+                                Spacer(Modifier.width(1.dp))
                             }
-                            IconButton(
-                                onClick = { vm.moveExercise(idx, idx + 1) },
-                                enabled = idx < state.items.lastIndex,
-                                modifier = Modifier.size(34.dp),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.ArrowDownward,
-                                    contentDescription = stringResource(R.string.rt_builder_move_down),
-                                    modifier = Modifier.size(18.dp),
-                                )
-                            }
-                            IconButton(
-                                onClick = { editingPrescriptionIndex = idx },
-                                modifier = Modifier.size(34.dp),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Tune,
-                                    contentDescription = stringResource(R.string.rt_builder_configure_targets),
-                                    tint = c.accent,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                            }
-                            IconButton(
-                                onClick = { vm.removeExercise(idx) },
-                                modifier = Modifier.size(34.dp),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Close,
-                                    contentDescription = stringResource(R.string.rt_builder_remove_exercise),
-                                    tint = c.destructive,
-                                    modifier = Modifier.size(18.dp),
-                                )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                IconButton(
+                                    onClick = { vm.moveExercise(idx, idx - 1) },
+                                    enabled = idx > 0,
+                                    modifier = Modifier.size(48.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.ArrowUpward,
+                                        contentDescription = stringResource(R.string.rt_builder_move_up),
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                }
+                                IconButton(
+                                    onClick = { vm.moveExercise(idx, idx + 1) },
+                                    enabled = idx < state.items.lastIndex,
+                                    modifier = Modifier.size(48.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.ArrowDownward,
+                                        contentDescription = stringResource(R.string.rt_builder_move_down),
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                }
+                                IconButton(
+                                    onClick = { editingPrescriptionIndex = idx },
+                                    modifier = Modifier.size(48.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Tune,
+                                        contentDescription = stringResource(R.string.rt_builder_configure_targets),
+                                        tint = c.accent,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                }
+                                IconButton(
+                                    onClick = { vm.removeExercise(idx) },
+                                    modifier = Modifier.size(48.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Close,
+                                        contentDescription = stringResource(R.string.rt_builder_remove_exercise),
+                                        tint = c.destructive,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                }
                             }
                         }
                     }
@@ -426,6 +510,20 @@ fun RoutineBuilderScreen(
                 onCreateNewExercise()
             },
             onDismiss = { replacingExerciseIndex = null },
+        )
+    }
+
+    if (showDiscardConfirm) {
+        ForgeConfirmDialog(
+            title = stringResource(R.string.unsaved_changes_title),
+            message = stringResource(R.string.unsaved_changes_message),
+            confirmLabel = stringResource(R.string.common_discard),
+            isDestructive = true,
+            onConfirm = {
+                showDiscardConfirm = false
+                onBack()
+            },
+            onDismiss = { showDiscardConfirm = false },
         )
     }
 }

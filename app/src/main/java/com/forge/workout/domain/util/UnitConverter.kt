@@ -1,5 +1,6 @@
 package com.forge.workout.domain.util
 
+import com.forge.workout.domain.model.Equipment
 import com.forge.workout.domain.model.WeightUnit
 import java.text.Normalizer
 import java.time.Instant
@@ -26,6 +27,30 @@ object UnitConverter {
     fun weightStepDisplay(unit: WeightUnit): Double = when (unit) {
         WeightUnit.KG -> 2.5
         WeightUnit.LB -> 5.0
+    }
+
+    fun weightStepOptionsDisplay(unit: WeightUnit): List<Double> = when (unit) {
+        WeightUnit.KG -> listOf(0.5, 1.0, 2.5)
+        WeightUnit.LB -> listOf(1.0, 2.5, 5.0)
+    }
+
+    fun adaptiveWeightStepDisplay(
+        unit: WeightUnit,
+        currentDisplayWeight: Double,
+        equipment: List<Equipment> = emptyList(),
+    ): Double {
+        val isPrecision = equipment.isNotEmpty() &&
+            equipment.any {
+                it == Equipment.DUMBBELL ||
+                    it == Equipment.CABLE ||
+                    it == Equipment.KETTLEBELL ||
+                    it == Equipment.BAND
+            } &&
+            equipment.none { it == Equipment.BARBELL }
+        return when (unit) {
+            WeightUnit.KG -> if (isPrecision || (currentDisplayWeight > 0.0 && currentDisplayWeight < 30.0)) 1.0 else 2.5
+            WeightUnit.LB -> if (isPrecision || (currentDisplayWeight > 0.0 && currentDisplayWeight < 65.0)) 2.5 else 5.0
+        }
     }
 
     fun formatDecimal(value: Double, maxDecimals: Int = 1): String {

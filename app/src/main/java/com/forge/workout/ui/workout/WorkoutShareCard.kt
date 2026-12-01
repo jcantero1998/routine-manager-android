@@ -35,6 +35,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -56,6 +57,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.size
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import com.forge.workout.R
@@ -74,6 +76,7 @@ import com.forge.workout.ui.components.ForgeTonalChip
 import com.forge.workout.ui.i18n.LocalAppLocale
 import com.forge.workout.ui.i18n.localizeTargetSummary
 import com.forge.workout.ui.i18n.localizedLabel
+import com.forge.workout.ui.i18n.localizedPluralsEffectiveSets
 import com.forge.workout.ui.i18n.localizedPluralsSets
 import com.forge.workout.ui.i18n.localizedValue
 import com.forge.workout.ui.theme.ForgeColors
@@ -175,6 +178,7 @@ fun buildShareMetrics(
     prCount: Int,
     avgRpeLabel: String,
     avgRpeText: String?,
+    prBadgeLabel: String = "PR",
 ): List<ShareMetricTile> {
     val list = mutableListOf(
         ShareMetricTile(label = durationLabel, value = durationValue),
@@ -192,7 +196,7 @@ fun buildShareMetrics(
     }
 
     when {
-        prCount > 0 -> list += ShareMetricTile(label = prsLabel, value = "$prCount PR", accentValue = true)
+        prCount > 0 -> list += ShareMetricTile(label = prsLabel, value = "$prCount $prBadgeLabel", accentValue = true)
         !volumeValue.isNullOrBlank() && totalCompletedReps > 0 -> list += ShareMetricTile(label = repsLabel, value = "$totalCompletedReps")
         !avgRpeText.isNullOrBlank() -> list += ShareMetricTile(label = avgRpeLabel, value = avgRpeText)
         else -> Unit
@@ -200,13 +204,63 @@ fun buildShareMetrics(
     return list
 }
 
-fun formatLoggedSetSummary(set: LoggedSet, unit: WeightUnit): String {
+fun formatLoggedSetSummary(
+    set: LoggedSet,
+    unit: WeightUnit,
+    leftCode: String = "L",
+    rightCode: String = "R",
+    repsUnit: String = "reps",
+    secSuffix: String = "s",
+): String {
+    if (set.hasSplitSides) {
+        val lw = set.weightKg
+        val rw = set.resolvedRightWeightKg()
+        val lr = set.reps
+        val rr = set.resolvedRightReps()
+        val base = when {
+            lw != null && rw != null && kotlin.math.abs(lw - rw) < 0.05 -> {
+                if (lr != null || rr != null) {
+                    "${UnitConverter.formatWeight(lw, unit)} × $leftCode${lr ?: "—"} / $rightCode${rr ?: "—"}"
+                } else {
+                    "$leftCode ${UnitConverter.formatWeight(lw, unit)} · $rightCode ${UnitConverter.formatWeight(rw, unit)}"
+                }
+            }
+            lw == null && rw == null -> {
+                if (lr != null || rr != null) {
+                    "$leftCode${lr ?: "—"} / $rightCode${rr ?: "—"} $repsUnit"
+                } else {
+                    ""
+                }
+            }
+            else -> {
+                val leftPart = listOfNotNull(
+                    lw?.let { UnitConverter.formatWeight(it, unit) },
+                    lr?.toString(),
+                ).joinToString(" × ").ifEmpty { "—" }
+                val rightPart = listOfNotNull(
+                    rw?.let { UnitConverter.formatWeight(it, unit) },
+                    rr?.toString(),
+                ).joinToString(" × ").ifEmpty { "—" }
+                "$leftCode $leftPart · $rightCode $rightPart"
+            }
+        }
+        val extra = buildList {
+            set.timeSeconds?.let { add("$it$secSuffix") }
+            set.distanceMeters?.let { add(UnitConverter.formatDistanceMeters(it)) }
+        }
+        val all = buildList {
+            if (base.isNotEmpty()) add(base)
+            addAll(extra)
+        }
+        return if (all.isNotEmpty()) all.joinToString(" · ") else "—"
+    }
+
     val parts = buildList {
         set.weightKg?.let { add(UnitConverter.formatWeight(it, unit)) }
         set.reps?.let { r ->
-            if (set.weightKg != null) add("$r") else add("$r reps")
+            if (set.weightKg != null) add("$r") else add("$r $repsUnit")
         }
-        set.timeSeconds?.let { add("${it}s") }
+        set.timeSeconds?.let { add("$it$secSuffix") }
         set.distanceMeters?.let { add(UnitConverter.formatDistanceMeters(it)) }
     }
     return when {
@@ -275,7 +329,13 @@ fun rememberWorkoutShareCardData(
         details.entries.sumOf { entry ->
             entry.sets
                 .filter { it.isCompleted && it.setType.countsForStats }
-                .sumOf { it.reps ?: 0 }
+                .sumOf { s ->
+                    if (s.hasSplitSides) {
+                        (s.reps ?: 0) + (s.resolvedRightReps() ?: 0)
+                    } else {
+                        s.reps ?: 0
+                    }
+                }
         }
     }
     val sessionNumberAndWeek = remember(details, allSessions, settings.firstDayOfWeek) {
@@ -338,6 +398,7 @@ fun rememberWorkoutShareCardData(
         prCount = prs.size,
         avgRpeLabel = avgRpeLabel,
         avgRpeText = avgRpeText,
+        prBadgeLabel = stringResource(R.string.common_pr_badge),
     )
 
     val firstPrLabel = stringResource(R.string.summary_first_pr_label)
@@ -355,6 +416,10 @@ fun rememberWorkoutShareCardData(
     }
 
     val noSetsLabel = stringResource(R.string.summary_no_sets_completed)
+    val leftCode = stringResource(R.string.workout_side_left_short)
+    val rightCode = stringResource(R.string.workout_side_right_short)
+    val repsUnit = stringResource(R.string.common_reps_short)
+    val context = LocalContext.current
     val exerciseRows = details.entries.map { entryWithSets ->
         val completedSets = entryWithSets.sets.filter { it.isCompleted }
         val norm = StatsEngine.normalizationForEntry(entryWithSets, exercisesById, settings, latestBodyweightKg)
@@ -371,12 +436,12 @@ fun rememberWorkoutShareCardData(
                 if (!set.isCompleted) return@mapIndexedNotNull null
                 val tagPrefix = if (set.setType != SetType.WORKING) "${set.setType.shortCode} · " else ""
                 val effort = buildList {
-                    set.rpe?.let { add("RPE $it") }
-                    set.rir?.let { add("RIR $it") }
+                    set.rpe?.let { add(context.getString(R.string.common_rpe_value, it.toString())) }
+                    set.rir?.let { add(context.getString(R.string.common_rir_value, it.toString())) }
                 }.joinToString(" · ").takeIf { it.isNotBlank() }
                 ShareSetRow(
                     indexLabel = "#${idx + 1}",
-                    summary = "$tagPrefix${formatLoggedSetSummary(set, settings.weightUnit)}",
+                    summary = "$tagPrefix${formatLoggedSetSummary(set, settings.weightUnit, leftCode = leftCode, rightCode = rightCode, repsUnit = repsUnit)}",
                     effortText = effort,
                     notes = set.notes.trim().takeIf { it.isNotBlank() },
                     isPr = set.id in prSetIds,
@@ -405,7 +470,7 @@ fun rememberWorkoutShareCardData(
         muscles = muscleFocus.map { mf ->
             ShareMuscleRow(
                 name = mf.muscle.localizedLabel(),
-                setsText = localizedPluralsSets(mf.setCount),
+                setsText = localizedPluralsEffectiveSets(mf.effectiveSets),
                 share = mf.share,
             )
         },
@@ -461,6 +526,7 @@ object WorkoutShareCardRenderer {
         val inkMutedInt = colors.inkMuted.toArgb()
         val accentInt = colors.accent.toArgb()
         val accentTintInt = colors.accentTint.toArgb()
+        val onAccentTintInt = colors.onAccentTint.toArgb()
 
         exNotePaint.color = inkSecondaryInt
         sessionNotePaint.color = inkPrimaryInt
@@ -512,7 +578,7 @@ object WorkoutShareCardRenderer {
 
         // 2. Hero Title Block
         val badgePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = accentInt; textSize = 21f; typeface = boldTf; letterSpacing = 0.06f
+            color = onAccentTintInt; textSize = 21f; typeface = boldTf; letterSpacing = 0.06f
         }
         val badgeStr = data.sessionContext.uppercase()
         val badgeW = badgePaint.measureText(badgeStr)
@@ -878,6 +944,7 @@ object WorkoutShareCardRenderer {
         val inkMutedInt = colors.inkMuted.toArgb()
         val accentInt = colors.accent.toArgb()
         val accentTintInt = colors.accentTint.toArgb()
+        val onAccentTintInt = colors.onAccentTint.toArgb()
         val surfaceInt = colors.surfaceSubtle.toArgb()
         val hairlineInt = colors.hairline.toArgb()
 
@@ -974,7 +1041,7 @@ object WorkoutShareCardRenderer {
             TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = inkMutedInt; textSize = 10f; typeface = semiTf; textAlign = Paint.Align.RIGHT },
         )
 
-        val badgePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = accentInt; textSize = 9.5f; typeface = boldTf }
+        val badgePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = onAccentTintInt; textSize = 9.5f; typeface = boldTf }
         val badgeStr = data.sessionContext.uppercase()
         val badgeW = badgePaint.measureText(badgeStr)
         canvas.drawRoundRect(RectF(padX, 68f, (padX + badgeW + 18f).coerceAtMost(contentRight), 88f), 10f, 10f, accentBgPaint)
@@ -1133,7 +1200,12 @@ object WorkoutShareCardRenderer {
                 y += 18f
 
                 if (!ex.targetSummary.isNullOrBlank()) {
-                    canvas.drawText(ex.targetSummary, padX, y + 9f, exSubP)
+                    canvas.drawText(
+                        TextUtils.ellipsize(ex.targetSummary, exSubP, contentW, TextUtils.TruncateAt.END).toString(),
+                        padX,
+                        y + 9f,
+                        exSubP,
+                    )
                     y += 13f
                 }
 
@@ -1144,15 +1216,27 @@ object WorkoutShareCardRenderer {
                     for (set in ex.sets) {
                         if (y + 18f > pageBottomLimit) y = nextPage()
                         val sb = y + 11f
-                        canvas.drawText("${set.indexLabel}   ${set.summary}", padX + 6f, sb, setLeftP)
                         val rightParts = listOfNotNull(set.effortText, if (set.isPr) "PR" else null).joinToString(" · ")
+                        val rightPartW = if (rightParts.isNotEmpty()) setRightP.measureText(rightParts) + 12f else 0f
+                        val setText = TextUtils.ellipsize(
+                            "${set.indexLabel}   ${set.summary}",
+                            setLeftP,
+                            (contentW - 6f - rightPartW).coerceAtLeast(80f),
+                            TextUtils.TruncateAt.END,
+                        ).toString()
+                        canvas.drawText(setText, padX + 6f, sb, setLeftP)
                         if (rightParts.isNotEmpty()) {
                             setRightP.color = if (set.isPr) accentInt else inkSecondaryInt
                             canvas.drawText(rightParts, contentRight, sb, setRightP)
                         }
                         y += 15f
                         if (!set.notes.isNullOrBlank()) {
-                            canvas.drawText("\"${set.notes}\"", padX + 14f, y + 9f, exSubP)
+                            canvas.drawText(
+                                TextUtils.ellipsize("\"${set.notes}\"", exSubP, contentW - 14f, TextUtils.TruncateAt.END).toString(),
+                                padX + 14f,
+                                y + 9f,
+                                exSubP,
+                            )
                             y += 12f
                         }
                     }
@@ -1291,6 +1375,19 @@ fun WorkoutSharePreviewSheet(
                         contentScale = ContentScale.FillWidth,
                         modifier = Modifier.fillMaxWidth(),
                     )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(240.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CircularProgressIndicator(
+                            color = c.accent,
+                            strokeWidth = 2.5.dp,
+                            modifier = Modifier.size(28.dp),
+                        )
+                    }
                 }
             }
 
@@ -1319,23 +1416,27 @@ fun WorkoutSharePreviewSheet(
                 text = stringResource(R.string.summary_share_as_image),
                 icon = Icons.Default.Share,
                 enabled = previewBitmap != null && !isSharing,
+                loading = isSharing,
                 onClick = {
                     val bmp = previewBitmap ?: return@ForgePrimaryButton
                     isSharing = true
                     scope.launch {
-                        val file = withContext(Dispatchers.IO) {
-                            WorkoutShareCardRenderer.savePngToShareCache(context, bmp)
-                        }
-                        withContext(Dispatchers.Main.immediate) {
-                            WorkoutShareCardRenderer.shareFile(
-                                context = context,
-                                file = file,
-                                mimeType = "image/png",
-                                chooserTitle = chooserTitle,
-                                subject = shareSubject,
-                            )
+                        try {
+                            val file = withContext(Dispatchers.IO) {
+                                WorkoutShareCardRenderer.savePngToShareCache(context, bmp)
+                            }
+                            withContext(Dispatchers.Main.immediate) {
+                                WorkoutShareCardRenderer.shareFile(
+                                    context = context,
+                                    file = file,
+                                    mimeType = "image/png",
+                                    chooserTitle = chooserTitle,
+                                    subject = shareSubject,
+                                )
+                                onDismiss()
+                            }
+                        } finally {
                             isSharing = false
-                            onDismiss()
                         }
                     }
                 },
@@ -1351,19 +1452,22 @@ fun WorkoutSharePreviewSheet(
                 onClick = {
                     isSharing = true
                     scope.launch {
-                        val file = withContext(Dispatchers.IO) {
-                            WorkoutShareCardRenderer.savePdfToShareCache(context, data, themeColor)
-                        }
-                        withContext(Dispatchers.Main.immediate) {
-                            WorkoutShareCardRenderer.shareFile(
-                                context = context,
-                                file = file,
-                                mimeType = "application/pdf",
-                                chooserTitle = chooserTitle,
-                                subject = shareSubject,
-                            )
+                        try {
+                            val file = withContext(Dispatchers.IO) {
+                                WorkoutShareCardRenderer.savePdfToShareCache(context, data, themeColor)
+                            }
+                            withContext(Dispatchers.Main.immediate) {
+                                WorkoutShareCardRenderer.shareFile(
+                                    context = context,
+                                    file = file,
+                                    mimeType = "application/pdf",
+                                    chooserTitle = chooserTitle,
+                                    subject = shareSubject,
+                                )
+                                onDismiss()
+                            }
+                        } finally {
                             isSharing = false
-                            onDismiss()
                         }
                     }
                 },

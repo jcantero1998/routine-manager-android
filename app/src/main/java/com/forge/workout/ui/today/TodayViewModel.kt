@@ -11,15 +11,19 @@ import com.forge.workout.domain.model.Mesocycle
 import com.forge.workout.domain.model.RoutineWithExercises
 import com.forge.workout.domain.model.WorkoutSessionWithDetails
 import com.forge.workout.domain.stats.StatsEngine
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
+import java.time.temporal.TemporalAdjusters
 
 data class WeekDayStatus(
     val isoDay: Int,
@@ -55,6 +59,9 @@ data class TodayUiState(
 class TodayViewModel(
     private val container: AppContainer,
 ) : ViewModel() {
+
+    private val _isStarting = MutableStateFlow(false)
+    val isStarting: StateFlow<Boolean> = _isStarting.asStateFlow()
 
     val uiState: StateFlow<TodayUiState> = combine(
         container.routineRepository.observeAllWithExercises(),
@@ -95,20 +102,21 @@ class TodayViewModel(
             zoneId = zone,
         )
 
-        val mondayOfWeek = today.minusDays((today.dayOfWeek.value - 1).toLong())
-        val weekLetters = listOf("M", "T", "W", "T", "F", "S", "S")
+        val firstDay = DayOfWeek.of(settings.firstDayOfWeek.coerceIn(1, 7))
+        val weekStart = today.with(TemporalAdjusters.previousOrSame(firstDay))
         val weekList = (0 until 7).map { offset ->
-            val date = mondayOfWeek.plusDays(offset.toLong())
+            val date = weekStart.plusDays(offset.toLong())
+            val iso = date.dayOfWeek.value
             WeekDayStatus(
-                isoDay = offset + 1,
-                letter = weekLetters[offset],
+                isoDay = iso,
+                letter = date.dayOfWeek.name.take(1),
                 isToday = date == today,
                 trained = activityByDay.containsKey(date),
             )
         }
         val weekCount = completed.count { s ->
             val d = Instant.ofEpochMilli(s.session.startedAt).atZone(zone).toLocalDate()
-            !d.isBefore(mondayOfWeek) && !d.isAfter(today)
+            !d.isBefore(weekStart) && !d.isAfter(today)
         }
 
         val last = completed.firstOrNull()
@@ -157,12 +165,27 @@ class TodayViewModel(
                 isSuggestedScheduledToday = true
             }
             else -> {
-                val lastRoutineId = last?.session?.routineId
-                val lastIdx = activeRoutines.indexOfFirst { it.routine.id == lastRoutineId }
-                suggestedRoutine = if (lastIdx >= 0 && activeRoutines.size > 1) {
-                    activeRoutines[(lastIdx + 1) % activeRoutines.size]
+                if (trainedToday) {
+                    val doneTodayRoutine = activeRoutines.firstOrNull { it.routine.id in trainedTodayRoutineIds }
+                    if (doneTodayRoutine != null) {
+                        suggestedRoutine = doneTodayRoutine
+                    } else {
+                        val lastRoutineId = last?.session?.routineId
+                        val lastIdx = activeRoutines.indexOfFirst { it.routine.id == lastRoutineId }
+                        suggestedRoutine = if (lastIdx >= 0 && activeRoutines.size > 1) {
+                            activeRoutines[(lastIdx + 1) % activeRoutines.size]
+                        } else {
+                            activeRoutines.firstOrNull()
+                        }
+                    }
                 } else {
-                    activeRoutines.firstOrNull()
+                    val lastRoutineId = last?.session?.routineId
+                    val lastIdx = activeRoutines.indexOfFirst { it.routine.id == lastRoutineId }
+                    suggestedRoutine = if (lastIdx >= 0 && activeRoutines.size > 1) {
+                        activeRoutines[(lastIdx + 1) % activeRoutines.size]
+                    } else {
+                        activeRoutines.firstOrNull()
+                    }
                 }
                 isSuggestedScheduledToday = false
             }
@@ -195,48 +218,60 @@ class TodayViewModel(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), TodayUiState())
 
     fun startRoutine(routineId: String, onStarted: (withWarmup: Boolean) -> Unit) {
+        if (_isStarting.value) return
+        _isStarting.value = true
         viewModelScope.launch {
-            val active = container.workoutRepository.getActiveSession()
-            if (active != null) {
-                onStarted(false)
-                return@launch
-            }
-            container.autoWorkoutRunner.stop()
-            val mesoToday = uiState.value.activeMesoToday?.takeIf { it.routineId == routineId }
-            val created = if (mesoToday != null) {
-                container.workoutEngine.startFromRoutine(
-                    routineId = routineId,
-                    mesocycleId = mesoToday.mesocycle.id,
-                    mesoWeekIndex = mesoToday.weekIndex,
-                    mesoDay = mesoToday.dayIndex,
-                    weightTransform = { baseKg ->
-                        MesocycleProgressionEngine.suggestedWeightKg(
-                            mesoToday.mesocycle,
-                            mesoToday.weekIndex,
-                            baseKg,
-                        )
-                    },
-                )
-            } else {
-                container.workoutEngine.startFromRoutine(routineId)
-            }
-            if (created != null) {
-                val settings = container.settingsRepository.getSettings()
-                onStarted(settings.warmupScreenEnabled)
+            try {
+                val active = container.workoutRepository.getActiveSession()
+                if (active != null) {
+                    onStarted(false)
+                    return@launch
+                }
+                container.autoWorkoutRunner.stop()
+                val mesoToday = uiState.value.activeMesoToday?.takeIf { it.routineId == routineId }
+                val created = if (mesoToday != null) {
+                    container.workoutEngine.startFromRoutine(
+                        routineId = routineId,
+                        mesocycleId = mesoToday.mesocycle.id,
+                        mesoWeekIndex = mesoToday.weekIndex,
+                        mesoDay = mesoToday.dayIndex,
+                        weightTransform = { baseKg ->
+                            MesocycleProgressionEngine.suggestedWeightKg(
+                                mesoToday.mesocycle,
+                                mesoToday.weekIndex,
+                                baseKg,
+                            )
+                        },
+                    )
+                } else {
+                    container.workoutEngine.startFromRoutine(routineId)
+                }
+                if (created != null) {
+                    val settings = container.settingsRepository.getSettings()
+                    onStarted(settings.warmupScreenEnabled)
+                }
+            } finally {
+                _isStarting.value = false
             }
         }
     }
 
     fun startFreeWorkout(onStarted: (withWarmup: Boolean) -> Unit) {
+        if (_isStarting.value) return
+        _isStarting.value = true
         viewModelScope.launch {
-            val activeBefore = container.workoutRepository.getActiveSession()
-            if (activeBefore != null) {
-                onStarted(false)
-                return@launch
+            try {
+                val activeBefore = container.workoutRepository.getActiveSession()
+                if (activeBefore != null) {
+                    onStarted(false)
+                    return@launch
+                }
+                container.workoutEngine.startFreeWorkout()
+                val settings = container.settingsRepository.getSettings()
+                onStarted(settings.warmupScreenEnabled)
+            } finally {
+                _isStarting.value = false
             }
-            container.workoutEngine.startFreeWorkout()
-            val settings = container.settingsRepository.getSettings()
-            onStarted(settings.warmupScreenEnabled)
         }
     }
 

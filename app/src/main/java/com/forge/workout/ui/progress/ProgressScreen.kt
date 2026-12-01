@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -83,6 +84,8 @@ import com.forge.workout.ui.history.HistoryCalendarCard
 import com.forge.workout.ui.history.HistoryTabContent
 import com.forge.workout.ui.i18n.LocalAppLocale
 import com.forge.workout.ui.i18n.localizedLabel
+import com.forge.workout.ui.i18n.localizedPluralsActiveDays
+import com.forge.workout.ui.i18n.localizedPluralsEffectiveSets
 import com.forge.workout.ui.i18n.localizedPluralsSessions
 import com.forge.workout.ui.i18n.localizedPluralsSets
 import com.forge.workout.ui.i18n.localizedValue
@@ -281,8 +284,8 @@ private fun TrendsSegment(
             Text(
                 text = stringResource(
                     R.string.progress_month_summary,
-                    ms.sessionCount,
-                    ms.activeDays,
+                    localizedPluralsSessions(ms.sessionCount),
+                    localizedPluralsActiveDays(ms.activeDays),
                     UnitConverter.formatVolume(ms.totalVolumeKg, state.settings.weightUnit),
                 ),
                 style = MaterialTheme.typography.bodySmall,
@@ -305,10 +308,58 @@ private fun TrendsSegment(
         // Muscle Focus (last 30 days)
         if (state.muscleFocusLast30d.isNotEmpty()) {
             item(key = "muscle_focus") {
-                ForgeSectionLabel(title = stringResource(R.string.progress_muscle_focus))
+                val hasSubMuscles = state.muscleFocusLast30d.any { it.muscle.isSubMuscle }
+                var groupByParent by remember { mutableStateOf(false) }
+                val activeFocus = if (hasSubMuscles && groupByParent) {
+                    state.muscleFocusLast30dGrouped
+                } else {
+                    state.muscleFocusLast30d
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    ForgeSectionLabel(
+                        title = stringResource(R.string.progress_muscle_focus),
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (hasSubMuscles) {
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(c.surfaceSubtle)
+                                .padding(2.dp),
+                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.progress_muscle_view_detailed),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = if (!groupByParent) FontWeight.SemiBold else FontWeight.Normal,
+                                color = if (!groupByParent) c.onAccentTint else c.inkSecondary,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(if (!groupByParent) c.accentTint else androidx.compose.ui.graphics.Color.Transparent)
+                                    .clickable { groupByParent = false }
+                                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                            )
+                            Text(
+                                text = stringResource(R.string.progress_muscle_view_grouped),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = if (groupByParent) FontWeight.SemiBold else FontWeight.Normal,
+                                color = if (groupByParent) c.onAccentTint else c.inkSecondary,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(if (groupByParent) c.accentTint else androidx.compose.ui.graphics.Color.Transparent)
+                                    .clickable { groupByParent = true }
+                                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                            )
+                        }
+                    }
+                }
                 Spacer(Modifier.height(10.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    state.muscleFocusLast30d.forEach { item ->
+                    activeFocus.forEach { item ->
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -320,7 +371,7 @@ private fun TrendsSegment(
                                     color = c.inkPrimary,
                                 )
                                 Text(
-                                    text = localizedPluralsSets(item.setCount),
+                                    text = localizedPluralsEffectiveSets(item.effectiveSets),
                                     style = ForgeNumericStyles.metricSmall,
                                     color = c.inkSecondary,
                                 )
@@ -922,6 +973,8 @@ private fun BodyweightEntrySheet(
     var notes by remember(existing) { mutableStateOf(existing?.notes ?: "") }
     var showDatePicker by remember { mutableStateOf(false) }
 
+        var weightTouched by remember(existing) { mutableStateOf(false) }
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
@@ -931,6 +984,8 @@ private fun BodyweightEntrySheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
+                .imePadding()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -940,10 +995,16 @@ private fun BodyweightEntrySheet(
                 style = MaterialTheme.typography.titleLarge,
                 color = c.inkPrimary,
             )
+            val parsedDisplay = weightText.trim().replace(',', '.').toDoubleOrNull()
+            val showWeightError = weightTouched && weightText.isNotBlank() && (parsedDisplay == null || parsedDisplay <= 0.0)
             OutlinedTextField(
                 value = weightText,
-                onValueChange = { weightText = it },
+                onValueChange = {
+                    weightText = it
+                    weightTouched = true
+                },
                 label = { Text(stringResource(R.string.progress_weight_field, unit.symbol)) },
+                isError = showWeightError,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 singleLine = true,
                 shape = RoundedCornerShape(14.dp),
@@ -973,7 +1034,6 @@ private fun BodyweightEntrySheet(
                 colors = forgeFieldColors(),
                 modifier = Modifier.fillMaxWidth(),
             )
-            val parsedDisplay = weightText.trim().replace(',', '.').toDoubleOrNull()
             ForgePrimaryButton(
                 text = stringResource(R.string.progress_save_weight),
                 enabled = parsedDisplay != null && parsedDisplay > 0.0,

@@ -394,9 +394,18 @@ class AppContainer(context: Context) {
         )
     }
 
+    private val aiOkHttpClient: OkHttpClient by lazy {
+        okHttpClient.newBuilder()
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(60, TimeUnit.SECONDS)
+            .writeTimeout(30, TimeUnit.SECONDS)
+            .callTimeout(75, TimeUnit.SECONDS)
+            .build()
+    }
+
     private val defaultAiChatClient: AiChatClient by lazy {
         OkHttpGeminiClient(
-            httpClient = okHttpClient,
+            httpClient = aiOkHttpClient,
             rawHostedBaseUrl = BuildConfig.AI_CHAT_BASE_URL,
         )
     }

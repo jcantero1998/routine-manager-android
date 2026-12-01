@@ -147,9 +147,20 @@ object SetCounterBackupImporter {
             if (name.isEmpty()) continue
 
             val kind = mapKind(obj.str("kind"))
-            val muscles = (obj["muscleGroups"] as? JsonArray)?.mapNotNull {
+            val broadMuscles = (obj["muscleGroups"] as? JsonArray)?.mapNotNull {
                 mapMuscle(it.strSafe())
             }?.distinct().orEmpty()
+            val granularMuscles = (obj["forgeGranularMuscles"] as? JsonArray)?.mapNotNull {
+                mapMuscle(it.strSafe())
+            }?.distinct().orEmpty()
+            val muscles = if (
+                granularMuscles.isNotEmpty() &&
+                (broadMuscles.isEmpty() || granularMuscles.map { it.broadGroup }.toSet() == broadMuscles.toSet())
+            ) {
+                granularMuscles
+            } else {
+                broadMuscles
+            }
             val equipment = (obj["equipment"] as? JsonArray)?.mapNotNull {
                 mapEquipment(it.strSafe())
             }?.distinct().orEmpty()
@@ -445,10 +456,11 @@ object SetCounterBackupImporter {
             },
             themeColor = when (obj.str("themeColor")) {
                 "vibrant" -> ThemeColor.VIBRANT
+                "azure-blue", "cobalt" -> ThemeColor.COBALT
                 "cyan-orange" -> ThemeColor.CYAN
                 "magenta-violet" -> ThemeColor.VIOLET
                 "rose-red" -> ThemeColor.ROSE
-                else -> ThemeColor.COBALT
+                else -> defaults.themeColor
             },
             language = when (obj.str("lang")?.lowercase()) {
                 "es" -> AppLanguage.ES
@@ -580,6 +592,18 @@ object SetCounterBackupImporter {
         "cardio" -> MuscleGroup.CARDIO
         "fullbody" -> MuscleGroup.FULL_BODY
         "other" -> MuscleGroup.OTHER
+        "upper_chest" -> MuscleGroup.UPPER_CHEST
+        "lats" -> MuscleGroup.LATS
+        "upper_back" -> MuscleGroup.UPPER_BACK
+        "traps" -> MuscleGroup.TRAPS
+        "lower_back" -> MuscleGroup.LOWER_BACK
+        "front_delts" -> MuscleGroup.FRONT_DELTS
+        "side_delts" -> MuscleGroup.SIDE_DELTS
+        "rear_delts" -> MuscleGroup.REAR_DELTS
+        "adductors" -> MuscleGroup.ADDUCTORS
+        "abductors" -> MuscleGroup.ABDUCTORS
+        "abs" -> MuscleGroup.ABS
+        "obliques" -> MuscleGroup.OBLIQUES
         else -> null
     }
 

@@ -153,6 +153,7 @@ class RoutineShareCodecTest {
                         targetWeightKg = 100.0,
                         targetReps = 5,
                         restSeconds = 180,
+                        supersetGroup = "ss-a",
                         notes = "Top set",
                     ),
                     exercise = bench,
@@ -167,6 +168,7 @@ class RoutineShareCodecTest {
                         targetWeightKg = 70.0,
                         targetReps = 12,
                         restSeconds = 90,
+                        supersetGroup = "ss-a",
                         notes = "Volume backoff",
                     ),
                     exercise = bench,
@@ -180,8 +182,43 @@ class RoutineShareCodecTest {
         assertEquals(5, plan.prescriptions[0].targetSets)
         assertEquals(100.0, plan.prescriptions[0].targetWeightKg!!, 0.001)
         assertEquals("Top set", plan.prescriptions[0].notes)
+        assertEquals("ss-a", plan.prescriptions[0].supersetGroup)
         assertEquals(3, plan.prescriptions[1].targetSets)
         assertEquals(70.0, plan.prescriptions[1].targetWeightKg!!, 0.001)
         assertEquals("Volume backoff", plan.prescriptions[1].notes)
+        assertEquals("ss-a", plan.prescriptions[1].supersetGroup)
+    }
+
+    @Test
+    fun `granular hypertrophy muscles map to parent in wire muscleGroups and roundtrip cleanly`() = runTest {
+        val inclineDb = Exercise(
+            id = "ex-incline",
+            name = "Incline DB Press",
+            kind = ExerciseKind.WEIGHT_REPS,
+            muscleGroups = listOf(MuscleGroup.UPPER_CHEST, MuscleGroup.FRONT_DELTS, MuscleGroup.TRICEPS),
+        )
+        val detail = RoutineWithExercises(
+            routine = Routine(id = "rt-push", name = "Push Hypertrophy"),
+            items = listOf(
+                RoutineExerciseDetail(
+                    prescription = RoutineExercise(
+                        id = "rx-inc",
+                        routineId = "rt-push",
+                        exerciseId = inclineDb.id,
+                        position = 0,
+                        targetSets = 3,
+                    ),
+                    exercise = inclineDb,
+                ),
+            ),
+        )
+
+        val shareUrl = RoutineShareCodec.encodeShareUrl(detail)
+        val plan = RoutineShareCodec.parseSharePlan(shareUrl, emptyList(), emptyList())!!
+        val created = plan.exercisesToCreate.single()
+        assertEquals(
+            listOf(MuscleGroup.UPPER_CHEST, MuscleGroup.FRONT_DELTS, MuscleGroup.TRICEPS),
+            created.muscleGroups,
+        )
     }
 }

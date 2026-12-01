@@ -7,44 +7,61 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.CloudDone
 import androidx.compose.material.icons.outlined.CloudSync
+import androidx.compose.material.icons.outlined.DeleteForever
+import androidx.compose.material.icons.outlined.DeleteSweep
+import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.HistoryEdu
 import androidx.compose.material.icons.outlined.PlayCircleOutline
+import androidx.compose.material.icons.outlined.SearchOff
+import androidx.compose.material.icons.outlined.TableChart
 import androidx.compose.material.icons.outlined.Upload
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -53,12 +70,22 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -75,6 +102,7 @@ import com.forge.workout.domain.model.ThemeMode
 import com.forge.workout.domain.model.WeightUnit
 import com.forge.workout.domain.util.UnitConverter
 import com.forge.workout.ui.components.ForgeConfirmDialog
+import com.forge.workout.ui.components.ForgeEmptyBlock
 import com.forge.workout.ui.components.ForgeHairline
 import com.forge.workout.ui.components.ForgePrimaryButton
 import com.forge.workout.ui.components.ForgeSearchBar
@@ -87,7 +115,9 @@ import com.forge.workout.ui.components.forgeFieldColors
 import com.forge.workout.ui.components.forgeSwitchColors
 import com.forge.workout.ui.i18n.asString
 import com.forge.workout.ui.i18n.localizedLabel
+import com.forge.workout.ui.theme.ForgeNumericStyles
 import com.forge.workout.ui.theme.ForgeThemeTokens
+import com.forge.workout.ui.theme.forgeColorsFor
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -117,6 +147,8 @@ fun SettingsScreen(
 
     val c = ForgeThemeTokens.colors
     val context = LocalContext.current
+    val focusManager = LocalFocusManager.current
+    val haptics = LocalHapticFeedback.current
     val snackbarHostState = remember { SnackbarHostState() }
     val resolvedStatusMessage = statusMessage?.asString()
 
@@ -173,11 +205,12 @@ fun SettingsScreen(
         if (uri != null) vm.exportScheduleIcsToUri(context, uri)
     }
 
-    var showResetStep1 by remember { mutableStateOf(false) }
-    var showResetStep2 by remember { mutableStateOf(false) }
-    var showClearAiHistoryConfirm by remember { mutableStateOf(false) }
-    var aiKeyInput by remember(aiApiKey) { mutableStateOf(aiApiKey) }
-    var searchQuery by remember { mutableStateOf("") }
+    var showResetStep1 by rememberSaveable { mutableStateOf(false) }
+    var showResetStep2 by rememberSaveable { mutableStateOf(false) }
+    var showClearAiHistoryConfirm by rememberSaveable { mutableStateOf(false) }
+    var aiKeyInput by rememberSaveable(aiApiKey) { mutableStateOf(aiApiKey) }
+    var showApiKey by rememberSaveable { mutableStateOf(false) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
     var presetsText by remember(settings.timerPresetsSeconds) {
         mutableStateOf(settings.timerPresetsSeconds.joinToString(", "))
     }
@@ -205,7 +238,8 @@ fun SettingsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .navigationBarsPadding()
+                .consumeWindowInsets(padding)
+                .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 10.dp),
         ) {
@@ -227,6 +261,20 @@ fun SettingsScreen(
                 return terms.any { UnitConverter.matchesSearch(it, q) }
             }
 
+            val showAccount = matchesSection(secAccountLabel, "cuenta", "account", "sync", "trainer", "entrenador", "supabase")
+            val showAppearance = matchesSection(secAppearanceLabel, "theme", "tema", "palette", "paleta", "color", "oled", "language", "idioma")
+            val showUnits = matchesSection(secUnitsLabel, "unit", "unidad", "kg", "lb", "barbell", "barra", "plates", "discos")
+            val showWorkout = matchesSection(secWorkoutLabel, "rest", "descanso", "warmup", "calentamiento", "cooldown", "unilateral", "dialog", "set", "serie", "screen", "pantalla")
+            val showAlerts = matchesSection(secAlertsLabel, "sound", "sonido", "vibr", "notif")
+            val showTimers = matchesSection(secTimersLabel, "timer", "crono", "presets", "tabata", "voice", "voz", "tts", "pace", "ritmo")
+            val showStats = matchesSection(secStatsLabel, "stat", "estad", "1rm", "e1rm", "bw", "week", "semana")
+            val showData = matchesSection(secDataLabel, "data", "datos", "backup", "copia", "export", "import", "csv", "ics", "json")
+            val showAi = matchesSection(secAiLabel, "ai", "ia", "gemini", "assistant", "asistente", "chat", "model")
+            val showHelp = matchesSection(secHelpLabel, "help", "ayuda", "guide", "guia", "onboarding", "wizard", "tutorial", "inicio")
+            val showMaint = matchesSection(secMaintLabel, "maint", "manten", "photo", "foto", "gc", "reset", "borrar", "backup", "copia")
+            val anyMatched = showAccount || showAppearance || showUnits || showWorkout ||
+                showAlerts || showTimers || showStats || showData || showAi || showHelp || showMaint
+
             ForgeSearchBar(
                 query = searchQuery,
                 onQueryChange = { searchQuery = it },
@@ -235,7 +283,20 @@ fun SettingsScreen(
             )
             Spacer(Modifier.height(14.dp))
 
-            if (matchesSection(secAccountLabel, "cuenta", "account", "sync", "trainer", "entrenador", "supabase")) {
+            if (searchQuery.isNotBlank() && !anyMatched) {
+                ForgeEmptyBlock(
+                    title = stringResource(R.string.settings_search_empty_title),
+                    description = stringResource(R.string.settings_search_empty_desc, searchQuery.trim()),
+                    icon = Icons.Outlined.SearchOff,
+                    primaryActionLabel = stringResource(R.string.settings_clear_search),
+                    onPrimaryAction = {
+                        focusManager.clearFocus()
+                        searchQuery = ""
+                    },
+                )
+            }
+
+            if (showAccount) {
             // 0. Account & Cloud Sync
             ForgeSectionLabel(title = secAccountLabel)
             ForgeSurface(
@@ -273,6 +334,8 @@ fun SettingsScreen(
                                         },
                                         style = MaterialTheme.typography.titleSmall,
                                         color = c.inkPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
                                     )
                                     Text(
                                         text = stringResource(
@@ -285,6 +348,8 @@ fun SettingsScreen(
                                         ),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = if (isError) c.destructive else c.inkSecondary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
                                     )
                                 }
                                 else -> {
@@ -292,28 +357,34 @@ fun SettingsScreen(
                                         text = stringResource(R.string.settings_account_signed_out_title),
                                         style = MaterialTheme.typography.titleSmall,
                                         color = c.inkPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
                                     )
                                     Text(
                                         text = stringResource(R.string.settings_account_signed_out_subtitle),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = c.inkSecondary,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
                                     )
                                 }
                             }
                         }
                     }
                     Spacer(Modifier.width(10.dp))
-                    ForgeTonalChip(
-                        label = stringResource(
-                            if (authState is AuthState.SignedIn) {
-                                R.string.settings_account_open
-                            } else {
-                                R.string.settings_account_sign_in
-                            },
-                        ),
-                        selected = authState !is AuthState.SignedIn,
-                        onClick = onOpenAccount,
-                    )
+                    if (authState is AuthState.SignedIn) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = c.inkMuted,
+                        )
+                    } else {
+                        ForgeTonalChip(
+                            label = stringResource(R.string.settings_account_sign_in),
+                            selected = true,
+                            onClick = onOpenAccount,
+                        )
+                    }
                 }
             }
             if (authState is AuthState.SignedIn) {
@@ -343,19 +414,23 @@ fun SettingsScreen(
                                     text = stringResource(R.string.my_trainers_title),
                                     style = MaterialTheme.typography.titleSmall,
                                     color = c.inkPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                                 Text(
                                     text = stringResource(R.string.settings_my_trainers_subtitle),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = c.inkSecondary,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                             }
                         }
                         Spacer(Modifier.width(8.dp))
-                        ForgeTonalChip(
-                            label = stringResource(R.string.common_open),
-                            selected = false,
-                            onClick = onOpenMyTrainers,
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = c.inkMuted,
                         )
                     }
                     if (canSwitchToTrainer) {
@@ -375,7 +450,7 @@ fun SettingsScreen(
             Spacer(Modifier.height(14.dp))
             }
 
-            if (matchesSection(secAppearanceLabel, "theme", "tema", "palette", "paleta", "color", "oled", "language", "idioma")) {
+            if (showAppearance) {
             // 1. Appearance
             ForgeSectionLabel(title = stringResource(R.string.settings_section_appearance))
             Spacer(Modifier.height(10.dp))
@@ -403,11 +478,40 @@ fun SettingsScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 ThemeColor.entries.forEach { palette ->
-                    ForgeTonalChip(
-                        label = palette.localizedLabel(),
-                        selected = settings.themeColor == palette,
-                        onClick = { vm.setThemeColor(palette) },
-                    )
+                    val selected = settings.themeColor == palette
+                    val swatchColor = forgeColorsFor(darkTheme = c.isDark, themeColor = palette).accent
+                    Surface(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(percent = 50))
+                            .clickable {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                vm.setThemeColor(palette)
+                            },
+                        shape = RoundedCornerShape(percent = 50),
+                        color = if (selected) c.accentTint else c.surfaceSubtle,
+                        border = null,
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(7.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(10.dp)
+                                    .clip(CircleShape)
+                                    .background(swatchColor),
+                            )
+                            Text(
+                                text = palette.localizedLabel(),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                color = if (selected) c.onAccentTint else c.inkSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
                 }
             }
             Spacer(Modifier.height(10.dp))
@@ -460,7 +564,7 @@ fun SettingsScreen(
             Spacer(Modifier.height(26.dp))
             }
 
-            if (matchesSection(secUnitsLabel, "unit", "unidad", "kg", "lb", "barbell", "barra", "plates", "discos")) {
+            if (showUnits) {
             // 2. Units & Equipment
             ForgeSectionLabel(title = stringResource(R.string.settings_section_units))
             Spacer(Modifier.height(10.dp))
@@ -479,21 +583,34 @@ fun SettingsScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                val parsedBarbell = barbellText.trim().replace(',', '.').toDoubleOrNull()
                 OutlinedTextField(
                     value = barbellText,
                     onValueChange = { barbellText = it },
                     label = { Text(stringResource(R.string.settings_default_barbell, settings.weightUnit.symbol)) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    textStyle = ForgeNumericStyles.metricSmall,
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Decimal,
+                        imeAction = ImeAction.Done,
+                    ),
+                    keyboardActions = KeyboardActions(
+                        onDone = {
+                            if (parsedBarbell != null && parsedBarbell >= 0.0) {
+                                focusManager.clearFocus()
+                                vm.setDefaultBarbellFromDisplay(parsedBarbell)
+                            }
+                        },
+                    ),
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
                     colors = forgeFieldColors(),
                     modifier = Modifier.weight(1f),
                 )
-                val parsedBarbell = barbellText.trim().replace(',', '.').toDoubleOrNull()
                 ForgeTonalButton(
                     text = stringResource(R.string.common_apply),
                     enabled = parsedBarbell != null && parsedBarbell >= 0.0,
                     onClick = {
+                        focusManager.clearFocus()
                         parsedBarbell?.let { vm.setDefaultBarbellFromDisplay(it) }
                     },
                 )
@@ -504,6 +621,13 @@ fun SettingsScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                val parsedPlates = platesText
+                    .split(",", " ")
+                    .mapNotNull { it.trim().replace(',', '.').toDoubleOrNull() }
+                    .filter { it > 0.0 }
+                    .map { UnitConverter.displayToKg(it, settings.weightUnit) }
+                    .distinct()
+                    .sortedDescending()
                 OutlinedTextField(
                     value = platesText,
                     onValueChange = { platesText = it },
@@ -517,23 +641,30 @@ fun SettingsScreen(
                             },
                         )
                     },
+                    textStyle = ForgeNumericStyles.metricSmall,
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Decimal,
+                        imeAction = ImeAction.Done,
+                    ),
+                    keyboardActions = KeyboardActions(
+                        onDone = {
+                            if (parsedPlates.isNotEmpty()) {
+                                focusManager.clearFocus()
+                                vm.setAvailablePlatesKg(parsedPlates)
+                            }
+                        },
+                    ),
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
                     colors = forgeFieldColors(),
                     modifier = Modifier.weight(1f),
                 )
-                val parsedPlates = platesText
-                    .split(",", " ")
-                    .mapNotNull { it.trim().toDoubleOrNull() }
-                    .filter { it > 0.0 }
-                    .map { UnitConverter.displayToKg(it, settings.weightUnit) }
-                    .distinct()
-                    .sortedDescending()
                 ForgeTonalButton(
                     text = stringResource(R.string.common_apply),
                     enabled = parsedPlates.isNotEmpty(),
                     onClick = {
-                        vm.update { it.copy(availablePlatesKg = parsedPlates) }
+                        focusManager.clearFocus()
+                        vm.setAvailablePlatesKg(parsedPlates)
                     },
                 )
             }
@@ -541,7 +672,7 @@ fun SettingsScreen(
             Spacer(Modifier.height(26.dp))
             }
 
-            if (matchesSection(secWorkoutLabel, "rest", "descanso", "warmup", "cooldown", "unilateral", "dialog", "set", "serie", "screen", "pantalla")) {
+            if (showWorkout) {
             // 3. Workout & Rest Timer
             ForgeSectionLabel(title = stringResource(R.string.settings_section_workout_rest))
             Spacer(Modifier.height(10.dp))
@@ -566,6 +697,31 @@ fun SettingsScreen(
                         label = label,
                         selected = settings.defaultRestSeconds == sec,
                         onClick = { vm.update { it.copy(defaultRestSeconds = sec) } },
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(14.dp))
+            Text(
+                text = stringResource(R.string.settings_warmup_rest),
+                style = MaterialTheme.typography.titleSmall,
+                color = c.inkPrimary,
+            )
+            Spacer(Modifier.height(8.dp))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                listOf(
+                    0 to stringResource(R.string.common_none),
+                    30 to stringResource(R.string.common_seconds_short, 30),
+                    60 to stringResource(R.string.common_seconds_short, 60),
+                    -1 to stringResource(R.string.settings_warmup_rest_same),
+                ).forEach { (sec, label) ->
+                    ForgeTonalChip(
+                        label = label,
+                        selected = settings.warmupRestSeconds == sec,
+                        onClick = { vm.update { it.copy(warmupRestSeconds = sec) } },
                     )
                 }
             }
@@ -676,7 +832,7 @@ fun SettingsScreen(
             Spacer(Modifier.height(26.dp))
             }
 
-            if (matchesSection(secAlertsLabel, "sound", "sonido", "vibr", "notif")) {
+            if (showAlerts) {
             // 4. Alerts
             ForgeSectionLabel(title = stringResource(R.string.settings_section_alerts))
             Spacer(Modifier.height(4.dp))
@@ -718,7 +874,7 @@ fun SettingsScreen(
             Spacer(Modifier.height(26.dp))
             }
 
-            if (matchesSection(secTimersLabel, "timer", "crono", "presets", "tabata", "voice", "voz", "tts", "pace", "ritmo")) {
+            if (showTimers) {
             // 5. Timers & Hands-Free
             ForgeSectionLabel(title = stringResource(R.string.settings_section_timers_handsfree))
             Spacer(Modifier.height(8.dp))
@@ -732,6 +888,19 @@ fun SettingsScreen(
                     onValueChange = { presetsText = it },
                     label = { Text(stringResource(R.string.settings_timer_presets_label)) },
                     placeholder = { Text("30, 60, 90, 120, 180") },
+                    textStyle = ForgeNumericStyles.metricSmall,
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Number,
+                        imeAction = ImeAction.Done,
+                    ),
+                    keyboardActions = KeyboardActions(
+                        onDone = {
+                            if (presetsText.isNotBlank()) {
+                                focusManager.clearFocus()
+                                vm.setTimerPresetsFromInput(presetsText)
+                            }
+                        },
+                    ),
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
                     colors = forgeFieldColors(),
@@ -740,7 +909,10 @@ fun SettingsScreen(
                 ForgeTonalButton(
                     text = stringResource(R.string.common_apply),
                     enabled = presetsText.isNotBlank(),
-                    onClick = { vm.setTimerPresetsFromInput(presetsText) },
+                    onClick = {
+                        focusManager.clearFocus()
+                        vm.setTimerPresetsFromInput(presetsText)
+                    },
                 )
             }
             Spacer(Modifier.height(12.dp))
@@ -833,7 +1005,7 @@ fun SettingsScreen(
             Spacer(Modifier.height(26.dp))
             }
 
-            if (matchesSection(secStatsLabel, "stat", "estad", "1rm", "e1rm", "bw", "week", "semana")) {
+            if (showStats) {
             // 6. Statistics
             ForgeSectionLabel(title = stringResource(R.string.settings_section_statistics))
             Spacer(Modifier.height(4.dp))
@@ -874,7 +1046,7 @@ fun SettingsScreen(
             Spacer(Modifier.height(28.dp))
             }
 
-            if (matchesSection(secDataLabel, "data", "datos", "backup", "copia", "export", "import", "csv", "ics", "json")) {
+            if (showData) {
             // 7. Data & Backup
             ForgeSectionLabel(title = stringResource(R.string.settings_section_data))
             Spacer(Modifier.height(12.dp))
@@ -904,7 +1076,7 @@ fun SettingsScreen(
             Spacer(Modifier.height(10.dp))
             ForgeTonalButton(
                 text = stringResource(R.string.settings_export_csv),
-                icon = Icons.Outlined.Upload,
+                icon = Icons.Outlined.TableChart,
                 onClick = {
                     val dateStamp = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
                     exportCsvLauncher.launch("forge-sessions-$dateStamp.csv")
@@ -914,7 +1086,7 @@ fun SettingsScreen(
             Spacer(Modifier.height(10.dp))
             ForgeTonalButton(
                 text = stringResource(R.string.settings_export_txt),
-                icon = Icons.Outlined.Upload,
+                icon = Icons.Outlined.Description,
                 onClick = {
                     val dateStamp = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
                     exportReportLauncher.launch("forge-routines-$dateStamp.txt")
@@ -924,7 +1096,7 @@ fun SettingsScreen(
             Spacer(Modifier.height(10.dp))
             ForgeTonalButton(
                 text = stringResource(R.string.settings_export_ics),
-                icon = Icons.Outlined.Upload,
+                icon = Icons.Outlined.CalendarMonth,
                 onClick = {
                     val dateStamp = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
                     vm.checkAndPrepareScheduleIcsExport("forge-schedule-$dateStamp.ics") { fileName ->
@@ -937,75 +1109,100 @@ fun SettingsScreen(
             Spacer(Modifier.height(26.dp))
             }
 
-            if (matchesSection(secAiLabel, "ai", "ia", "gemini", "assistant", "asistente", "chat", "model")) {
+            if (showAi) {
             // 7b. AI Training Assistant
             ForgeSectionLabel(title = stringResource(R.string.settings_section_ai))
             ForgeSurface(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(18.dp)) {
-                    Text(
-                        text = stringResource(R.string.settings_ai_description),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = c.inkSecondary,
+                Text(
+                    text = stringResource(R.string.settings_ai_description),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = c.inkSecondary,
+                )
+                Spacer(Modifier.height(14.dp))
+                OutlinedTextField(
+                    value = aiKeyInput,
+                    onValueChange = { aiKeyInput = it },
+                    label = { Text(stringResource(R.string.settings_ai_key_label)) },
+                    placeholder = { Text(stringResource(R.string.settings_ai_key_placeholder)) },
+                    visualTransformation = if (showApiKey) VisualTransformation.None else PasswordVisualTransformation(),
+                    trailingIcon = {
+                        IconButton(onClick = { showApiKey = !showApiKey }) {
+                            Icon(
+                                imageVector = if (showApiKey) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                                contentDescription = stringResource(
+                                    if (showApiKey) R.string.settings_ai_hide_key else R.string.settings_ai_show_key,
+                                ),
+                                tint = c.inkSecondary,
+                            )
+                        }
+                    },
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Password,
+                        autoCorrectEnabled = false,
+                        imeAction = ImeAction.Done,
+                    ),
+                    keyboardActions = KeyboardActions(
+                        onDone = {
+                            focusManager.clearFocus()
+                            vm.saveAiApiKey(aiKeyInput)
+                        },
+                    ),
+                    singleLine = true,
+                    colors = forgeFieldColors(),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = stringResource(R.string.settings_ai_key_hint),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = c.inkMuted,
+                )
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    ForgePrimaryButton(
+                        text = stringResource(R.string.settings_ai_save),
+                        onClick = {
+                            focusManager.clearFocus()
+                            vm.saveAiApiKey(aiKeyInput)
+                        },
+                        modifier = Modifier.weight(1f),
                     )
-                    Spacer(Modifier.height(14.dp))
-                    OutlinedTextField(
-                        value = aiKeyInput,
-                        onValueChange = { aiKeyInput = it },
-                        label = { Text(stringResource(R.string.settings_ai_key_label)) },
-                        placeholder = { Text(stringResource(R.string.settings_ai_key_placeholder)) },
-                        visualTransformation = PasswordVisualTransformation(),
-                        singleLine = true,
-                        colors = forgeFieldColors(),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = stringResource(R.string.settings_ai_key_hint),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = c.inkMuted,
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        ForgePrimaryButton(
-                            text = stringResource(R.string.settings_ai_save),
-                            onClick = { vm.saveAiApiKey(aiKeyInput) },
+                    if (aiApiKey.isNotBlank()) {
+                        ForgeTonalButton(
+                            text = stringResource(R.string.settings_ai_clear_key),
+                            containerColor = c.canvas,
+                            onClick = {
+                                focusManager.clearFocus()
+                                aiKeyInput = ""
+                                vm.clearAiApiKey()
+                            },
                             modifier = Modifier.weight(1f),
                         )
-                        if (aiApiKey.isNotBlank()) {
-                            ForgeTonalButton(
-                                text = stringResource(R.string.settings_ai_clear_key),
-                                onClick = {
-                                    aiKeyInput = ""
-                                    vm.clearAiApiKey()
-                                },
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
                     }
-                    Spacer(Modifier.height(16.dp))
-                    ForgeHairline()
-                    Spacer(Modifier.height(14.dp))
-                    Text(
-                        text = stringResource(R.string.settings_ai_model_label),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = c.inkPrimary,
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        SUPPORTED_AI_MODELS.forEach { modelId ->
-                            ForgeTonalChip(
-                                label = modelId,
-                                selected = aiModel == modelId,
-                                onClick = { vm.setAiModel(modelId) },
-                            )
-                        }
+                }
+                Spacer(Modifier.height(16.dp))
+                ForgeHairline()
+                Spacer(Modifier.height(14.dp))
+                Text(
+                    text = stringResource(R.string.settings_ai_model_label),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = c.inkPrimary,
+                )
+                Spacer(Modifier.height(10.dp))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    SUPPORTED_AI_MODELS.forEach { modelId ->
+                        ForgeTonalChip(
+                            label = modelId,
+                            selected = aiModel == modelId,
+                            onClick = { vm.setAiModel(modelId) },
+                        )
                     }
                 }
             }
@@ -1017,18 +1214,17 @@ fun SettingsScreen(
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(10.dp))
-            OutlinedButton(
+            ForgeTonalButton(
+                text = stringResource(R.string.settings_ai_clear_history),
+                icon = Icons.Outlined.DeleteSweep,
                 onClick = { showClearAiHistoryConfirm = true },
-                shape = RoundedCornerShape(percent = 50),
                 modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(stringResource(R.string.settings_ai_clear_history), color = c.inkSecondary)
-            }
+            )
 
             Spacer(Modifier.height(26.dp))
             }
 
-            if (matchesSection(secHelpLabel, "help", "ayuda", "guide", "guia", "onboarding", "wizard", "tutorial", "inicio")) {
+            if (showHelp) {
             // 7c. Help & Setup
             ForgeSectionLabel(title = stringResource(R.string.settings_section_help))
             Spacer(Modifier.height(12.dp))
@@ -1048,7 +1244,7 @@ fun SettingsScreen(
             Spacer(Modifier.height(26.dp))
             }
 
-            if (matchesSection(secMaintLabel, "maint", "manten", "photo", "foto", "gc", "reset", "borrar", "backup", "copia")) {
+            if (showMaint) {
             // 8. Maintenance
             ForgeSectionLabel(title = stringResource(R.string.settings_section_maintenance))
             Spacer(Modifier.height(4.dp))
@@ -1093,13 +1289,14 @@ fun SettingsScreen(
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(10.dp))
-            OutlinedButton(
+            ForgeTonalButton(
+                text = stringResource(R.string.settings_reset_all),
+                icon = Icons.Outlined.DeleteForever,
+                containerColor = c.destructiveTint,
+                contentColor = c.destructive,
                 onClick = { showResetStep1 = true },
-                shape = RoundedCornerShape(percent = 50),
                 modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(stringResource(R.string.settings_reset_all), color = c.destructive)
-            }
+            )
             }
 
             Spacer(Modifier.height(32.dp))
@@ -1156,12 +1353,10 @@ fun SettingsScreen(
             },
             confirmButton = {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(
+                    ForgeTonalButton(
+                        text = stringResource(R.string.settings_dialog_merge),
                         onClick = { vm.confirmImport(ImportMode.MERGE_ADD_MISSING) },
-                        shape = RoundedCornerShape(percent = 50),
-                    ) {
-                        Text(stringResource(R.string.settings_dialog_merge), color = c.inkPrimary)
-                    }
+                    )
                     Button(
                         onClick = { vm.confirmImport(ImportMode.REPLACE_ALL) },
                         shape = RoundedCornerShape(percent = 50),
@@ -1234,9 +1429,20 @@ private fun SettingsToggleRow(
     enabled: Boolean = true,
 ) {
     val c = ForgeThemeTokens.colors
+    val haptics = LocalHapticFeedback.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .toggleable(
+                value = checked,
+                enabled = enabled,
+                role = Role.Switch,
+                onValueChange = { next ->
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onCheckedChange(next)
+                },
+            )
             .padding(vertical = 13.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
@@ -1261,7 +1467,7 @@ private fun SettingsToggleRow(
         Spacer(Modifier.width(4.dp))
         Switch(
             checked = checked,
-            onCheckedChange = onCheckedChange,
+            onCheckedChange = null,
             enabled = enabled,
             colors = forgeSwitchColors(),
         )

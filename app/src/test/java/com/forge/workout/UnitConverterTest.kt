@@ -1,5 +1,6 @@
 package com.forge.workout
 
+import com.forge.workout.domain.model.Equipment
 import com.forge.workout.domain.model.WeightUnit
 import com.forge.workout.domain.util.UnitConverter
 import org.junit.Assert.assertEquals
@@ -65,5 +66,15 @@ class UnitConverterTest {
         assertTrue(UnitConverter.matchesSearch("Press de Banca Inclinado", "banca"))
         assertTrue(UnitConverter.matchesSearch("Extensión de Cuádriceps", "extension cuadriceps".take(9)))
         assertFalse(UnitConverter.matchesSearch("Bench Press", "Squat"))
+    }
+
+    @Test
+    fun `adaptiveWeightStepDisplay chooses fine step for dumbbells cables and light loads`() {
+        assertEquals(1.0, UnitConverter.adaptiveWeightStepDisplay(WeightUnit.KG, 12.5, listOf(Equipment.CABLE)), 0.001)
+        assertEquals(1.0, UnitConverter.adaptiveWeightStepDisplay(WeightUnit.KG, 40.0, listOf(Equipment.DUMBBELL)), 0.001)
+        assertEquals(1.0, UnitConverter.adaptiveWeightStepDisplay(WeightUnit.KG, 20.0, listOf(Equipment.BARBELL)), 0.001)
+        assertEquals(2.5, UnitConverter.adaptiveWeightStepDisplay(WeightUnit.KG, 80.0, listOf(Equipment.BARBELL)), 0.001)
+        assertEquals(2.5, UnitConverter.adaptiveWeightStepDisplay(WeightUnit.LB, 90.0, listOf(Equipment.DUMBBELL)), 0.001)
+        assertEquals(5.0, UnitConverter.adaptiveWeightStepDisplay(WeightUnit.LB, 185.0, listOf(Equipment.BARBELL)), 0.001)
     }
 }

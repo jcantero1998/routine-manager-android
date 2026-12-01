@@ -318,6 +318,97 @@ class PwaSyncCodecTest {
         assertNull(PwaSyncCodec.extractEnvelope(buildJsonObject { put("noId", 1) }))
     }
 
+    @Test
+    fun sessionRoundTrip_preservesSplitLeftRightFieldsAndOmitsWhenNull() {
+        val ex = Exercise(id = "ex-lat", name = "Cable Lateral Raise", kind = ExerciseKind.WEIGHT_REPS, unilateral = true)
+        val session = WorkoutSession(
+            id = "ses-split",
+            routineNameSnapshot = "Shoulders",
+            status = SessionStatus.COMPLETED,
+            startedAt = 10_000L,
+            endedAt = 20_000L,
+        )
+        val entry = SessionEntry(
+            id = "e-lat",
+            sessionId = session.id,
+            exerciseId = ex.id,
+            position = 0,
+            exerciseNameSnapshot = ex.name,
+            exerciseKindSnapshot = ExerciseKind.WEIGHT_REPS,
+            unilateralSnapshot = true,
+        )
+        val setPlain = LoggedSet("st-plain", entry.id, 0, weightKg = 10.0, reps = 12, completedAt = 12_000L)
+        val setSplit = LoggedSet(
+            id = "st-split",
+            sessionEntryId = entry.id,
+            position = 1,
+            weightKg = 12.5,
+            reps = 11,
+            rightWeightKg = 10.0,
+            rightReps = 12,
+            completedAt = 15_000L,
+        )
+        val wire = PwaSyncCodec.encodeSession(
+            WorkoutSessionWithDetails(session, listOf(SessionEntryWithSets(entry, listOf(setPlain, setSplit)))),
+        )
+        val setsArr = wire["entries"]!!.jsonArray[0].jsonObject["sets"]!!.jsonArray
+        assertNull(setsArr[0].jsonObject["forgeRightWeightKg"])
+        assertNull(setsArr[0].jsonObject["forgeRightReps"])
+
+        val decoded = PwaSyncCodec.decodeSession(wire, exercisesById = mapOf(ex.id to ex))!!
+        val decPlain = decoded.entries[0].sets[0]
+        val decSplit = decoded.entries[0].sets[1]
+        assertNull(decPlain.rightWeightKg)
+        assertNull(decPlain.rightReps)
+        assertEquals(12.5, decSplit.weightKg!!, 0.001)
+        assertEquals(11, decSplit.reps)
+        assertEquals(10.0, decSplit.rightWeightKg!!, 0.001)
+        assertEquals(12, decSplit.rightReps)
+    }
+
+    @Test
+    fun exerciseRoundTrip_mapsGranularMusclesToParentForPwaAndResolvesPwaEdits() {
+        val broadOnly = Exercise(
+            id = "ex-broad",
+            name = "Bench Press",
+            muscleGroups = listOf(MuscleGroup.CHEST, MuscleGroup.TRICEPS),
+        )
+        val broadWire = PwaSyncCodec.encodeExercise(broadOnly)
+        assertNull(broadWire["forgeGranularMuscles"])
+        assertEquals(listOf("chest", "triceps"), broadWire["muscleGroups"]!!.jsonArray.map { (it as JsonPrimitive).content })
+
+        val granularEx = Exercise(
+            id = "ex-gran",
+            name = "Incline Press",
+            muscleGroups = listOf(MuscleGroup.UPPER_CHEST, MuscleGroup.FRONT_DELTS, MuscleGroup.SIDE_DELTS, MuscleGroup.TRICEPS),
+        )
+        val granWire = PwaSyncCodec.encodeExercise(granularEx)
+        // Parent mapping keeps PWA muscleGroups strictly within legacy broad groups (deduplicated)
+        assertEquals(
+            listOf("chest", "shoulders", "triceps"),
+            granWire["muscleGroups"]!!.jsonArray.map { (it as JsonPrimitive).content },
+        )
+        assertEquals(
+            listOf("upper_chest", "front_delts", "side_delts", "triceps"),
+            granWire["forgeGranularMuscles"]!!.jsonArray.map { (it as JsonPrimitive).content },
+        )
+
+        // Android -> Android preserves full granular selection
+        val decodedGran = PwaSyncCodec.decodeExercise(granWire)!!
+        assertEquals(
+            listOf(MuscleGroup.UPPER_CHEST, MuscleGroup.FRONT_DELTS, MuscleGroup.SIDE_DELTS, MuscleGroup.TRICEPS),
+            decodedGran.muscleGroups,
+        )
+
+        // Simulated PWA edit where user changed muscleGroups to ["back"] (leaving stale forgeGranularMuscles)
+        val editedOnPwa = buildJsonObject {
+            for ((k, v) in granWire) put(k, v)
+            put("muscleGroups", buildJsonArray { add(JsonPrimitive("back")) })
+        }
+        val decodedEdited = PwaSyncCodec.decodeExercise(editedOnPwa)!!
+        assertEquals(listOf(MuscleGroup.BACK), decodedEdited.muscleGroups)
+    }
+
     private fun kotlinx.serialization.json.JsonElement.jsonPrimitiveOrInt(): Int? =
         (this as? JsonPrimitive)?.intOrNull
 }

@@ -221,6 +221,142 @@ class DatabaseMigrationTest {
     }
 
     @Test
+    fun migrate3To4_addsSupersetGroupColumns() {
+        helper.createDatabase(TEST_DB, 3).apply {
+            execSQL(
+                """
+                INSERT INTO exercises (
+                    id, name, kind, muscleGroups, equipment, unilateral, alternativeIds, notes, imagePaths,
+                    defaultSets, defaultWeightKg, defaultReps, defaultRepsMax, defaultTimeSeconds, defaultDistanceMeters,
+                    defaultRir, defaultRirMax, defaultRestSeconds, defaultSetTargets, weightCountMode, weightIncludesBar,
+                    customBarWeightKg, isArchived, createdAt, updatedAt
+                ) VALUES (
+                    'ex-ss', 'Pull-Up', 'BODYWEIGHT_REPS', '["BACK"]', '["BODYWEIGHT"]', 0, '[]', '', '[]',
+                    3, NULL, 10, NULL, NULL, NULL,
+                    NULL, NULL, 90, '[]', 'TOTAL', 1,
+                    NULL, 0, 1000, 1000
+                )
+                """.trimIndent(),
+            )
+            execSQL(
+                """
+                INSERT INTO routines (
+                    id, name, description, folderGroup, scheduledDays, automatic, isArchived, sortOrder, createdAt, updatedAt
+                ) VALUES (
+                    'rt-ss', 'Upper', '', '', '[]', 0, 0, 0, 1000, 1000
+                )
+                """.trimIndent(),
+            )
+            execSQL(
+                """
+                INSERT INTO routine_exercises (
+                    id, routineId, exerciseId, position, targetSets, setTargets, notes
+                ) VALUES (
+                    'rx-ss', 'rt-ss', 'ex-ss', 0, 3, '[]', ''
+                )
+                """.trimIndent(),
+            )
+            close()
+        }
+
+        val migratedDb = helper.runMigrationsAndValidate(
+            TEST_DB,
+            4,
+            true,
+            ForgeDatabase.MIGRATION_3_4,
+        )
+
+        migratedDb.query("SELECT id, supersetGroup FROM routine_exercises WHERE id = 'rx-ss'").use { c ->
+            assertTrue(c.moveToFirst())
+            assertNull(c.getString(1))
+        }
+        migratedDb.close()
+    }
+
+    @Test
+    fun migrate4To5_addsSplitSideColumns() {
+        helper.createDatabase(TEST_DB, 4).apply {
+            execSQL(
+                """
+                INSERT INTO workout_sessions (
+                    id, routineId, routineNameSnapshot, status, startedAt, endedAt, pausedAt, totalPausedMs,
+                    warmupDurationMs, warmupNotes, cooldownDurationMs, cooldownNotes, notes,
+                    mesocycleId, mesoWeekIndex, mesoDay, createdAt, updatedAt
+                ) VALUES (
+                    'ses-v4', NULL, 'Upper', 'COMPLETED', 1000, 2000, NULL, 0,
+                    NULL, '', NULL, '', '',
+                    NULL, NULL, NULL, 1000, 2000
+                )
+                """.trimIndent(),
+            )
+            execSQL(
+                """
+                INSERT INTO session_entries (
+                    id, sessionId, exerciseId, position, exerciseNameSnapshot, exerciseKindSnapshot,
+                    unilateralSnapshot, weightCountModeSnapshot, weightIncludesBarSnapshot,
+                    barWeightKgSnapshot, defaultRestSecondsSnapshot, targetSummarySnapshot, supersetGroup, notes
+                ) VALUES (
+                    'entry-v4', 'ses-v4', 'ex-1', 0, 'Single-Arm Row', 'WEIGHT_REPS',
+                    1, 'PER_SIDE', 1,
+                    NULL, 60, '', NULL, ''
+                )
+                """.trimIndent(),
+            )
+            execSQL(
+                """
+                INSERT INTO logged_sets (
+                    id, sessionEntryId, position, setType, side, weightKg, reps, timeSeconds, distanceMeters,
+                    rpe, rir, targetWeightKg, targetReps, targetRepsMax, targetTimeSeconds, targetDistanceMeters,
+                    targetRir, targetRirMax, restOverrideSeconds, firstHalfCompletedAt, completedAt, notes
+                ) VALUES (
+                    'set-v4', 'entry-v4', 0, 'WORKING', 'BOTH', 24.0, 10, NULL, NULL,
+                    8.0, NULL, NULL, NULL, NULL, NULL, NULL,
+                    NULL, NULL, NULL, NULL, 1500, ''
+                )
+                """.trimIndent(),
+            )
+            close()
+        }
+
+        val migratedDb = helper.runMigrationsAndValidate(
+            TEST_DB,
+            5,
+            true,
+            ForgeDatabase.MIGRATION_4_5,
+        )
+
+        migratedDb.query("SELECT weightKg, reps, rightWeightKg, rightReps FROM logged_sets WHERE id = 'set-v4'").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals(24.0, c.getDouble(0), 0.001)
+            assertEquals(10, c.getInt(1))
+            assertTrue(c.isNull(2))
+            assertTrue(c.isNull(3))
+        }
+
+        migratedDb.execSQL(
+            """
+            INSERT INTO logged_sets (
+                id, sessionEntryId, position, setType, side, weightKg, reps, rightWeightKg, rightReps,
+                timeSeconds, distanceMeters, rpe, rir, targetWeightKg, targetReps, targetRepsMax,
+                targetTimeSeconds, targetDistanceMeters, targetRir, targetRirMax, restOverrideSeconds,
+                firstHalfCompletedAt, completedAt, notes
+            ) VALUES (
+                'set-v5-split', 'entry-v4', 1, 'WORKING', 'BOTH', 24.0, 10, 22.0, 12,
+                NULL, NULL, NULL, NULL, NULL, NULL, NULL,
+                NULL, NULL, NULL, NULL, NULL,
+                NULL, 1600, ''
+            )
+            """.trimIndent(),
+        )
+        migratedDb.query("SELECT rightWeightKg, rightReps FROM logged_sets WHERE id = 'set-v5-split'").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals(22.0, c.getDouble(0), 0.001)
+            assertEquals(12, c.getInt(1))
+        }
+        migratedDb.close()
+    }
+
+    @Test
     fun backupManager_mergeAddMissingPreservesExistingAndResetWipesAll() = runBlocking {
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         val db = Room.inMemoryDatabaseBuilder(ctx, ForgeDatabase::class.java).build()

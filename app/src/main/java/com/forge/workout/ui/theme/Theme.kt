@@ -1,6 +1,11 @@
 package com.forge.workout.ui.theme
 
 import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -9,6 +14,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
@@ -83,7 +89,7 @@ private val ForgeShapes = Shapes(
 @Composable
 fun ForgeTheme(
     themeMode: ThemeMode = ThemeMode.SYSTEM,
-    themeColor: ThemeColor = ThemeColor.COBALT,
+    themeColor: ThemeColor = ThemeColor.VIBRANT,
     content: @Composable () -> Unit,
 ) {
     val darkTheme = when (themeMode) {
@@ -107,8 +113,27 @@ fun ForgeTheme(
 
     val view = LocalView.current
     if (!view.isInEditMode) {
+        val activity = view.context.findActivity()
+        DisposableEffect(activity, darkTheme) {
+            val componentActivity = activity as? ComponentActivity
+            if (componentActivity != null) {
+                val barStyle = if (darkTheme) {
+                    SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                } else {
+                    SystemBarStyle.light(
+                        android.graphics.Color.TRANSPARENT,
+                        android.graphics.Color.TRANSPARENT,
+                    )
+                }
+                componentActivity.enableEdgeToEdge(
+                    statusBarStyle = barStyle,
+                    navigationBarStyle = barStyle,
+                )
+            }
+            onDispose {}
+        }
         SideEffect {
-            val window = (view.context as? Activity)?.window
+            val window = activity?.window
             if (window != null) {
                 WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !darkTheme
                 WindowCompat.getInsetsController(window, view).isAppearanceLightNavigationBars = !darkTheme
@@ -124,6 +149,12 @@ fun ForgeTheme(
             content = content,
         )
     }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }
 
 object ForgeThemeTokens {

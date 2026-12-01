@@ -107,6 +107,8 @@ fun HandsFreeOverlay(
                         style = MaterialTheme.typography.headlineMedium,
                         color = c.inkPrimary,
                         textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                     )
                     Spacer(Modifier.height(28.dp))
                     ForgePrimaryButton(
@@ -235,13 +237,31 @@ fun HandsFreeOverlay(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        TextButton(onClick = onPrevSet) {
-                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, null, tint = c.inkSecondary)
-                            Text(stringResource(R.string.handsfree_prev_set), color = c.inkSecondary)
+                        val prevColor = if (state.hasPrevSet) c.inkSecondary else c.inkMuted.copy(alpha = 0.4f)
+                        val nextColor = if (state.hasNextSet) c.inkSecondary else c.inkMuted.copy(alpha = 0.4f)
+                        TextButton(
+                            onClick = onPrevSet,
+                            enabled = state.hasPrevSet,
+                        ) {
+                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, null, tint = prevColor)
+                            Text(
+                                text = stringResource(R.string.handsfree_prev_set),
+                                color = prevColor,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
-                        TextButton(onClick = onNextSet) {
-                            Text(stringResource(R.string.handsfree_next_set), color = c.inkSecondary)
-                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = c.inkSecondary)
+                        TextButton(
+                            onClick = onNextSet,
+                            enabled = state.hasNextSet,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.handsfree_next_set),
+                                color = nextColor,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = nextColor)
                         }
                     }
                 }

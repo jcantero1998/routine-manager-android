@@ -34,6 +34,8 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.Lightbulb
+import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.LinkOff
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SelfImprovement
@@ -70,6 +72,7 @@ import androidx.compose.ui.unit.dp
 import com.forge.workout.R
 import com.forge.workout.domain.model.Exercise
 import com.forge.workout.domain.model.SessionEntryWithSets
+import com.forge.workout.domain.model.SupersetLayout
 import com.forge.workout.ui.components.ForgeHairline
 import com.forge.workout.ui.components.ForgeSectionLabel
 import com.forge.workout.ui.components.ForgeTonalButton
@@ -89,9 +92,11 @@ fun WorkoutExercisesSheet(
     onRemoveExercise: (String) -> Unit,
     onAddExercise: () -> Unit,
     onDismiss: () -> Unit,
+    onToggleSuperset: ((String) -> Unit)? = null,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val c = ForgeThemeTokens.colors
+    val supersetLabels = SupersetLayout.computeLabels(entries.map { it.entry.supersetGroup })
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
@@ -109,7 +114,14 @@ fun WorkoutExercisesSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(stringResource(R.string.workout_sheets_exercises_count, entries.size), style = MaterialTheme.typography.titleLarge, color = c.inkPrimary)
+                Text(
+                    text = stringResource(R.string.workout_sheets_exercises_count, entries.size),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = c.inkPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
                 IconButton(onClick = onDismiss) {
                     Icon(Icons.Default.Close, contentDescription = stringResource(R.string.common_close), tint = c.inkSecondary)
                 }
@@ -122,6 +134,10 @@ fun WorkoutExercisesSheet(
                 itemsIndexed(entries, key = { _, item -> item.entry.id }) { idx, item ->
                     val completedCount = item.sets.count { it.isCompleted }
                     val isCurrent = idx == currentIndex
+                    val ssLabel = supersetLabels.getOrNull(idx)
+                    val linkedToPrev = idx > 0 &&
+                        !item.entry.supersetGroup.isNullOrBlank() &&
+                        item.entry.supersetGroup == entries[idx - 1].entry.supersetGroup
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -139,11 +155,23 @@ fun WorkoutExercisesSheet(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
+                                if (ssLabel != null) {
+                                    Text(
+                                        text = ssLabel,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (isCurrent) c.accent else c.onAccentTint,
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(6.dp))
+                                            .background(if (isCurrent) c.surfaceSheet else c.accentTint)
+                                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                                    )
+                                }
                                 Text(
                                     text = "${idx + 1}. ${item.entry.exerciseNameSnapshot}",
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = if (isCurrent) c.accent else c.inkPrimary,
+                                    color = if (isCurrent) c.onAccentTint else c.inkPrimary,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f, fill = false),
@@ -157,24 +185,49 @@ fun WorkoutExercisesSheet(
                         }
 
                         Row {
+                            if (idx > 0 && onToggleSuperset != null) {
+                                IconButton(
+                                    onClick = { onToggleSuperset(item.entry.id) },
+                                    modifier = Modifier.size(36.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = if (linkedToPrev) Icons.Default.LinkOff else Icons.Default.Link,
+                                        contentDescription = stringResource(
+                                            if (linkedToPrev) R.string.superset_unlink else R.string.superset_link_previous,
+                                        ),
+                                        tint = if (linkedToPrev) c.accent else c.inkSecondary,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                            }
                             IconButton(
                                 onClick = { onMoveExercise(idx, idx - 1) },
                                 enabled = idx > 0,
-                                modifier = Modifier.size(34.dp),
+                                modifier = Modifier.size(40.dp),
                             ) {
-                                Icon(Icons.Default.ArrowUpward, contentDescription = stringResource(R.string.rt_builder_move_up), modifier = Modifier.size(18.dp))
+                                Icon(
+                                    Icons.Default.ArrowUpward,
+                                    contentDescription = stringResource(R.string.rt_builder_move_up),
+                                    tint = if (idx > 0) c.inkSecondary else c.inkMuted.copy(alpha = 0.45f),
+                                    modifier = Modifier.size(18.dp),
+                                )
                             }
                             IconButton(
                                 onClick = { onMoveExercise(idx, idx + 1) },
                                 enabled = idx < entries.lastIndex,
-                                modifier = Modifier.size(34.dp),
+                                modifier = Modifier.size(40.dp),
                             ) {
-                                Icon(Icons.Default.ArrowDownward, contentDescription = stringResource(R.string.rt_builder_move_down), modifier = Modifier.size(18.dp))
+                                Icon(
+                                    Icons.Default.ArrowDownward,
+                                    contentDescription = stringResource(R.string.rt_builder_move_down),
+                                    tint = if (idx < entries.lastIndex) c.inkSecondary else c.inkMuted.copy(alpha = 0.45f),
+                                    modifier = Modifier.size(18.dp),
+                                )
                             }
                             if (entries.size > 1) {
                                 IconButton(
                                     onClick = { onRemoveExercise(item.entry.id) },
-                                    modifier = Modifier.size(34.dp),
+                                    modifier = Modifier.size(36.dp),
                                 ) {
                                     Icon(
                                         Icons.Default.Delete,

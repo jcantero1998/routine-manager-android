@@ -56,7 +56,7 @@ fun AllowEditCategory.localizedLabel(): String = when (this) {
 fun RelationshipStatusBadge(status: RelationshipStatus, modifier: Modifier = Modifier) {
     val c = ForgeThemeTokens.colors
     val (bg, fg, labelRes) = when (status) {
-        RelationshipStatus.ACTIVE -> Triple(c.accentTint, c.accent, R.string.coaching_status_active)
+        RelationshipStatus.ACTIVE -> Triple(c.accentTint, c.onAccentTint, R.string.coaching_status_active)
         RelationshipStatus.PAUSED -> Triple(c.surfaceSubtle, c.inkSecondary, R.string.coaching_status_paused)
         RelationshipStatus.PENDING -> Triple(c.surfaceSubtle, c.inkMuted, R.string.coaching_status_pending)
         RelationshipStatus.ENDED -> Triple(c.destructiveTint, c.destructive, R.string.coaching_status_ended)

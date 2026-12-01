@@ -33,6 +33,8 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.forge.workout.R
 import com.forge.workout.domain.stats.SeriesPoint
@@ -108,7 +110,7 @@ fun ForgeLineChart(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (isActivePr) {
                     Text(
-                        text = "PR",
+                        text = stringResource(R.string.common_pr_badge),
                         style = MaterialTheme.typography.labelSmall,
                         color = prColor,
                     )
@@ -124,19 +126,22 @@ fun ForgeLineChart(
 
         Spacer(Modifier.height(12.dp))
 
+        val chartDescription = "${dateFormatter.format(Date(activePoint.date))}: ${valueFormatter(activePoint.value)}"
         Box(modifier = Modifier.fillMaxWidth()) {
             Canvas(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(180.dp)
+                    .semantics { contentDescription = chartDescription }
                     .pointerInput(points) {
                         detectTapGestures { offset ->
-                            selectedIndex = nearestPointIndex(
+                            val tapped = nearestPointIndex(
                                 touchX = offset.x,
                                 width = size.width.toFloat(),
                                 count = points.size,
                                 horizontalPadPx = 12.dp.toPx(),
                             )
+                            selectedIndex = if (selectedIndex == tapped) null else tapped
                         }
                     }
                     .pointerInput(points) {
@@ -285,21 +290,34 @@ fun ForgeLineChart(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text(
-                text = axisDateFormat.format(Date(points.first().date)),
-                style = MaterialTheme.typography.labelSmall,
-                color = c.inkMuted,
-            )
-            Text(
-                text = "${valueFormatter(minVal)} – ${valueFormatter(maxVal)}",
-                style = MaterialTheme.typography.labelSmall,
-                color = c.inkMuted,
-            )
-            Text(
-                text = axisDateFormat.format(Date(points.last().date)),
-                style = MaterialTheme.typography.labelSmall,
-                color = c.inkMuted,
-            )
+            if (points.size == 1) {
+                Text(
+                    text = axisDateFormat.format(Date(points.first().date)),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = c.inkMuted,
+                )
+                Text(
+                    text = valueFormatter(minVal),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = c.inkMuted,
+                )
+            } else {
+                Text(
+                    text = axisDateFormat.format(Date(points.first().date)),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = c.inkMuted,
+                )
+                Text(
+                    text = "${valueFormatter(minVal)} – ${valueFormatter(maxVal)}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = c.inkMuted,
+                )
+                Text(
+                    text = axisDateFormat.format(Date(points.last().date)),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = c.inkMuted,
+                )
+            }
         }
     }
 }

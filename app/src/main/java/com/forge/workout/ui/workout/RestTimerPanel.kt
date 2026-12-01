@@ -37,6 +37,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -73,10 +75,17 @@ fun DockedRestTimerPanel(
     modifier: Modifier = Modifier,
     imeVisible: Boolean = false,
     upNextLabel: String? = null,
+    vibrationEnabled: Boolean = true,
 ) {
     if (!restState.isActive) return
 
     val c = ForgeThemeTokens.colors
+    val haptics = LocalHapticFeedback.current
+    fun tapHaptic() {
+        if (vibrationEnabled) {
+            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        }
+    }
     val expired = restState.isExpired(nowEpochMs)
     val displaySec = if (expired) {
         -(restState.overtimeMs(nowEpochMs) / 1000L).toInt()
@@ -219,7 +228,10 @@ fun DockedRestTimerPanel(
                         label = "−15",
                         description = stringResource(R.string.rest_panel_minus_desc),
                         enabled = !expired,
-                        onClick = { onAdjustSeconds(-15) },
+                        onClick = {
+                            tapHaptic()
+                            onAdjustSeconds(-15)
+                        },
                     )
                     if (!expired) {
                         val pauseDesc = if (restState.isPaused) {
@@ -228,8 +240,11 @@ fun DockedRestTimerPanel(
                             stringResource(R.string.common_pause)
                         }
                         IconButton(
-                            onClick = if (restState.isPaused) onResume else onPause,
-                            modifier = Modifier.size(40.dp),
+                            onClick = {
+                                tapHaptic()
+                                if (restState.isPaused) onResume() else onPause()
+                            },
+                            modifier = Modifier.size(44.dp),
                         ) {
                             Icon(
                                 imageVector = if (restState.isPaused) Icons.Default.PlayArrow else Icons.Default.Pause,
@@ -243,11 +258,17 @@ fun DockedRestTimerPanel(
                         label = "+15",
                         description = stringResource(R.string.rest_panel_plus_desc),
                         enabled = true,
-                        onClick = { onAdjustSeconds(15) },
+                        onClick = {
+                            tapHaptic()
+                            onAdjustSeconds(15)
+                        },
                     )
                     SkipRestButton(
                         expired = expired,
-                        onClick = onSkip,
+                        onClick = {
+                            tapHaptic()
+                            onSkip()
+                        },
                     )
                 }
             }
@@ -263,10 +284,10 @@ private fun SkipRestButton(
     val c = ForgeThemeTokens.colors
     Box(
         modifier = Modifier
-            .heightIn(min = 40.dp)
+            .heightIn(min = 44.dp)
             .clip(RoundedCornerShape(percent = 50))
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 8.dp),
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -290,7 +311,7 @@ private fun RestMiniButton(
     val c = ForgeThemeTokens.colors
     Box(
         modifier = Modifier
-            .size(40.dp)
+            .size(44.dp)
             .clip(CircleShape)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = description },

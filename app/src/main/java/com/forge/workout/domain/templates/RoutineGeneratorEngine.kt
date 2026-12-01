@@ -581,9 +581,9 @@ object RoutineGeneratorEngine {
                 ex.minLevel.ordinal <= answers.level.ordinal &&
                 !(excludeHighImpact && ex.highImpact) &&
                 if (slot.role == SlotRole.COMPOUND && requireCompoundForCompoundSlot) {
-                    ex.isCompound && (ex.primaryMuscle == slot.muscle || slot.muscle in ex.muscleGroups)
+                    ex.isCompound && (ex.primaryMuscle.matchesFilter(slot.muscle) || ex.muscleGroups.any { it.matchesFilter(slot.muscle) })
                 } else {
-                    slot.muscle in ex.muscleGroups
+                    ex.muscleGroups.any { it.matchesFilter(slot.muscle) }
                 }
         }
         val candidates = filterCandidates(requireCompoundForCompoundSlot = true)
@@ -591,7 +591,7 @@ object RoutineGeneratorEngine {
 
         fun score(ex: BuilderExercise): Int {
             var s = 0
-            if (ex.primaryMuscle == slot.muscle) s += 4
+            if (ex.primaryMuscle.matchesFilter(slot.muscle)) s += 4
             if (slot.role == SlotRole.COMPOUND && ex.isCompound) s += 2
             if (ex.styles.any { it in answers.styles }) s += 2
             if (ex.highImpact) {

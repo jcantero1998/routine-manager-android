@@ -1,6 +1,8 @@
 package com.forge.workout.data.ai
 
 import java.io.IOException
+import java.io.InterruptedIOException
+import java.net.SocketTimeoutException
 import java.net.URLEncoder
 import java.util.UUID
 import kotlin.math.roundToLong
@@ -52,15 +54,16 @@ class OkHttpGeminiClient(
     ): GeminiTurn {
         val apiKey = config.apiKey.trim()
         val isHosted = apiKey.isEmpty()
+        val resolvedModel = config.model.ifBlank { DEFAULT_AI_MODEL }
         val requestBody = if (isHosted) {
             buildHostedRequestBody(history, systemInstruction, tools)
         } else {
-            buildDirectRequestBody(history, systemInstruction, tools)
+            buildDirectRequestBody(resolvedModel, history, systemInstruction, tools)
         }
         val url = if (isHosted) {
             "$hostedBaseUrl/.netlify/functions/chat"
         } else {
-            val encodedModel = URLEncoder.encode(config.model.ifBlank { DEFAULT_AI_MODEL }, "UTF-8")
+            val encodedModel = URLEncoder.encode(resolvedModel, "UTF-8")
             val encodedKey = URLEncoder.encode(apiKey, "UTF-8")
             "$directBaseUrl/models/$encodedModel:generateContent?key=$encodedKey"
         }
@@ -107,20 +110,24 @@ class OkHttpGeminiClient(
             .header("Accept", "application/json")
             .build()
 
-        val response = try {
+        return try {
             withContext(Dispatchers.IO) {
-                httpClient.newCall(request).execute()
+                httpClient.newCall(request).execute().use { resp ->
+                    val rawBody = resp.body?.string().orEmpty()
+                    if (!resp.isSuccessful) {
+                        throw classifyHttpError(resp.code, rawBody)
+                    }
+                    rawBody
+                }
             }
+        } catch (e: AiClientException) {
+            throw e
+        } catch (e: SocketTimeoutException) {
+            throw AiClientException(AiErrorCode.TIMEOUT, e.message ?: "Request timed out", cause = e)
+        } catch (e: InterruptedIOException) {
+            throw AiClientException(AiErrorCode.TIMEOUT, e.message ?: "Request timed out", cause = e)
         } catch (e: IOException) {
             throw AiClientException(AiErrorCode.NETWORK, e.message ?: "Network error", cause = e)
-        }
-
-        return response.use { resp ->
-            val rawBody = resp.body?.string().orEmpty()
-            if (!resp.isSuccessful) {
-                throw classifyHttpError(resp.code, rawBody)
-            }
-            rawBody
         }
     }
 
@@ -140,6 +147,7 @@ class OkHttpGeminiClient(
     }
 
     internal fun buildDirectRequestBody(
+        model: String,
         history: List<ChatMessage>,
         systemInstruction: String,
         tools: List<ToolDefinition>,
@@ -157,6 +165,9 @@ class OkHttpGeminiClient(
             buildJsonObject {
                 put("temperature", 0.4)
                 put("topP", 0.9)
+                if (model.startsWith("gemini-2.5-flash")) {
+                    put("thinkingConfig", buildJsonObject { put("thinkingBudget", 0) })
+                }
             },
         )
         if (tools.isNotEmpty()) {

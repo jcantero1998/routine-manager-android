@@ -50,6 +50,16 @@ interface SettingsRepository {
     suspend fun setWorkoutGuideSeen(seen: Boolean) {}
 }
 
+internal fun resolveStoredThemeColor(
+    storedName: String?,
+    userSelected: Boolean,
+    defaultColor: ThemeColor = ThemeColor.VIBRANT,
+): ThemeColor {
+    val parsed = storedName?.let { runCatching { ThemeColor.valueOf(it) }.getOrNull() }
+        ?: return defaultColor
+    return if (!userSelected && parsed == ThemeColor.COBALT) defaultColor else parsed
+}
+
 class DataStoreSettingsRepository(
     private val context: Context,
 ) : SettingsRepository {
@@ -59,11 +69,13 @@ class DataStoreSettingsRepository(
     private object Keys {
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val THEME_COLOR = stringPreferencesKey("theme_color")
+        val THEME_COLOR_USER_SELECTED = booleanPreferencesKey("theme_color_user_selected")
         val LANGUAGE = stringPreferencesKey("language")
         val WEIGHT_UNIT = stringPreferencesKey("weight_unit")
         val DEFAULT_BARBELL_KG = doublePreferencesKey("default_barbell_kg")
         val AVAILABLE_PLATES_KG = stringPreferencesKey("available_plates_kg")
         val DEFAULT_REST_SECONDS = intPreferencesKey("default_rest_seconds")
+        val WARMUP_REST_SECONDS = intPreferencesKey("warmup_rest_seconds")
         val PRE_WARNING_SECONDS = intPreferencesKey("pre_warning_seconds")
         val AUTO_REST_TIMER = booleanPreferencesKey("auto_rest_timer")
         val AUTO_CLOSE_REST = booleanPreferencesKey("auto_close_rest")
@@ -127,12 +139,17 @@ class DataStoreSettingsRepository(
     override suspend fun updateSettings(transform: (AppSettings) -> AppSettings) {
         dataStore.edit { prefs ->
             val current = mapSettings(prefs)
-            writeSettings(prefs, transform(current))
+            val next = transform(current)
+            if (next.themeColor != current.themeColor) {
+                prefs[Keys.THEME_COLOR_USER_SELECTED] = true
+            }
+            writeSettings(prefs, next)
         }
     }
 
     override suspend fun replaceSettings(settings: AppSettings) {
         dataStore.edit { prefs ->
+            prefs[Keys.THEME_COLOR_USER_SELECTED] = true
             writeSettings(prefs, settings)
         }
     }
@@ -209,9 +226,11 @@ class DataStoreSettingsRepository(
             themeMode = prefs[Keys.THEME_MODE]
                 ?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() }
                 ?: defaults.themeMode,
-            themeColor = prefs[Keys.THEME_COLOR]
-                ?.let { runCatching { ThemeColor.valueOf(it) }.getOrNull() }
-                ?: defaults.themeColor,
+            themeColor = resolveStoredThemeColor(
+                storedName = prefs[Keys.THEME_COLOR],
+                userSelected = prefs[Keys.THEME_COLOR_USER_SELECTED] == true,
+                defaultColor = defaults.themeColor,
+            ),
             language = prefs[Keys.LANGUAGE]
                 ?.let { runCatching { AppLanguage.valueOf(it) }.getOrNull() }
                 ?: defaults.language,
@@ -226,6 +245,7 @@ class DataStoreSettingsRepository(
                 ?.takeIf { it.isNotEmpty() }
                 ?: defaults.availablePlatesKg,
             defaultRestSeconds = prefs[Keys.DEFAULT_REST_SECONDS] ?: defaults.defaultRestSeconds,
+            warmupRestSeconds = prefs[Keys.WARMUP_REST_SECONDS] ?: defaults.warmupRestSeconds,
             preWarningSeconds = prefs[Keys.PRE_WARNING_SECONDS] ?: defaults.preWarningSeconds,
             autoRestTimer = prefs[Keys.AUTO_REST_TIMER] ?: defaults.autoRestTimer,
             autoCloseRest = prefs[Keys.AUTO_CLOSE_REST] ?: defaults.autoCloseRest,
@@ -272,6 +292,7 @@ class DataStoreSettingsRepository(
         prefs[Keys.DEFAULT_BARBELL_KG] = s.defaultBarbellKg
         prefs[Keys.AVAILABLE_PLATES_KG] = s.availablePlatesKg.joinToString(",")
         prefs[Keys.DEFAULT_REST_SECONDS] = s.defaultRestSeconds
+        prefs[Keys.WARMUP_REST_SECONDS] = s.warmupRestSeconds
         prefs[Keys.PRE_WARNING_SECONDS] = s.preWarningSeconds
         prefs[Keys.AUTO_REST_TIMER] = s.autoRestTimer
         prefs[Keys.AUTO_CLOSE_REST] = s.autoCloseRest

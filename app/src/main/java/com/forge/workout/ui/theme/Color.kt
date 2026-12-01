@@ -20,7 +20,7 @@ val LightAccentTint = Color(0xFFEAF1FF)
 val LightOnAccentTint = Color(0xFF1D4ED8)
 val LightDestructive = Color(0xFFDC2626)
 val LightDestructiveTint = Color(0xFFFEE2E2)
-val LightSuccess = Color(0xFF10B981)
+val LightSuccess = Color(0xFF047857)
 val LightSuccessTint = Color(0xFFECFDF5)
 
 // Warm Monolith — Dark Palette (Matte Charcoal & Chalk, Luminous Cobalt Accent)
@@ -126,7 +126,9 @@ val LightForgeColors = ForgeColors(
     heatLevel4 = LightAccent,
 )
 
-val LocalForgeColors = staticCompositionLocalOf { LightForgeColors }
+val LocalForgeColors = staticCompositionLocalOf {
+    forgeColorsFor(darkTheme = false, themeColor = ThemeColor.VIBRANT)
+}
 
 fun forgeColorsFor(darkTheme: Boolean, themeColor: ThemeColor): ForgeColors {
     val base = if (darkTheme) DarkForgeColors else LightForgeColors
@@ -136,29 +138,29 @@ fun forgeColorsFor(darkTheme: Boolean, themeColor: ThemeColor): ForgeColors {
             base.copy(
                 accent = Color(0xFFFB923C),
                 accentSecondary = Color(0xFFFDA4AF),
-                heroStart = Color(0xFFC2410C),
-                heroEnd = Color(0xFFEA580C),
+                heroStart = Color(0xFF9A3412),
+                heroEnd = Color(0xFFC2410C),
                 onAccent = Color(0xFF231002),
                 accentTint = Color(0xFF351D0E),
                 onAccentTint = Color(0xFFFDBA74),
                 heatLevel1 = Color(0xFF331D0D),
                 heatLevel2 = Color(0xFF7C2D12),
-                heatLevel3 = Color(0xFFEA580C),
+                heatLevel3 = Color(0xFFC2410C),
                 heatLevel4 = Color(0xFFFB923C),
             )
         } else {
             base.copy(
-                accent = Color(0xFFF97316),
-                accentSecondary = Color(0xFFFB7185),
-                heroStart = Color(0xFFEA580C),
-                heroEnd = Color(0xFFF97316),
+                accent = Color(0xFFC2410C),
+                accentSecondary = Color(0xFFE11D48),
+                heroStart = Color(0xFF9A3412),
+                heroEnd = Color(0xFFC2410C),
                 onAccent = Color(0xFFFFFFFF),
                 accentTint = Color(0xFFFFF1E6),
-                onAccentTint = Color(0xFFC2410C),
+                onAccentTint = Color(0xFF9A3412),
                 heatLevel1 = Color(0xFFFFEDD5),
                 heatLevel2 = Color(0xFFFDBA74),
-                heatLevel3 = Color(0xFFF97316),
-                heatLevel4 = Color(0xFFEA580C),
+                heatLevel3 = Color(0xFFFB923C),
+                heatLevel4 = Color(0xFFC2410C),
             )
         }
         ThemeColor.CYAN -> if (darkTheme) {

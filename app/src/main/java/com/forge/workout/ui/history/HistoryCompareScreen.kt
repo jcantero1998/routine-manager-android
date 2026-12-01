@@ -22,8 +22,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -116,6 +118,7 @@ fun HistoryCompareScreen(
         val prA = stateA.prCount
         val prB = stateB.prCount
         val zeroSetsLabel = stringResource(R.string.common_sets_count_compact, 0)
+        val context = androidx.compose.ui.platform.LocalContext.current
 
         val compareRows = remember(sessionA, sessionB, stateA.exercisesById, stateB.exercisesById, settings, stateA.latestBodyweightKg, zeroSetsLabel) {
             buildExerciseComparisonRows(
@@ -125,6 +128,7 @@ fun HistoryCompareScreen(
                 stateB = stateB,
                 settings = settings,
                 zeroSetsLabel = zeroSetsLabel,
+                setsLabel = { count -> context.resources.getQuantityString(R.plurals.plural_sets, count, count) },
             )
         }
 
@@ -132,7 +136,6 @@ fun HistoryCompareScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 10.dp),
         ) {
@@ -155,6 +158,34 @@ fun HistoryCompareScreen(
             Spacer(Modifier.height(22.dp))
             ForgeSectionLabel(title = stringResource(R.string.compare_summary_delta))
             Spacer(Modifier.height(8.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Spacer(Modifier.weight(1f))
+                Text(
+                    text = stringResource(R.string.compare_session_a),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = c.inkMuted,
+                    modifier = Modifier.weight(0.9f),
+                )
+                Text(
+                    text = stringResource(R.string.compare_session_b),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = c.inkMuted,
+                    modifier = Modifier.weight(0.9f),
+                )
+                Text(
+                    text = "Δ",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = c.inkMuted,
+                    textAlign = TextAlign.End,
+                    modifier = Modifier.weight(0.8f),
+                )
+            }
 
             CompareMetricRow(
                 label = stringResource(R.string.compare_duration),
@@ -188,45 +219,52 @@ fun HistoryCompareScreen(
             ForgeSectionLabel(title = stringResource(R.string.compare_breakdown))
             Spacer(Modifier.height(8.dp))
 
-            compareRows.forEachIndexed { idx, row ->
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 13.dp),
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
+            if (compareRows.isEmpty()) {
+                ForgeEmptyBlock(
+                    title = stringResource(R.string.exercises_not_found_title),
+                    description = stringResource(R.string.summary_no_sets_completed),
+                )
+            } else {
+                compareRows.forEachIndexed { idx, row ->
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 13.dp),
                     ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = row.name,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = c.inkPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(end = 12.dp),
+                            )
+                            Text(
+                                text = row.volumeDeltaText,
+                                style = ForgeNumericStyles.metricSmall,
+                                color = if (row.volumeDeltaText.startsWith("+")) c.accent else c.inkMuted,
+                            )
+                        }
+                        Spacer(Modifier.height(4.dp))
                         Text(
-                            text = row.name,
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = c.inkPrimary,
-                            maxLines = 1,
+                            text = stringResource(R.string.compare_row_summary, row.summaryA, row.summaryB),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = c.inkSecondary,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier
-                                .weight(1f)
-                                .padding(end = 12.dp),
-                        )
-                        Text(
-                            text = row.volumeDeltaText,
-                            style = ForgeNumericStyles.metricSmall,
-                            color = if (row.volumeDeltaText.startsWith("+")) c.accent else c.inkMuted,
                         )
                     }
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = stringResource(R.string.compare_row_summary, row.summaryA, row.summaryB),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = c.inkSecondary,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                if (idx < compareRows.lastIndex) {
-                    ForgeHairline()
+                    if (idx < compareRows.lastIndex) {
+                        ForgeHairline()
+                    }
                 }
             }
 
@@ -312,6 +350,8 @@ private fun CompareMetricRow(
             text = deltaText,
             style = ForgeNumericStyles.metricSmall,
             color = if (deltaText.startsWith("+")) c.accent else c.inkMuted,
+            textAlign = TextAlign.End,
+            modifier = Modifier.weight(0.8f),
         )
     }
 }
@@ -345,6 +385,7 @@ private fun buildExerciseComparisonRows(
     stateB: SessionDetailUiState,
     settings: AppSettings,
     zeroSetsLabel: String,
+    setsLabel: (Int) -> String,
 ): List<ExerciseCompareRow> {
     val rows = mutableListOf<ExerciseCompareRow>()
     val remainingB = sessionB.entries.toMutableList()
@@ -365,7 +406,8 @@ private fun buildExerciseComparisonRows(
         val bestLabel = bestSet?.let { formatHistoricalSetMetrics(it, entry.entry.exerciseKindSnapshot, settings) }
             ?.takeIf { it.isNotBlank() }
         val vol = StatsEngine.volumeOfEntry(entry, norm)
-        val text = if (bestLabel != null) "${completed.size}s ($bestLabel)" else "${completed.size}s"
+        val setsStr = setsLabel(completed.size)
+        val text = if (bestLabel != null) "$setsStr ($bestLabel)" else setsStr
         return text to vol
     }
 

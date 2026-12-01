@@ -1,5 +1,7 @@
 package com.forge.workout.ui.history
 
+import android.text.format.DateFormat
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -7,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -93,7 +96,9 @@ fun LogPastWorkoutScreen(
     )
     val state by vm.uiState.collectAsStateWithLifecycle()
     val c = ForgeThemeTokens.colors
+    val context = androidx.compose.ui.platform.LocalContext.current
     val locale = LocalAppLocale.current
+    val is24Hour = remember(context) { DateFormat.is24HourFormat(context) }
 
     var showRoutinePicker by remember { mutableStateOf(false) }
     var showExercisePicker by remember { mutableStateOf(false) }
@@ -101,14 +106,23 @@ fun LogPastWorkoutScreen(
     var showTimePicker by remember { mutableStateOf(false) }
 
     val dateFormatter = remember(locale) { DateTimeFormatter.ofPattern("EEE, MMM d, yyyy", locale) }
-    val timeFormatter = remember(locale) { DateTimeFormatter.ofPattern("HH:mm", locale) }
+    val timeFormatter = remember(locale, is24Hour) {
+        DateTimeFormatter.ofPattern(if (is24Hour) "HH:mm" else "h:mm a", locale)
+    }
+
+    BackHandler(enabled = !state.isSaving && (showRoutinePicker || showExercisePicker || showDatePicker || showTimePicker)) {
+        showRoutinePicker = false
+        showExercisePicker = false
+        showDatePicker = false
+        showTimePicker = false
+    }
 
     Scaffold(
         containerColor = c.canvas,
         topBar = {
             ForgeTopBar(
                 title = stringResource(R.string.log_past_title),
-                onBack = onBack,
+                onBack = { if (!state.isSaving) onBack() },
             )
         },
         bottomBar = {
@@ -129,6 +143,7 @@ fun LogPastWorkoutScreen(
                             text = if (state.isSaving) stringResource(R.string.common_saving) else stringResource(R.string.summary_save_workout),
                             icon = Icons.Default.Check,
                             enabled = !state.isSaving && state.entries.isNotEmpty(),
+                            loading = state.isSaving,
                             onClick = { vm.saveWorkout(onSaved) },
                             modifier = Modifier.fillMaxWidth(),
                         )
@@ -150,7 +165,9 @@ fun LogPastWorkoutScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding),
+                .padding(padding)
+                .consumeWindowInsets(padding)
+                .imePadding(),
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
@@ -395,7 +412,7 @@ fun LogPastWorkoutScreen(
         val timePickerState = rememberTimePickerState(
             initialHour = state.startHour,
             initialMinute = state.startMinute,
-            is24Hour = true,
+            is24Hour = is24Hour,
         )
         AlertDialog(
             onDismissRequest = { showTimePicker = false },
@@ -455,7 +472,7 @@ private fun LogPastEntryCard(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
-                IconButton(onClick = onRemoveEntry, modifier = Modifier.size(32.dp)) {
+                IconButton(onClick = onRemoveEntry, modifier = Modifier.size(44.dp)) {
                     Icon(Icons.Outlined.Delete, stringResource(R.string.rt_builder_remove_exercise), tint = c.destructive, modifier = Modifier.size(18.dp))
                 }
             }
@@ -578,7 +595,7 @@ private fun LogPastEntryCard(
                         if (entryDraft.sets.size > 1) {
                             IconButton(
                                 onClick = { onRemoveSet(set.id) },
-                                modifier = Modifier.size(30.dp),
+                                modifier = Modifier.size(40.dp),
                             ) {
                                 Icon(Icons.Outlined.Delete, stringResource(R.string.log_past_remove_set_desc), tint = c.inkMuted, modifier = Modifier.size(16.dp))
                             }

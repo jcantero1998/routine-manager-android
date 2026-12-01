@@ -1,5 +1,6 @@
 package com.forge.workout.ui.history
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -45,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -94,6 +96,12 @@ fun HistoryTabContent(
     val dateFormat = remember(locale) { DateFormat.getDateInstance(DateFormat.MEDIUM, locale) }
     val dayChipFormat = remember(locale) { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale) }
     val monthFilterFormat = remember(locale) { DateTimeFormatter.ofPattern("LLLL yyyy", locale) }
+    val canCompare = state.items.size >= 2
+
+    BackHandler(enabled = compareMode) {
+        compareMode = false
+        compareIds = emptyList()
+    }
 
     Column(modifier = modifier.fillMaxSize()) {
         // Search + Calendar, Compare & Log Past Workout icon actions
@@ -132,7 +140,7 @@ fun HistoryTabContent(
                     .size(44.dp)
                     .clip(CircleShape)
                     .background(if (compareMode) c.accentTint else c.surfaceSubtle)
-                    .clickable {
+                    .clickable(enabled = canCompare || compareMode) {
                         compareMode = !compareMode
                         if (!compareMode) compareIds = emptyList()
                     },
@@ -141,7 +149,11 @@ fun HistoryTabContent(
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.CompareArrows,
                     contentDescription = stringResource(R.string.history_compare_desc),
-                    tint = if (compareMode) c.accent else c.inkSecondary,
+                    tint = when {
+                        compareMode -> c.accent
+                        !canCompare -> c.inkMuted.copy(alpha = 0.4f)
+                        else -> c.inkSecondary
+                    },
                     modifier = Modifier.size(19.dp),
                 )
             }
@@ -574,8 +586,8 @@ internal fun HistoryCalendarCard(
                     val activity = if (cell.inMonth) dayActivity[cell.date] else null
                     val bucket = StatsEngine.intensityBucket(activity, maxMonthVol)
                     val cellBg = when {
-                        !cell.inMonth -> c.surfaceSubtle
-                        bucket == 0 -> c.heatLevel0
+                        !cell.inMonth -> Color.Transparent
+                        bucket == 0 -> c.canvas
                         bucket == 1 -> c.heatLevel1
                         bucket == 2 -> c.heatLevel2
                         bucket == 3 -> c.heatLevel3
@@ -583,8 +595,8 @@ internal fun HistoryCalendarCard(
                     }
                     val isSelected = selectedDay == cell.date && cell.inMonth
                     val textColor = when {
-                        !cell.inMonth -> c.inkMuted.copy(alpha = 0.45f)
-                        bucket >= 3 -> c.onAccent
+                        !cell.inMonth -> c.inkMuted.copy(alpha = 0.35f)
+                        bucket >= 4 -> c.onAccent
                         else -> c.inkPrimary
                     }
 

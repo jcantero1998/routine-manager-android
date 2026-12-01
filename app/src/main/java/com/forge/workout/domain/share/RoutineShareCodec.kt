@@ -25,6 +25,7 @@ data class SharedExerciseWire(
     val name: String,
     val kind: String = "weight_reps",
     val muscleGroups: List<String> = emptyList(),
+    val forgeGranularMuscles: List<String> = emptyList(),
     val equipment: List<String> = emptyList(),
     val unilateral: Boolean = false,
     val alternativeIds: List<String> = emptyList(),
@@ -80,6 +81,7 @@ data class SharedPrescriptionWire(
     val targetRirMax: Int? = null,
     val restSeconds: Int? = null,
     val setTargets: List<SetTarget> = emptyList(),
+    val supersetGroup: String? = null,
     val notes: String = "",
 )
 
@@ -154,7 +156,12 @@ object RoutineShareCodec {
                 id = ex.id,
                 name = ex.name,
                 kind = toPwaKind(ex.kind),
-                muscleGroups = ex.muscleGroups.map(::toPwaMuscle),
+                muscleGroups = ex.muscleGroups.map(::toPwaMuscle).distinct(),
+                forgeGranularMuscles = if (ex.muscleGroups.any { it.isSubMuscle }) {
+                    ex.muscleGroups.map(::toGranularMuscle).distinct()
+                } else {
+                    emptyList()
+                },
                 equipment = ex.equipment.map(::toPwaEquipment),
                 unilateral = ex.unilateral,
                 alternativeIds = emptyList(),
@@ -196,6 +203,7 @@ object RoutineShareCodec {
                 targetRirMax = rx.targetRirMax,
                 restSeconds = rx.restSeconds,
                 setTargets = rx.setTargets,
+                supersetGroup = rx.supersetGroup,
                 notes = rx.notes,
             )
         }
@@ -267,11 +275,21 @@ object RoutineShareCodec {
                     localId = newId,
                     name = src.name,
                 )
+                val broadFromWire = src.muscleGroups.mapNotNull(::fromPwaMuscle).distinct()
+                val granularFromWire = src.forgeGranularMuscles.mapNotNull(::fromPwaMuscle).distinct()
+                val resolvedMuscles = if (
+                    granularFromWire.isNotEmpty() &&
+                    (broadFromWire.isEmpty() || granularFromWire.map { it.broadGroup }.toSet() == broadFromWire.toSet())
+                ) {
+                    granularFromWire
+                } else {
+                    broadFromWire
+                }
                 toCreate += Exercise(
                     id = newId,
                     name = src.name.trim().ifEmpty { "Shared Exercise" },
                     kind = fromPwaKind(src.kind),
-                    muscleGroups = src.muscleGroups.mapNotNull(::fromPwaMuscle).distinct(),
+                    muscleGroups = resolvedMuscles,
                     equipment = src.equipment.mapNotNull(::fromPwaEquipment).distinct(),
                     unilateral = src.unilateral,
                     alternativeIds = emptyList(),
@@ -352,6 +370,7 @@ object RoutineShareCodec {
                 targetRirMax = customRx?.targetRirMax ?: srcEx?.targetRirMax,
                 restSeconds = customRx?.restSeconds ?: srcEx?.restSeconds,
                 setTargets = customRx?.setTargets ?: srcEx?.setTargets.orEmpty(),
+                supersetGroup = customRx?.supersetGroup,
                 notes = customRx?.notes.orEmpty(),
             )
         }
@@ -409,7 +428,9 @@ object RoutineShareCodec {
         else -> ExerciseKind.WEIGHT_REPS
     }
 
-    private fun toPwaMuscle(m: MuscleGroup): String = when (m) {
+    private fun toPwaMuscle(m: MuscleGroup): String = toGranularMuscle(m.broadGroup)
+
+    private fun toGranularMuscle(m: MuscleGroup): String = when (m) {
         MuscleGroup.CHEST -> "chest"
         MuscleGroup.BACK -> "back"
         MuscleGroup.SHOULDERS -> "shoulders"
@@ -424,6 +445,18 @@ object RoutineShareCodec {
         MuscleGroup.CARDIO -> "cardio"
         MuscleGroup.FULL_BODY -> "fullbody"
         MuscleGroup.OTHER -> "other"
+        MuscleGroup.UPPER_CHEST -> "upper_chest"
+        MuscleGroup.LATS -> "lats"
+        MuscleGroup.UPPER_BACK -> "upper_back"
+        MuscleGroup.TRAPS -> "traps"
+        MuscleGroup.LOWER_BACK -> "lower_back"
+        MuscleGroup.FRONT_DELTS -> "front_delts"
+        MuscleGroup.SIDE_DELTS -> "side_delts"
+        MuscleGroup.REAR_DELTS -> "rear_delts"
+        MuscleGroup.ADDUCTORS -> "adductors"
+        MuscleGroup.ABDUCTORS -> "abductors"
+        MuscleGroup.ABS -> "abs"
+        MuscleGroup.OBLIQUES -> "obliques"
     }
 
     private fun fromPwaMuscle(raw: String): MuscleGroup? = when (raw) {
@@ -441,6 +474,18 @@ object RoutineShareCodec {
         "cardio" -> MuscleGroup.CARDIO
         "fullbody" -> MuscleGroup.FULL_BODY
         "other" -> MuscleGroup.OTHER
+        "upper_chest" -> MuscleGroup.UPPER_CHEST
+        "lats" -> MuscleGroup.LATS
+        "upper_back" -> MuscleGroup.UPPER_BACK
+        "traps" -> MuscleGroup.TRAPS
+        "lower_back" -> MuscleGroup.LOWER_BACK
+        "front_delts" -> MuscleGroup.FRONT_DELTS
+        "side_delts" -> MuscleGroup.SIDE_DELTS
+        "rear_delts" -> MuscleGroup.REAR_DELTS
+        "adductors" -> MuscleGroup.ADDUCTORS
+        "abductors" -> MuscleGroup.ABDUCTORS
+        "abs" -> MuscleGroup.ABS
+        "obliques" -> MuscleGroup.OBLIQUES
         else -> null
     }
 

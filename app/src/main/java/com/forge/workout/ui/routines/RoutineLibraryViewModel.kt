@@ -15,6 +15,7 @@ import com.forge.workout.domain.model.RoutineWithExercises
 import com.forge.workout.domain.model.WorkoutSessionWithDetails
 import com.forge.workout.domain.model.formatRange
 import com.forge.workout.domain.util.UnitConverter
+import kotlin.math.abs
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -220,24 +221,74 @@ fun formatPrescriptionSummary(
     settings: AppSettings,
 ): String {
     val parts = mutableListOf<String>()
+    val targets = prescription.setTargets
     parts += pluralStringResource(R.plurals.plural_sets, prescription.targetSets, prescription.targetSets)
-    if (exercise.kind.requiresReps) {
-        val r = formatRange(prescription.targetReps, prescription.targetRepsMax)
-        if (r.isNotEmpty()) parts += stringResource(R.string.common_reps_value, r)
-    }
-    if (exercise.kind.allowsOptionalWeight) {
-        prescription.targetWeightKg?.let {
-            parts += UnitConverter.formatWeight(it, settings.weightUnit)
+    if (targets.isNotEmpty()) {
+        if (exercise.kind.requiresReps) {
+            val minR = targets.mapNotNull { it.reps }.minOrNull()
+            val maxR = targets.mapNotNull { it.repsMax ?: it.reps }.maxOrNull()
+            val r = formatRange(minR, maxR)
+            if (r.isNotEmpty()) parts += stringResource(R.string.common_reps_value, r)
         }
+        if (exercise.kind.allowsOptionalWeight) {
+            val weights = targets.mapNotNull { it.weightKg }
+            val minW = weights.minOrNull()
+            val maxW = weights.maxOrNull()
+            if (minW != null && maxW != null) {
+                parts += if (abs(maxW - minW) < 0.05) {
+                    UnitConverter.formatWeight(minW, settings.weightUnit)
+                } else {
+                    "${UnitConverter.formatWeight(minW, settings.weightUnit, includeUnit = false)}–${UnitConverter.formatWeight(maxW, settings.weightUnit)}"
+                }
+            }
+        }
+        if (exercise.kind.requiresTime) {
+            val times = targets.mapNotNull { it.timeSeconds }
+            val minT = times.minOrNull()
+            val maxT = times.maxOrNull()
+            if (minT != null && maxT != null) {
+                parts += if (minT == maxT) {
+                    stringResource(R.string.common_seconds_short, minT)
+                } else {
+                    "${minT}–${maxT}s"
+                }
+            }
+        }
+        if (exercise.kind.requiresDistance) {
+            val dists = targets.mapNotNull { it.distanceMeters }
+            val minD = dists.minOrNull()
+            val maxD = dists.maxOrNull()
+            if (minD != null && maxD != null) {
+                parts += if (abs(maxD - minD) < 0.05) {
+                    UnitConverter.formatDistanceMeters(minD)
+                } else {
+                    "${UnitConverter.formatDistanceMeters(minD)}–${UnitConverter.formatDistanceMeters(maxD)}"
+                }
+            }
+        }
+        val minRir = targets.mapNotNull { it.rir }.minOrNull()
+        val maxRir = targets.mapNotNull { it.rirMax ?: it.rir }.maxOrNull()
+        val rir = formatRange(minRir, maxRir)
+        if (rir.isNotEmpty()) parts += stringResource(R.string.common_rir_value, rir)
+    } else {
+        if (exercise.kind.requiresReps) {
+            val r = formatRange(prescription.targetReps, prescription.targetRepsMax)
+            if (r.isNotEmpty()) parts += stringResource(R.string.common_reps_value, r)
+        }
+        if (exercise.kind.allowsOptionalWeight) {
+            prescription.targetWeightKg?.let {
+                parts += UnitConverter.formatWeight(it, settings.weightUnit)
+            }
+        }
+        if (exercise.kind.requiresTime) {
+            prescription.targetTimeSeconds?.let { parts += stringResource(R.string.common_seconds_short, it) }
+        }
+        if (exercise.kind.requiresDistance) {
+            prescription.targetDistanceMeters?.let { parts += UnitConverter.formatDistanceMeters(it) }
+        }
+        val rir = formatRange(prescription.targetRir, prescription.targetRirMax)
+        if (rir.isNotEmpty()) parts += stringResource(R.string.common_rir_value, rir)
     }
-    if (exercise.kind.requiresTime) {
-        prescription.targetTimeSeconds?.let { parts += stringResource(R.string.common_seconds_short, it) }
-    }
-    if (exercise.kind.requiresDistance) {
-        prescription.targetDistanceMeters?.let { parts += UnitConverter.formatDistanceMeters(it) }
-    }
-    val rir = formatRange(prescription.targetRir, prescription.targetRirMax)
-    if (rir.isNotEmpty()) parts += stringResource(R.string.common_rir_value, rir)
     val rest = prescription.restSeconds ?: exercise.defaultRestSeconds
     if (rest != null) parts += stringResource(R.string.common_rest_seconds_short, rest)
     return parts.joinToString(" · ")

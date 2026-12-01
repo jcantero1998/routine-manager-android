@@ -24,7 +24,7 @@ fun MarkdownText(
 ) {
     val c = ForgeThemeTokens.colors
     val normalized = remember(markdown) { normalizeMarkdownLines(markdown) }
-    val annotated = remember(normalized, c.surfaceSheet, c.inkPrimary) {
+    val annotated = remember(normalized, c.canvas) {
         buildSimpleMarkdown(normalized, codeBg = c.canvas)
     }
     Text(
@@ -35,18 +35,34 @@ fun MarkdownText(
     )
 }
 
-private fun normalizeMarkdownLines(raw: String): String =
-    raw.lines().joinToString("\n") { line ->
+private fun normalizeMarkdownLines(raw: String): String {
+    val lines = raw.lines()
+    val out = StringBuilder()
+    var inFence = false
+    lines.forEachIndexed { idx, line ->
         val trimmedStart = line.trimStart()
-        when {
-            trimmedStart.startsWith("### ") -> "**${trimmedStart.removePrefix("### ").trim()}**"
-            trimmedStart.startsWith("## ") -> "**${trimmedStart.removePrefix("## ").trim()}**"
-            trimmedStart.startsWith("# ") -> "**${trimmedStart.removePrefix("# ").trim()}**"
-            trimmedStart.startsWith("- ") -> "• ${trimmedStart.removePrefix("- ")}"
-            trimmedStart.startsWith("* ") -> "• ${trimmedStart.removePrefix("* ")}"
-            else -> line
+        if (trimmedStart.startsWith("```")) {
+            inFence = !inFence
+            return@forEachIndexed
         }
+        val transformed = if (inFence) {
+            "`$line`"
+        } else {
+            when {
+                trimmedStart.startsWith("#### ") -> "**${trimmedStart.removePrefix("#### ").trim()}**"
+                trimmedStart.startsWith("### ") -> "**${trimmedStart.removePrefix("### ").trim()}**"
+                trimmedStart.startsWith("## ") -> "**${trimmedStart.removePrefix("## ").trim()}**"
+                trimmedStart.startsWith("# ") -> "**${trimmedStart.removePrefix("# ").trim()}**"
+                trimmedStart.startsWith("- ") -> "• ${trimmedStart.removePrefix("- ")}"
+                trimmedStart.startsWith("* ") -> "• ${trimmedStart.removePrefix("* ")}"
+                else -> line
+            }
+        }
+        if (out.isNotEmpty() && idx > 0) out.append('\n')
+        out.append(transformed)
     }
+    return out.toString()
+}
 
 private fun buildSimpleMarkdown(text: String, codeBg: Color): AnnotatedString = buildAnnotatedString {
     var i = 0

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,6 +27,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -33,6 +35,7 @@ import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.outlined.EmojiEvents
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -40,16 +43,20 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -64,6 +71,7 @@ import com.forge.workout.domain.model.ExerciseKind
 import com.forge.workout.domain.model.LoggedSet
 import com.forge.workout.domain.model.SessionEntryWithSets
 import com.forge.workout.domain.model.SetType
+import com.forge.workout.domain.model.SupersetLayout
 import com.forge.workout.domain.model.WeightUnit
 import com.forge.workout.domain.stats.PrAchievement
 import com.forge.workout.domain.stats.StatsEngine
@@ -78,6 +86,7 @@ import com.forge.workout.ui.components.forgeFieldColors
 import com.forge.workout.ui.i18n.LocalAppLocale
 import com.forge.workout.ui.i18n.localizeTargetSummary
 import com.forge.workout.ui.i18n.localizedLabel
+import com.forge.workout.ui.i18n.localizedPluralsEffectiveSets
 import com.forge.workout.ui.i18n.localizedPluralsSets
 import com.forge.workout.ui.i18n.localizedValue
 import com.forge.workout.ui.theme.ForgeNumericStyles
@@ -115,19 +124,40 @@ fun WorkoutSummaryScreen(
     val c = ForgeThemeTokens.colors
     val details = sessionDetails
     if (details == null) {
-        Box(modifier = Modifier.fillMaxSize())
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(c.canvas),
+            contentAlignment = Alignment.Center,
+        ) {
+            CircularProgressIndicator(
+                color = c.accent,
+                strokeWidth = 2.5.dp,
+                modifier = Modifier.size(28.dp),
+            )
+        }
         return
     }
 
-    var notes by remember(details.session.id) { mutableStateOf(details.session.notes) }
-    var cooldownExpanded by remember { mutableStateOf(false) }
-    var cooldownStartMs by remember(details.session.id) { mutableStateOf<Long?>(null) }
-    var cooldownNow by remember(details.session.id) { mutableLongStateOf(System.currentTimeMillis()) }
-    var cooldownNotes by remember { mutableStateOf("") }
-    var recordCooldown by remember { mutableStateOf(false) }
+    val haptics = LocalHapticFeedback.current
+    val locale = LocalAppLocale.current
+    var notes by rememberSaveable(details.session.id) { mutableStateOf(details.session.notes) }
+    var cooldownExpanded by rememberSaveable(details.session.id) { mutableStateOf(false) }
+    var cooldownStartMs by rememberSaveable(details.session.id) { mutableStateOf<Long?>(null) }
+    var cooldownNow by rememberSaveable(details.session.id) { mutableLongStateOf(System.currentTimeMillis()) }
+    var cooldownNotes by rememberSaveable(details.session.id) { mutableStateOf("") }
+    var recordCooldown by rememberSaveable(details.session.id) { mutableStateOf(false) }
     var isSaving by remember { mutableStateOf(false) }
     var expandedEntryIds by remember(details.session.id) { mutableStateOf(emptySet<String>()) }
-    var showShareSheet by remember { mutableStateOf(false) }
+    var showShareSheet by rememberSaveable(details.session.id) { mutableStateOf(false) }
+    val scrollState = rememberScrollState()
+
+    LaunchedEffect(cooldownExpanded) {
+        if (cooldownExpanded) {
+            delay(180L)
+            scrollState.animateScrollTo(scrollState.maxValue)
+        }
+    }
 
     LaunchedEffect(cooldownExpanded, recordCooldown) {
         if ((cooldownExpanded || recordCooldown) && cooldownStartMs == null) {
@@ -135,7 +165,7 @@ fun WorkoutSummaryScreen(
             cooldownStartMs = now
             cooldownNow = now
         }
-        while (cooldownExpanded) {
+        while (cooldownExpanded || recordCooldown) {
             cooldownNow = System.currentTimeMillis()
             delay(500L)
         }
@@ -188,7 +218,13 @@ fun WorkoutSummaryScreen(
         details.entries.sumOf { entry ->
             entry.sets
                 .filter { it.isCompleted && it.setType.countsForStats }
-                .sumOf { it.reps ?: 0 }
+                .sumOf { s ->
+                    if (s.hasSplitSides) {
+                        (s.reps ?: 0) + (s.resolvedRightReps() ?: 0)
+                    } else {
+                        s.reps ?: 0
+                    }
+                }
         }
     }
 
@@ -222,16 +258,20 @@ fun WorkoutSummaryScreen(
         if (!isSaving) {
             isSaving = true
             scope.launch {
-                container.workoutEngine.updateSessionNotes(sessionId, notes)
-                if (recordCooldown || cooldownNotes.isNotBlank()) {
-                    container.workoutEngine.recordCooldown(
-                        sessionId = sessionId,
-                        durationMs = cooldownElapsedMs,
-                        notes = cooldownNotes,
-                    )
-                }
-                withContext(Dispatchers.Main.immediate) {
-                    onDone()
+                try {
+                    container.workoutEngine.updateSessionNotes(sessionId, notes)
+                    if (recordCooldown || cooldownNotes.isNotBlank()) {
+                        container.workoutEngine.recordCooldown(
+                            sessionId = sessionId,
+                            durationMs = cooldownElapsedMs,
+                            notes = cooldownNotes,
+                        )
+                    }
+                    withContext(Dispatchers.Main.immediate) {
+                        onDone()
+                    }
+                } finally {
+                    isSaving = false
                 }
             }
         }
@@ -254,6 +294,7 @@ fun WorkoutSummaryScreen(
                     ForgePrimaryButton(
                         text = stringResource(R.string.summary_save_workout),
                         enabled = !isSaving,
+                        loading = isSaving,
                         icon = Icons.Default.Check,
                         onClick = saveAndExit,
                         modifier = Modifier.fillMaxWidth(),
@@ -266,8 +307,10 @@ fun WorkoutSummaryScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
+                .consumeWindowInsets(padding)
+                .imePadding()
                 .statusBarsPadding()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scrollState)
                 .padding(horizontal = 20.dp),
         ) {
             Spacer(Modifier.height(14.dp))
@@ -288,7 +331,7 @@ fun WorkoutSummaryScreen(
                     Icon(
                         imageVector = if (prs.isNotEmpty()) Icons.Outlined.EmojiEvents else Icons.Default.Check,
                         contentDescription = null,
-                        tint = c.accent,
+                        tint = c.onAccentTint,
                         modifier = Modifier.size(22.dp),
                     )
                 }
@@ -313,7 +356,7 @@ fun WorkoutSummaryScreen(
                         R.string.summary_session_context,
                         sessionNumberAndWeek.first,
                         sessionNumberAndWeek.second,
-                    ).uppercase(),
+                    ).uppercase(locale),
                     style = MaterialTheme.typography.labelSmall,
                     color = c.accent,
                 )
@@ -328,6 +371,8 @@ fun WorkoutSummaryScreen(
                     text = routineDisplayName,
                     style = MaterialTheme.typography.titleMedium,
                     color = c.inkSecondary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
 
                 Spacer(Modifier.height(18.dp))
@@ -381,7 +426,7 @@ fun WorkoutSummaryScreen(
                         if (prs.isNotEmpty()) {
                             SummaryStatColumn(
                                 label = stringResource(R.string.summary_stat_prs),
-                                value = "${prs.size} PR",
+                                value = "${prs.size} ${stringResource(R.string.common_pr_badge)}",
                                 valueColor = c.accent,
                                 modifier = Modifier.weight(1f),
                             )
@@ -441,7 +486,7 @@ fun WorkoutSummaryScreen(
                                         color = c.inkPrimary,
                                     )
                                     Text(
-                                        text = localizedPluralsSets(item.setCount),
+                                        text = localizedPluralsEffectiveSets(item.effectiveSets),
                                         style = ForgeNumericStyles.metricSmall,
                                         color = c.inkSecondary,
                                     )
@@ -471,7 +516,9 @@ fun WorkoutSummaryScreen(
             Spacer(Modifier.height(24.dp))
             ForgeSectionLabel(title = stringResource(R.string.summary_completed_header, details.entries.size))
             Spacer(Modifier.height(6.dp))
+            val supersetLabels = SupersetLayout.computeLabels(details.entries.map { it.entry.supersetGroup })
             details.entries.forEachIndexed { idx, entryWithSets ->
+                val ssLabel = supersetLabels.getOrNull(idx)
                 val doneCount = entryWithSets.sets.count { it.isCompleted }
                 val catalogExercise = exercisesById[entryWithSets.entry.exerciseId]
                 val norm = StatsEngine.normalizationForEntry(entryWithSets, exercisesById, settings, latestBw)
@@ -481,6 +528,8 @@ fun WorkoutSummaryScreen(
                     exercise = catalogExercise,
                     settings = settings,
                     latestBodyweightKg = latestBw,
+                    leftCode = stringResource(R.string.workout_side_left_short),
+                    rightCode = stringResource(R.string.workout_side_right_short),
                 )
                 val prAchievement = prsByExerciseId[entryWithSets.entry.exerciseId]
                 val isExpanded = entryWithSets.entry.id in expandedEntryIds
@@ -517,6 +566,18 @@ fun WorkoutSummaryScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
+                                if (ssLabel != null) {
+                                    Text(
+                                        text = ssLabel,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = c.onAccentTint,
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(6.dp))
+                                            .background(c.accentTint)
+                                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                                    )
+                                }
                                 Text(
                                     text = entryWithSets.entry.exerciseNameSnapshot,
                                     style = MaterialTheme.typography.titleSmall,
@@ -528,10 +589,10 @@ fun WorkoutSummaryScreen(
                                 )
                                 if (prAchievement != null) {
                                     Text(
-                                        text = "PR",
+                                        text = stringResource(R.string.common_pr_badge),
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.Bold,
-                                        color = c.accent,
+                                        color = c.onAccentTint,
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(6.dp))
                                             .background(c.accentTint)
@@ -570,6 +631,9 @@ fun WorkoutSummaryScreen(
                     }
 
                     AnimatedVisibility(visible = isExpanded) {
+                        val leftCode = stringResource(R.string.workout_side_left_short)
+                        val rightCode = stringResource(R.string.workout_side_right_short)
+                        val repsUnit = stringResource(R.string.common_reps_short)
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -577,11 +641,16 @@ fun WorkoutSummaryScreen(
                             verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             entryWithSets.sets.forEachIndexed { setIdx, set ->
-                                val setValues = formatLoggedSetSummary(set, settings.weightUnit)
-                                val metaSuffix = buildList {
-                                    set.rpe?.let { add("RPE $it") }
-                                    set.rir?.let { add("RIR $it") }
-                                }.joinToString(" · ")
+                                val setValues = formatLoggedSetSummary(
+                                    set = set,
+                                    unit = settings.weightUnit,
+                                    leftCode = leftCode,
+                                    rightCode = rightCode,
+                                    repsUnit = repsUnit,
+                                )
+                                val rpeText = set.rpe?.let { stringResource(R.string.common_rpe_value, it.toString()) }
+                                val rirText = set.rir?.let { stringResource(R.string.common_rir_value, it.toString()) }
+                                val metaSuffix = listOfNotNull(rpeText, rirText).joinToString(" · ")
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -598,7 +667,7 @@ fun WorkoutSummaryScreen(
                                     )
                                     if (set.id in prSetIds) {
                                         Text(
-                                            text = "PR",
+                                            text = stringResource(R.string.common_pr_badge),
                                             style = MaterialTheme.typography.labelSmall,
                                             fontWeight = FontWeight.Bold,
                                             color = c.accent,
@@ -618,7 +687,13 @@ fun WorkoutSummaryScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { cooldownExpanded = !cooldownExpanded }
+                        .clickable {
+                            val nextExpanded = !cooldownExpanded
+                            cooldownExpanded = nextExpanded
+                            if (nextExpanded) {
+                                recordCooldown = true
+                            }
+                        }
                         .padding(vertical = 16.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
@@ -629,7 +704,7 @@ fun WorkoutSummaryScreen(
                         } else {
                             stringResource(R.string.summary_add_cooldown)
                         },
-                        style = MaterialTheme.typography.titleSmall,
+                        style = MaterialTheme.typography.titleSmall.merge(ForgeNumericStyles.metricSmall),
                         color = if (recordCooldown) c.accent else c.inkPrimary,
                     )
                     Icon(
@@ -665,13 +740,20 @@ fun WorkoutSummaryScreen(
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             cooldownTags.forEach { tag ->
+                                val hasTag = cooldownNotes.lineSequence().any { it.trim().equals(tag, ignoreCase = true) }
                                 ForgeTonalChip(
                                     label = tag,
-                                    selected = cooldownNotes.contains(tag, ignoreCase = true),
+                                    selected = hasTag,
                                     onClick = {
-                                        recordCooldown = true
-                                        if (!cooldownNotes.contains(tag, ignoreCase = true)) {
-                                            cooldownNotes = if (cooldownNotes.isBlank()) tag else "$cooldownNotes\n$tag"
+                                        if (settings.vibrationEnabled) {
+                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        }
+                                        val lines = cooldownNotes.lines().map { it.trim() }.filter { it.isNotEmpty() }
+                                        cooldownNotes = if (hasTag) {
+                                            lines.filterNot { it.equals(tag, ignoreCase = true) }.joinToString("\n")
+                                        } else {
+                                            recordCooldown = true
+                                            (lines + tag).joinToString("\n")
                                         }
                                     },
                                 )
@@ -686,6 +768,7 @@ fun WorkoutSummaryScreen(
                             label = { Text(stringResource(R.string.summary_cooldown_notes)) },
                             minLines = 2,
                             maxLines = 4,
+                            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                             shape = RoundedCornerShape(14.dp),
                             colors = forgeFieldColors(),
                             modifier = Modifier.fillMaxWidth(),
@@ -705,6 +788,7 @@ fun WorkoutSummaryScreen(
                 placeholder = { Text(stringResource(R.string.summary_session_notes_hint)) },
                 minLines = 2,
                 maxLines = 5,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 shape = RoundedCornerShape(14.dp),
                 colors = forgeFieldColors(),
                 modifier = Modifier.fillMaxWidth(),
@@ -750,9 +834,9 @@ private fun SummaryStatColumn(
 ) {
     val c = ForgeThemeTokens.colors
     Column(modifier = modifier) {
-        Text(text = label, style = MaterialTheme.typography.labelSmall, color = c.inkMuted)
+        Text(text = label, style = MaterialTheme.typography.labelSmall, color = c.inkMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.height(4.dp))
-        Text(text = value, style = ForgeNumericStyles.metricLarge, color = valueColor, maxLines = 1)
+        Text(text = value, style = ForgeNumericStyles.metricLarge, color = valueColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (!supporting.isNullOrBlank()) {
             Spacer(Modifier.height(2.dp))
             Text(
@@ -791,13 +875,13 @@ private fun SummaryPrCard(
             Icon(
                 imageVector = Icons.Outlined.EmojiEvents,
                 contentDescription = null,
-                tint = c.accent,
+                tint = c.onAccentTint,
                 modifier = Modifier.size(14.dp),
             )
             Text(
-                text = pr.metric.localizedLabel().uppercase(),
+                text = pr.metric.localizedLabel().uppercase(LocalAppLocale.current),
                 style = MaterialTheme.typography.labelSmall,
-                color = c.accent,
+                color = c.onAccentTint,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -808,13 +892,15 @@ private fun SummaryPrCard(
             style = ForgeNumericStyles.metricLarge,
             color = c.inkPrimary,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
         Spacer(Modifier.height(2.dp))
         Text(
             text = improvement ?: stringResource(R.string.summary_first_pr_label),
             style = MaterialTheme.typography.labelSmall,
-            color = c.accent,
+            color = c.onAccentTint,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
         Spacer(Modifier.height(6.dp))
         Text(
@@ -833,6 +919,8 @@ private fun bestSetSummaryForEntry(
     exercise: Exercise?,
     settings: AppSettings,
     latestBodyweightKg: Double?,
+    leftCode: String = "L",
+    rightCode: String = "R",
 ): String? {
     val completedSets = entryWithSets.sets.filter { it.isCompleted }
     if (completedSets.isEmpty()) return null
@@ -849,5 +937,5 @@ private fun bestSetSummaryForEntry(
         .filter { it.setType.countsForStats }
         .maxByOrNull { StatsEngine.scoreSet(it, metric, norm) ?: -1.0 }
     val chosen = workingBest ?: completedSets.last()
-    return formatLoggedSetSummary(chosen, settings.weightUnit)
+    return formatLoggedSetSummary(chosen, settings.weightUnit, leftCode = leftCode, rightCode = rightCode)
 }

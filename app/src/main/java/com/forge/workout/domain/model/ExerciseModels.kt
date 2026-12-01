@@ -64,7 +64,10 @@ enum class ExerciseKind(
 }
 
 @Serializable
-enum class MuscleGroup(val displayName: String) {
+enum class MuscleGroup(
+    val displayName: String,
+    val parent: MuscleGroup? = null,
+) {
     CHEST("Chest"),
     BACK("Back"),
     SHOULDERS("Shoulders"),
@@ -79,6 +82,36 @@ enum class MuscleGroup(val displayName: String) {
     CARDIO("Cardio"),
     FULL_BODY("Full Body"),
     OTHER("Other"),
+
+    // Granular hypertrophy sub-muscles (mapped to parent when syncing to PWA)
+    UPPER_CHEST("Upper Chest", CHEST),
+    LATS("Lats", BACK),
+    UPPER_BACK("Upper Back", BACK),
+    TRAPS("Traps", BACK),
+    LOWER_BACK("Lower Back", BACK),
+    FRONT_DELTS("Front Delts", SHOULDERS),
+    SIDE_DELTS("Side Delts", SHOULDERS),
+    REAR_DELTS("Rear Delts", SHOULDERS),
+    ADDUCTORS("Adductors", QUADS),
+    ABDUCTORS("Abductors", GLUTES),
+    ABS("Abs", CORE),
+    OBLIQUES("Obliques", CORE);
+
+    val isSubMuscle: Boolean get() = parent != null
+    val broadGroup: MuscleGroup get() = parent ?: this
+
+    fun matchesFilter(filter: MuscleGroup): Boolean = this == filter || this.parent == filter
+
+    companion object {
+        val broadGroups: List<MuscleGroup> by lazy { entries.filterNot { it.isSubMuscle } }
+        val subMuscles: List<MuscleGroup> by lazy { entries.filter { it.isSubMuscle } }
+
+        fun subMusclesOf(parent: MuscleGroup): List<MuscleGroup> = entries.filter { it.parent == parent }
+
+        val groupedCatalog: List<Pair<MuscleGroup, List<MuscleGroup>>> by lazy {
+            broadGroups.map { parent -> parent to subMusclesOf(parent) }
+        }
+    }
 }
 
 @Serializable

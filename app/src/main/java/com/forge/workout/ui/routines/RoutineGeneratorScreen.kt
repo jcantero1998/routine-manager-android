@@ -1,5 +1,6 @@
 package com.forge.workout.ui.routines
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -111,12 +112,16 @@ fun RoutineGeneratorScreen(
     }
     val generatedBlockName = stringResource(R.string.gen_meso_block_name, generated.name)
 
+    BackHandler(enabled = step > 1 && !isSaving) { step -= 1 }
+
     Scaffold(
         containerColor = c.canvas,
         topBar = {
             ForgeTopBar(
                 title = stringResource(R.string.gen_title),
-                onBack = onBack,
+                onBack = {
+                    if (step > 1 && !isSaving) step -= 1 else if (!isSaving) onBack()
+                },
             )
         },
         bottomBar = {
@@ -131,6 +136,7 @@ fun RoutineGeneratorScreen(
                     if (step > 1) {
                         ForgeTonalButton(
                             text = stringResource(R.string.common_back),
+                            enabled = !isSaving,
                             onClick = { step -= 1 },
                             modifier = Modifier.weight(1f),
                         )
@@ -146,47 +152,52 @@ fun RoutineGeneratorScreen(
                             text = if (isSaving) stringResource(R.string.gen_creating) else stringResource(R.string.gen_create_program),
                             icon = Icons.Default.Check,
                             enabled = !isSaving,
+                            loading = isSaving,
                             onClick = {
+                                if (isSaving) return@ForgePrimaryButton
                                 isSaving = true
                                 scope.launch {
-                                    val createdIds = RoutineTemplates.applyProgram(
-                                        program = generated,
-                                        exerciseRepo = container.exerciseRepository,
-                                        routineRepo = container.routineRepository,
-                                    )
-                                    if (alsoCreateMesocycle) {
-                                        val weekSlots = MutableList<String?>(7) { null }
-                                        generated.routines.forEachIndexed { rIdx, rSpec ->
-                                            val rId = createdIds.getOrNull(rIdx)
-                                            if (rId != null) {
-                                                rSpec.scheduledDays.forEach { isoDay ->
-                                                    val idx = (isoDay - 1).coerceIn(0, 6)
-                                                    weekSlots[idx] = rId
+                                    try {
+                                        val createdIds = RoutineTemplates.applyProgram(
+                                            program = generated,
+                                            exerciseRepo = container.exerciseRepository,
+                                            routineRepo = container.routineRepository,
+                                        )
+                                        if (alsoCreateMesocycle) {
+                                            val weekSlots = MutableList<String?>(7) { null }
+                                            generated.routines.forEachIndexed { rIdx, rSpec ->
+                                                val rId = createdIds.getOrNull(rIdx)
+                                                if (rId != null) {
+                                                    rSpec.scheduledDays.forEach { isoDay ->
+                                                        val idx = (isoDay - 1).coerceIn(0, 6)
+                                                        weekSlots[idx] = rId
+                                                    }
                                                 }
                                             }
-                                        }
-                                        val now = System.currentTimeMillis()
-                                        container.mesocycleRepository.upsert(
-                                            Mesocycle(
-                                                id = UUID.randomUUID().toString(),
-                                                name = generatedBlockName,
-                                                notes = generated.description,
-                                                startDate = now,
-                                                weekCount = 4,
-                                                baseWeek = weekSlots,
-                                                progression = MesoProgression(
-                                                    mode = MesoProgressionMode.PERCENT,
-                                                    perWeek = 2.5,
-                                                    deloadWeeks = listOf(3),
+                                            val now = System.currentTimeMillis()
+                                            container.mesocycleRepository.upsert(
+                                                Mesocycle(
+                                                    id = UUID.randomUUID().toString(),
+                                                    name = generatedBlockName,
+                                                    notes = generated.description,
+                                                    startDate = now,
+                                                    weekCount = 4,
+                                                    baseWeek = weekSlots,
+                                                    progression = MesoProgression(
+                                                        mode = MesoProgressionMode.PERCENT,
+                                                        perWeek = 2.5,
+                                                        deloadWeeks = listOf(3),
+                                                    ),
+                                                    createdAt = now,
+                                                    updatedAt = now,
                                                 ),
-                                                createdAt = now,
-                                                updatedAt = now,
-                                            ),
-                                        )
-                                    }
-                                    withContext(Dispatchers.Main.immediate) {
+                                            )
+                                        }
+                                        withContext(Dispatchers.Main.immediate) {
+                                            onSaved()
+                                        }
+                                    } finally {
                                         isSaving = false
-                                        onSaved()
                                     }
                                 }
                             },
@@ -241,7 +252,10 @@ fun RoutineGeneratorScreen(
             when (step) {
                 1 -> {
                     ForgeSectionLabel(title = stringResource(R.string.gen_where_train))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
                         TrainingLocation.entries.forEach { loc ->
                             ForgeTonalChip(
                                 label = loc.localizedLabel(),
@@ -286,7 +300,10 @@ fun RoutineGeneratorScreen(
                     }
 
                     ForgeSectionLabel(title = stringResource(R.string.gen_days_per_week))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
                         listOf(2, 3, 4, 5, 6).forEach { d ->
                             ForgeTonalChip(
                                 label = stringResource(R.string.common_days_short, d),

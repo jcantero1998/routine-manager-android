@@ -8,11 +8,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -23,13 +23,20 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CheckCircleOutline
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Info
@@ -45,6 +52,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -52,9 +60,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.forge.workout.R
@@ -91,15 +107,22 @@ fun AssistantScreen(
     val errorDetail by vm.errorDetail.collectAsStateWithLifecycle()
     val iterationLimitHit by vm.iterationLimitHit.collectAsStateWithLifecycle()
     val activeConversation by vm.activeConversation.collectAsStateWithLifecycle()
+    val isOnline by vm.isOnline.collectAsStateWithLifecycle()
+
+    LaunchedEffect(Unit) {
+        vm.refreshConnectivity()
+    }
 
     val c = ForgeThemeTokens.colors
+    val haptics = LocalHapticFeedback.current
     var draft by rememberSaveable { mutableStateOf("") }
     var showDeleteConfirm by rememberSaveable { mutableStateOf(false) }
 
     val listState = rememberLazyListState()
     LaunchedEffect(messages.size, status) {
         if (messages.isNotEmpty()) {
-            listState.animateScrollToItem(messages.lastIndex)
+            val targetIndex = messages.lastIndex + (if (status != AssistantStatus.IDLE) 1 else 0)
+            listState.animateScrollToItem(targetIndex)
         }
     }
 
@@ -144,9 +167,38 @@ fun AssistantScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .navigationBarsPadding()
+                .consumeWindowInsets(padding)
                 .imePadding(),
         ) {
+            if (!isOnline) {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 8.dp),
+                    color = c.surfaceSubtle,
+                    shape = RoundedCornerShape(14.dp),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.CloudOff,
+                            contentDescription = null,
+                            tint = c.inkSecondary,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            text = stringResource(R.string.assistant_offline_banner),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = c.inkSecondary,
+                        )
+                    }
+                }
+            }
             Box(
                 modifier = Modifier
                     .weight(1f)
@@ -162,7 +214,7 @@ fun AssistantScreen(
                     LazyColumn(
                         state = listState,
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         items(messages, key = { it.id }) { msg ->
@@ -191,13 +243,15 @@ fun AssistantScreen(
                     error == AiErrorCode.INVALID_KEY -> stringResource(R.string.assistant_error_invalid_key)
                     error == AiErrorCode.RATE_LIMIT -> stringResource(R.string.assistant_error_rate_limit)
                     error == AiErrorCode.NETWORK -> stringResource(R.string.assistant_error_network)
+                    error == AiErrorCode.TIMEOUT -> stringResource(R.string.assistant_error_timeout)
                     error == AiErrorCode.SERVER -> stringResource(R.string.assistant_error_server)
                     else -> stringResource(R.string.assistant_error_unknown, errorDetail.orEmpty())
                 }
+                val lastUserPrompt = (messages.lastOrNull { it is UserMessage } as? UserMessage)?.text
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 6.dp),
+                        .padding(horizontal = 20.dp, vertical = 6.dp),
                     color = c.destructiveTint,
                     shape = RoundedCornerShape(14.dp),
                 ) {
@@ -220,9 +274,25 @@ fun AssistantScreen(
                             color = c.destructive,
                             modifier = Modifier.weight(1f),
                         )
+                        if (error != null && isOnline && status == AssistantStatus.IDLE && !lastUserPrompt.isNullOrBlank()) {
+                            IconButton(
+                                onClick = {
+                                    vm.dismissError()
+                                    vm.send(lastUserPrompt)
+                                },
+                                modifier = Modifier.size(36.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Refresh,
+                                    contentDescription = stringResource(R.string.common_retry),
+                                    tint = c.destructive,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
                         IconButton(
                             onClick = vm::dismissError,
-                            modifier = Modifier.size(32.dp),
+                            modifier = Modifier.size(36.dp),
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.Close,
@@ -236,11 +306,20 @@ fun AssistantScreen(
             }
 
             ForgeHairline()
+            val canSend = status == AssistantStatus.IDLE && isOnline && draft.trim().isNotEmpty()
+            val submitDraft: () -> Unit = {
+                if (canSend) {
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    val clean = draft
+                    draft = ""
+                    vm.send(clean)
+                }
+            }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(c.canvas)
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                    .padding(horizontal = 20.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.Bottom,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
@@ -249,31 +328,41 @@ fun AssistantScreen(
                     onValueChange = { draft = it },
                     enabled = status == AssistantStatus.IDLE,
                     placeholder = { Text(stringResource(R.string.assistant_input_placeholder)) },
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Sentences,
+                        imeAction = ImeAction.Send,
+                    ),
+                    keyboardActions = KeyboardActions(
+                        onSend = { submitDraft() },
+                    ),
                     maxLines = 4,
                     shape = RoundedCornerShape(20.dp),
                     colors = forgeFieldColors(),
                     modifier = Modifier.weight(1f),
                 )
-                val canSend = status == AssistantStatus.IDLE && draft.trim().isNotEmpty()
                 Surface(
                     modifier = Modifier
                         .size(48.dp)
                         .clip(CircleShape)
-                        .clickable(enabled = canSend) {
-                            val clean = draft
-                            draft = ""
-                            vm.send(clean)
-                        },
+                        .clickable(enabled = canSend, role = Role.Button, onClick = submitDraft),
                     color = if (canSend) c.inkPrimary else c.surfaceSubtle,
                     shape = CircleShape,
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.Send,
-                            contentDescription = stringResource(R.string.assistant_send_aria),
-                            tint = if (canSend) c.canvas else c.inkMuted,
-                            modifier = Modifier.size(20.dp),
-                        )
+                        if (status != AssistantStatus.IDLE) {
+                            CircularProgressIndicator(
+                                color = c.accent,
+                                strokeWidth = 2.dp,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.Send,
+                                contentDescription = stringResource(R.string.assistant_send_aria),
+                                tint = if (canSend) c.canvas else c.inkMuted,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
                     }
                 }
             }
@@ -305,14 +394,14 @@ private fun AssistantEmptyState(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp, vertical = 28.dp),
+            .padding(horizontal = 20.dp, vertical = 28.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
             modifier = Modifier
                 .size(66.dp)
                 .clip(RoundedCornerShape(20.dp))
-                .background(Brush.linearGradient(listOf(c.heroStart, c.accent))),
+                .background(Brush.linearGradient(listOf(c.heroStart, c.heroEnd))),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
@@ -348,7 +437,7 @@ private fun AssistantEmptyState(
                 val text = stringResource(resId)
                 ForgeSurface(
                     modifier = Modifier.fillMaxWidth(),
-                    containerColor = c.surfaceSheet,
+                    containerColor = c.surfaceSubtle,
                     cornerRadius = 16.dp,
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
                     onClick = { onPickSuggestion(text) },
@@ -400,6 +489,14 @@ private fun UserBubble(text: String) {
 @Composable
 private fun AssistantBubble(text: String) {
     val c = ForgeThemeTokens.colors
+    val clipboard = LocalClipboardManager.current
+    var copied by remember { mutableStateOf(false) }
+    LaunchedEffect(copied) {
+        if (copied) {
+            delay(1500L)
+            copied = false
+        }
+    }
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.Start,
@@ -410,23 +507,45 @@ private fun AssistantBubble(text: String) {
             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
         ) {
             Row(
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Icon(
-                    imageVector = Icons.Outlined.AutoAwesome,
-                    contentDescription = null,
-                    tint = c.accent,
-                    modifier = Modifier.size(14.dp),
-                )
-                Text(
-                    text = stringResource(R.string.assistant_role_assistant),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = c.accent,
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.AutoAwesome,
+                        contentDescription = null,
+                        tint = c.accent,
+                        modifier = Modifier.size(14.dp),
+                    )
+                    Text(
+                        text = stringResource(R.string.assistant_role_assistant),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = c.accent,
+                    )
+                }
+                IconButton(
+                    onClick = {
+                        clipboard.setText(AnnotatedString(text))
+                        copied = true
+                    },
+                    modifier = Modifier.size(28.dp),
+                ) {
+                    Icon(
+                        imageVector = if (copied) Icons.Default.Check else Icons.Outlined.ContentCopy,
+                        contentDescription = stringResource(if (copied) R.string.common_copied else R.string.common_copy),
+                        tint = if (copied) c.accent else c.inkMuted,
+                        modifier = Modifier.size(15.dp),
+                    )
+                }
             }
             Spacer(Modifier.height(4.dp))
-            MarkdownText(markdown = text)
+            SelectionContainer {
+                MarkdownText(markdown = text)
+            }
         }
     }
 }
@@ -455,13 +574,13 @@ private fun ToolOutcomePill(msg: ToolMessage) {
                 Icon(
                     imageVector = if (msg.result.ok) Icons.Outlined.CheckCircleOutline else Icons.Outlined.Info,
                     contentDescription = null,
-                    tint = if (msg.result.ok) c.accent else c.destructive,
+                    tint = if (msg.result.ok) c.onAccentTint else c.destructive,
                     modifier = Modifier.size(14.dp),
                 )
                 Text(
                     text = label,
                     style = MaterialTheme.typography.labelSmall,
-                    color = if (msg.result.ok) c.accent else c.destructive,
+                    color = if (msg.result.ok) c.onAccentTint else c.destructive,
                 )
             }
         }
