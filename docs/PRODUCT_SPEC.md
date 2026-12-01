@@ -6,7 +6,7 @@
 
 **Forge** is a completely new, offline-first native Android strength training application (`com.forge.workout`, built with Kotlin + Jetpack Compose + Material 3 + Room SQLite).
 
-The existing SetCounter / Routine Manager Angular PWA (`c:\SetCounter\`) served strictly as a **functional reference**. Forge introduces a new visual identity, a streamlined 4-tab mobile-first information architecture, a clean relational domain model that decouples reusable exercises from routine-specific prescriptions, and an active-workout experience engineered for one-handed gym use.
+The companion SetCounter / Routine Manager Angular PWA served strictly as a **functional reference**. Forge introduces a new visual identity, a streamlined 4-tab mobile-first information architecture, a clean relational domain model that decouples reusable exercises from routine-specific prescriptions, and an active-workout experience engineered for one-handed gym use.
 
 ---
 

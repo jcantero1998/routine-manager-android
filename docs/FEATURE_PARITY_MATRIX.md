@@ -1,8 +1,8 @@
 # Forge — Feature Parity Matrix (vs. Original SetCounter Angular PWA)
 
 **QA Validation Date:** 2026-11-26  
-**Reference PWA:** `c:\SetCounter\src\app\` (Angular 22 + Material PWA)  
-**Target Native App:** `c:\SetCounter\native-app\` (Kotlin + Jetpack Compose + Room v3 + DataStore)
+**Companion PWA Reference:** SetCounter / Routine Manager Angular PWA (`src/app/` in the companion SetCounter repository)  
+**Target Native App:** This standalone repository (Kotlin + Jetpack Compose + Room v5 + DataStore)
 
 ## Status & Verification Definitions
 
@@ -215,6 +215,6 @@
 2. **Supabase Dashboard Redirect URL & Asset Links Note:** Google OAuth via Chrome Custom Tabs and recovery email deep links use `com.forge.workout://auth/callback` and `com.forge.workout://auth/reset` (`com.forge.workout://auth/*` in Supabase Dashboard). Verified `https://gym-setcounter.netlify.app` Android App Links additionally require serving `/.well-known/assetlinks.json` from the web host with the release signing certificate SHA-256 fingerprint.
 3. **Personal Backup Import & Live Cloud Sign-In Confirmation:** Automated migration, sync, coaching, maintenance, and AI client checks run deterministically offline (`MockWebServer` + in-memory/Room fakes) without touching user production cloud data. Live device visual walkthrough verified Warm Monolith EN/ES screens, Settings search + accent palettes, User Guide, Setup Wizard, Assistant empty state/suggestions, and Settings AI configuration cleanly (`0` crashes).
 4. **Final Verification Counts (`2026-11-26`):**
-   - **Rebrand & Warm Monolith Redesign:** User-facing branding updated to **Routine Manager** across EN/ES resources (preserving internal package `com.forge.workout`, backup `FORMAT_ID`, and deep-link schemes), launcher/monochrome/notification/brand icons generated from `C:\SetCounter\public\icons\`, canonical **Warm Monolith** palette restored (`ThemeColor.COBALT` default `#2563EB` / `#60A5FA`, Warm Paper `#FAF9F7` / Matte Charcoal `#0E0E0E`), borderless `ForgeSurface` / `ForgeHeroCard`, hairline `Home`/`Routines`/`Exercises` lists, single-CTA borderless `ActiveWorkoutScreen`, first-run `WorkoutGuide`, and slim non-blocking `DockedRestTimerPanel`.
+   - **Rebrand & Warm Monolith Redesign:** User-facing branding updated to **Routine Manager** across EN/ES resources (preserving internal package `com.forge.workout`, backup `FORMAT_ID`, and deep-link schemes), launcher/monochrome/notification/brand icons generated from the companion PWA icon set (`public/icons/`), canonical **Warm Monolith** palette restored (`ThemeColor.COBALT` default `#2563EB` / `#60A5FA`, Warm Paper `#FAF9F7` / Matte Charcoal `#0E0E0E`), borderless `ForgeSurface` / `ForgeHeroCard`, hairline `Home`/`Routines`/`Exercises` lists, single-CTA borderless `ActiveWorkoutScreen`, first-run `WorkoutGuide`, and slim non-blocking `DockedRestTimerPanel`.
    - **Static Localization Audit:** EN/ES string keys & plurals synced cleanly across `values/strings.xml` and `values-es/strings.xml`.
    - **JVM Unit Tests & Instrumented Tests (`Pixel_8_Pro_API_34`, API 34):** Verified via `.\gradlew.bat :app:testDebugUnitTest` and `.\gradlew.bat :app:connectedDebugAndroidTest`.

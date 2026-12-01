@@ -1,13 +1,13 @@
-> **Historical Note (v1 Baseline):** This document records the initial Phase 0–5 implementation schedule (AGP 8.5, Room v1, Precision Atelier). The project now uses Room v3, Warm Monolith UI, and full feature parity documented in [FEATURE_PARITY_MATRIX.md](./FEATURE_PARITY_MATRIX.md) and [DESIGN_SYSTEM.md](./DESIGN_SYSTEM.md).
+> **Historical Note (v1 Baseline):** This document records the initial Phase 0–5 implementation schedule (AGP 8.5, Room v1, Precision Atelier). The project now uses AGP 9.5.3 / Kotlin 2.2.10, Room v5 (adding mesocycles, sync outbox/tombstones/cursors/profiles, superset groups in v4, and unilateral `rightWeightKg`/`rightReps` in v5), Warm Monolith UI, and full feature parity documented in [ARCHITECTURE.md](./ARCHITECTURE.md), [FEATURE_PARITY_MATRIX.md](./FEATURE_PARITY_MATRIX.md), and [DESIGN_SYSTEM.md](./DESIGN_SYSTEM.md).
 
 # Forge — Phased Implementation Plan
 
 ## 1. Environment & Project Structure
 
-- **Project Root**: `c:\SetCounter\native-app\`
+- **Project Root**: Standalone repository root (`.`)
 - **Application ID / Namespace**: `com.forge.workout`
 - **Target Platform**: Android (`minSdk = 26`, `compileSdk = 34`, `targetSdk = 34`)
-- **Toolchain**: Gradle 8.7, AGP 8.5.2, Kotlin 2.0.21, Compose BOM 2024.09.03, Room 2.6.1 (KSP), DataStore 1.1.1, Kotlinx Serialization 1.7.3, OpenJDK 17 (`Android Studio\jbr`).
+- **Initial v1 Toolchain Baseline**: Gradle 8.7, AGP 8.5.2, Kotlin 2.0.21, Compose BOM 2024.09.03, Room 2.6.1 (KSP), DataStore 1.1.1, Kotlinx Serialization 1.7.3, OpenJDK 17 (`Android Studio\jbr`). *(Current versions are managed in `gradle/libs.versions.toml` and `gradle/wrapper/gradle-wrapper.properties`.)*
 
 ```
 native-app/

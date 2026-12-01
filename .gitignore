@@ -15,5 +15,12 @@ captures/
 *.dex
 *.keystore
 *.jks
+*.log
+*.hprof
+.env
+.env.*
+google-services.json
+play-service-account.json
+lint-results*
 .DS_Store
 Thumbs.db

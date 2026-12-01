@@ -1,0 +1,27 @@
+# Normalize line endings: store LF in Git and use OS conventions cleanly.
+* text=auto eol=lf
+
+# Shell scripts and Gradle wrapper stay LF and executable.
+gradlew text eol=lf
+*.sh text eol=lf
+
+# Windows scripts keep CRLF.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# Binary files.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.pdf binary
+*.zip binary
+*.gz binary
+*.jar binary
+*.apk binary
+*.aab binary
+*.keystore binary
+*.jks binary

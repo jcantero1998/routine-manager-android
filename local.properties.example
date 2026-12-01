@@ -1,0 +1,20 @@
+## Local developer configuration for Routine Manager (Android)
+## Copy this file to `local.properties` (which is gitignored) and adjust paths/values.
+
+# Path to your local Android SDK (automatically populated by Android Studio)
+sdk.dir=C\:\\Users\\YOUR_USER\\AppData\\Local\\Android\\Sdk
+
+# -----------------------------------------------------------------------------
+# Optional Backend Overrides (if omitted, shared production defaults are used)
+# -----------------------------------------------------------------------------
+# SUPABASE_URL=https://qwqyreaptobeaslbylgn.supabase.co
+# SUPABASE_PUBLISHABLE_KEY=sb_publishable_ONk1dw0HCiHa3JtHbKmibQ_Ae9yT1Ly
+# AI_CHAT_BASE_URL=https://gym-setcounter.netlify.app
+
+# -----------------------------------------------------------------------------
+# Optional Release Signing (if omitted, `assembleRelease` produces unsigned APK/AAB)
+# -----------------------------------------------------------------------------
+# RELEASE_STORE_FILE=C\:\\Users\\YOUR_USER\\keystores\\routine-manager-upload.keystore
+# RELEASE_STORE_PASSWORD=your_keystore_password
+# RELEASE_KEY_ALIAS=android
+# RELEASE_KEY_PASSWORD=your_key_password

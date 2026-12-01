@@ -1,6 +1,6 @@
 # Routine Manager — Hands-On Testing Guide
 
-Welcome! **Routine Manager** (`com.forge.workout`) is a native Android strength-training application built with Kotlin and Jetpack Compose under `c:\SetCounter\native-app\`, designed around the **Warm Monolith** editorial minimalism design system (Light: *Warm Paper & Ink*, Dark: *Matte Charcoal & Chalk*, Default Accent: *Kinetic / Luminous Cobalt*).
+Welcome! **Routine Manager** (`com.forge.workout`) is a native Android strength-training application built with Kotlin and Jetpack Compose in this standalone repository, designed around the **Warm Monolith** editorial minimalism design system (Light: *Warm Paper & Ink*, Dark: *Matte Charcoal & Chalk*, Default Accent: *Kinetic / Luminous Cobalt*).
 
 This guide walks you through launching Routine Manager on the Android emulator, installing it on a physical Android phone, and testing every implemented feature yourself.
 
@@ -27,7 +27,7 @@ This guide walks you through launching Routine Manager on the Android emulator, 
    $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
    $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
 
-   Set-Location "c:\SetCounter\native-app"
+   Set-Location "C:\routine-manager-android"
    .\gradlew.bat installDebug --console=plain
    & $adb shell am start -n com.forge.workout/.MainActivity
    ```
@@ -35,7 +35,7 @@ This guide walks you through launching Routine Manager on the Android emulator, 
 ### Option B — Using Android Studio (GUI)
 
 1. Open **Android Studio**.
-2. Click **Open** and choose `c:\SetCounter\native-app`.
+2. Click **Open** and choose the repository root (`C:\routine-manager-android`).
 3. Wait for Gradle Sync to finish.
 4. Select `Pixel_8_Pro_API_34` in the top device dropdown and press **Run (`▶`)**.
 
@@ -46,14 +46,14 @@ This guide walks you through launching Routine Manager on the Android emulator, 
 The ready-to-install debug APK is located at:
 
 ```text
-c:\SetCounter\native-app\app\build\outputs\apk\debug\app-debug.apk
+app\build\outputs\apk\debug\app-debug.apk
 ```
 
 *Requires Android 8.0 (API 26) or newer.*
 
 ### Method A — Transfer and Install Directly on the Phone
 
-1. Copy `app-debug.apk` from `c:\SetCounter\native-app\app\build\outputs\apk\debug\app-debug.apk` to your phone's `Downloads` folder (via USB File Transfer or cloud/drive).
+1. Copy `app-debug.apk` from `app\build\outputs\apk\debug\app-debug.apk` to your phone's `Downloads` folder (via USB File Transfer or cloud/drive).
 2. Open **Files** on your phone, navigate to `Downloads`, and tap `app-debug.apk`.
 3. If Android asks for permission to install apps from that source, enable **Allow from this source** and go back.
 4. Tap **Install**, then **Open**.
@@ -66,7 +66,7 @@ c:\SetCounter\native-app\app\build\outputs\apk\debug\app-debug.apk
 2. Run:
 
    ```powershell
-   & "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" install -r "c:\SetCounter\native-app\app\build\outputs\apk\debug\app-debug.apk"
+   & "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" install -r "app\build\outputs\apk\debug\app-debug.apk"
    & "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" shell am start -n com.forge.workout/.MainActivity
    ```
 
@@ -146,7 +146,7 @@ Forge uses 4 primary bottom navigation tabs (hidden inside full-screen editors a
 3. **Body segment**: test **Log Weight** (with weigh-in delta) and **Body Measurements → Log** (`Neck`, `Chest`, `Waist`, `Hips`, arms, thighs, calves), including delete confirmation dialogs.
 
 ### H. Offline Operation, Backups, Exports & Maintenance
-1. Enable **Airplane Mode** (`adb shell cmd connectivity airplane-mode enable` — remember to turn it back off afterward) and confirm exercise/routine CRUD, templates, generator, mesocycles, and full workout logging persist locally in Room (`version = 3`) + DataStore with zero network reliance.
+1. Enable **Airplane Mode** (`adb shell cmd connectivity airplane-mode enable` — remember to turn it back off afterward) and confirm exercise/routine CRUD, templates, generator, mesocycles, and full workout logging persist locally in Room (`version = 5`) + DataStore with zero network reliance.
 2. In **Settings → Data & Backup**, test:
    - **Export Forge Backup**, **Restore Forge Backup** (`Merge Missing` vs `Replace All`), and **Import SetCounter Backup (.json)** (imports exercises, routines, mesocycles, completed history including tombstoned item snapshots, body metrics, and v2 settings; note that SetCounter `.json` files exclude IndexedDB exercise photos, and personal backup imports require your manual confirmation),
    - **Export Sessions CSV** (`.csv`), **Export Routines Report** (`.txt`), and **Export Schedule Calendar** (`.ics`, guarded cleanly when no active scheduled routines exist),
@@ -161,15 +161,13 @@ Run the complete local verification suite on a booted `Pixel_8_Pro_API_34` emula
 ```powershell
 $env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
 $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
-Set-Location "c:\SetCounter\native-app"
-.\gradlew.bat assembleDebug testDebugUnitTest connectedDebugAndroidTest --console=plain
+Set-Location "C:\routine-manager-android"
+.\gradlew.bat testDebugUnitTest assembleDebug --console=plain
+# With an emulator/device connected:
+.\gradlew.bat connectedDebugAndroidTest --console=plain
 ```
 
-- **JVM Unit Tests (13 test suites, 60 tests)**: `PlateCalculatorTest` (6), `RoutineGeneratorEngineTest` (5), `MesocycleEngineTest` (6), `ForgeExportersTest` (3), `RoutineShareCodecTest` (3), `BackupMergeAndV2Test` (2), `WorkoutEngineTest` (11), `StatsEngineTest` (10 incl. 60ex/120ses/2,400-set scale benchmark), `SetCounterImporterTest` (3 incl. `setcounter_pwa_serializer_fixture.json`), `UnitConverterTest` (5 incl. UTC DatePicker helpers across `-05:00`, `UTC`, `+09:00`), `RoutinePrescriptionTest` (2), `RestTimerTest` (2), and `StandaloneTimersControllerTest` (2).
-- **Android Instrumented Tests (4 test suites, 15 tests)**:
-  - `DatabaseMigrationTest` (4 tests) — validates Room `v1 -> v2` migration (`ForgeDatabase.MIGRATION_1_2`), `ForgeBackupManager` merge `RestoreResult` & reset, SetCounter PWA fixture Room round-trip (`setcounter_pwa_serializer_fixture.json`), and a 60-exercise / 120-session / 2,400-set Room dataset check.
-  - `ForgeAcceptanceScenariosTest` (6 tests) — Scenarios A–F covering multi-routine exercise reuse, workout/rest execution, crash recovery, history edit & repeat, offline persistence, Timers Hub, Templates, Smart Generator, Mesocycles, and Log Past Workout.
-  - `ForgeRealWorldQaTest` (4 tests) — End-to-end UI + Room QA covering unilateral exercise creation/duplication, multi-routine editing independence, direct weight/reps typing & immediate set completion without focus blur loss, body weight logging, unit switching, and empty `.ics` export guard (also verified under Airplane Mode).
-  - `VisualAuditCaptureTest` (1 test) — walks 25 screens (`01`–`25`) including incomplete-set Finish confirmation handling and is repeatable via `-e shotPrefix <cfg>` across Light Standard (`light_std`), Dark Standard (`dark_std`), and Dark Compact (`dark_compact` at `360dp`).
-- **Deferred Cloud Capabilities**: Multi-device Supabase sync (`8` PWA JSONB tables), Trainer/Client Coaching portal, and Server-proxied Gemini AI Assistant remain deferred (offline-first Android architecture without external server credentials; does not preclude future cloud sync).
+- **JVM Unit Tests (`app/src/test/`)**: 30 test suites covering domain engines (`PlateCalculatorTest`, `RoutineGeneratorEngineTest`, `MesocycleEngineTest`, `WorkoutEngineTest`, `StatsEngineTest`, `SupersetLayoutTest`, `RestTimerTest`, `StandaloneTimersControllerTest`, `UnitConverterTest`, `RoutinePrescriptionTest`, `ToneSynthesizerTest`), export/share/backup (`ForgeExportersTest`, `RoutineShareCodecTest`, `WorkoutShareReportTest`, `BackupMergeAndV2Test`, `SetCounterImporterTest`, `MaintenanceSchedulerTest`), localization/polish (`LocalizationTest`, `PolishParityTest`), sync/auth (`AuthManagerTest`, `PwaSyncCodecTest`, `SyncEngineTest`), coaching (`AppModeManagerTest`, `CoachingApiTest`, `CoachingRealtimeClientTest`, `InviteTokenParserTest`, `ShareScopeTest`), and AI assistant (`AiAssistantControllerTest`, `AiToolsTest`, `GeminiClientTest`).
+- **Android Instrumented Tests (`app/src/androidTest/`)**: 9 test suites (`DatabaseMigrationTest`, `ForgeAcceptanceScenariosTest`, `ForgeRealWorldQaTest`, `AccountSyncUiTest`, `AssistantUiTest`, `CoachingUiTest`, `LocalizationUiTest`, `PolishParityUiTest`, `VisualAuditCaptureTest`).
+- **Cloud & AI Capabilities**: Multi-device Supabase sync (`8` PWA JSONB tables), Trainer/Client Coaching portal, and Gemini AI Assistant are implemented and documented in [BACKEND_INTEGRATION.md](./BACKEND_INTEGRATION.md).
 - **Android 13+ Notifications**: Background rest alerts require granting `POST_NOTIFICATIONS` permission when requested by Android or under System App Info → Notifications.

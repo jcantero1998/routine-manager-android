@@ -14,12 +14,23 @@ val localProps = Properties().apply {
         file.inputStream().use { load(it) }
     }
 }
-val supabaseUrl: String = (localProps.getProperty("SUPABASE_URL")
-    ?: "https://qwqyreaptobeaslbylgn.supabase.co").trim()
-val supabasePublishableKey: String = (localProps.getProperty("SUPABASE_PUBLISHABLE_KEY")
-    ?: "sb_publishable_ONk1dw0HCiHa3JtHbKmibQ_Ae9yT1Ly").trim()
-val aiChatBaseUrl: String = (localProps.getProperty("AI_CHAT_BASE_URL")
-    ?: "https://gym-setcounter.netlify.app").trim()
+
+fun configProp(name: String, default: String = ""): String =
+    (localProps.getProperty(name) ?: System.getenv(name) ?: default).trim()
+
+val supabaseUrl: String = configProp("SUPABASE_URL", "https://qwqyreaptobeaslbylgn.supabase.co")
+val supabasePublishableKey: String = configProp(
+    "SUPABASE_PUBLISHABLE_KEY",
+    "sb_publishable_ONk1dw0HCiHa3JtHbKmibQ_Ae9yT1Ly",
+)
+val aiChatBaseUrl: String = configProp("AI_CHAT_BASE_URL", "https://gym-setcounter.netlify.app")
+
+val appVersionCode: Int = (project.findProperty("versionCode") as String?)?.toIntOrNull() ?: 1
+val appVersionName: String = (project.findProperty("versionName") as String?)?.takeIf { it.isNotBlank() } ?: "1.0.0"
+
+val releaseStoreFilePath: String = configProp("RELEASE_STORE_FILE")
+val releaseStoreFile = releaseStoreFilePath.takeIf { it.isNotEmpty() }?.let { rootProject.file(it) }
+val hasReleaseSigning: Boolean = releaseStoreFile != null && releaseStoreFile.exists()
 
 android {
     namespace = "com.forge.workout"
@@ -29,8 +40,8 @@ android {
         applicationId = "com.forge.workout"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = appVersionCode
+        versionName = appVersionName
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -41,10 +52,24 @@ android {
         buildConfigField("String", "AI_CHAT_BASE_URL", "\"$aiChatBaseUrl\"")
     }
 
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = releaseStoreFile
+                storePassword = configProp("RELEASE_STORE_PASSWORD")
+                keyAlias = configProp("RELEASE_KEY_ALIAS")
+                keyPassword = configProp("RELEASE_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

@@ -1,4 +1,10 @@
-> **Historical Note (v1 Schema Baseline):** This document covers the initial Room `version = 1` schema. The database has since migrated to Room `version = 3` (adding `mesocycles`, mesocycle session columns, `sync_outbox`, `sync_tombstones`, `sync_cursors`, and `user_profiles`); see `ForgeDatabase.kt` and `SyncEntities.kt` for the current schema.
+> **Historical Note (v1 Schema Baseline):** This document covers the initial Room `version = 1` schema. The database has since migrated through `version = 5`:
+> - `v1 -> v2`: `mesocycles`, `routines.automatic`, and mesocycle session columns.
+> - `v2 -> v3`: `sync_outbox`, `sync_tombstones`, `sync_cursors`, and `user_profiles`.
+> - `v3 -> v4`: `supersetGroup` on `routine_exercises` and `session_entries`.
+> - `v4 -> v5`: `rightWeightKg` and `rightReps` on `logged_sets` (unilateral per-side tracking).
+>
+> See `ForgeDatabase.kt`, `Entities.kt`, `SyncEntities.kt`, and `app/schemas/` for the exact current schema.
 
 # Forge — Domain Model, Database Schema & Backup Specification
 

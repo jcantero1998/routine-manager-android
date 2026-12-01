@@ -55,4 +55,4 @@ Full-screen distraction-free execution mode (bottom nav hidden) built around **z
 ---
 
 ## 3. Preserved Domain & Reliability Guarantees
-- Room v3 schema, DataStore persistence, background `RestTimerForegroundService` + `AlarmManager` alerts, pause-excluding elapsed time, crash/`force-stop` recovery, truthful exercise swaps, unilateral 2-tap sets, bilingual ES/EN localization, Supabase sync, coaching portal, and AI assistant remain 100% intact.
+- Room v5 schema, DataStore persistence, background `RestTimerForegroundService` + `AlarmManager` alerts, pause-excluding elapsed time, crash/`force-stop` recovery, truthful exercise swaps, unilateral 2-tap & per-side sets, bilingual ES/EN localization, Supabase sync, coaching portal, and AI assistant remain 100% intact.
