@@ -1,0 +1,104 @@
+name: Play Store Graphics
+
+on:
+  workflow_dispatch:
+    inputs:
+      languages:
+        description: 'Play Store locales (auto, or comma-separated e.g. es-ES,en-US)'
+        required: false
+        default: 'auto'
+        type: string
+      include_feature_graphic:
+        description: 'Replace Feature Graphic (1024x500)'
+        required: false
+        default: true
+        type: boolean
+      include_screenshots:
+        description: 'Replace Phone Screenshots (1080x1920, up to 8)'
+        required: false
+        default: true
+        type: boolean
+      upload_to_play:
+        description: 'Upload generated graphics directly to Google Play Console'
+        required: false
+        default: true
+        type: boolean
+      dry_run:
+        description: 'Validate graphics against Play API without committing changes'
+        required: false
+        default: false
+        type: boolean
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  generate-and-upload:
+    name: Generate & Upload Play Store Graphics
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install editorial fonts
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y fonts-inter-variable fonts-space-grotesk-ttf
+          fc-cache -f
+
+      - name: Install Python dependencies & browser
+        run: |
+          python3 -m pip install --quiet pillow playwright
+          if ! command -v google-chrome >/dev/null 2>&1; then
+            python3 -m playwright install chromium
+          fi
+
+      - name: Generate Play Store graphics (es & en)
+        run: python3 scripts/generate-play-store-assets.py
+
+      - name: Upload generated PNGs as workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: play-store-graphics
+          path: store-assets/play-store/**/*.png
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload graphics to Google Play Console
+        if: ${{ inputs.upload_to_play }}
+        env:
+          SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          INPUT_LANGUAGES: ${{ inputs.languages }}
+          INPUT_INCLUDE_FEATURE_GRAPHIC: ${{ inputs.include_feature_graphic }}
+          INPUT_INCLUDE_SCREENSHOTS: ${{ inputs.include_screenshots }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SERVICE_ACCOUNT_JSON}" ]; then
+            echo "::error::Falta el secret PLAY_SERVICE_ACCOUNT_JSON."
+            exit 1
+          fi
+          DRY_FLAG=""
+          if [ "${INPUT_DRY_RUN}" = "true" ]; then
+            DRY_FLAG="--dry-run"
+          fi
+          node scripts/play-upload-graphics.mjs \
+            --package com.routinemanager.app \
+            --assets-dir store-assets/play-store \
+            --languages "${INPUT_LANGUAGES:-auto}" \
+            --include-feature-graphic "${INPUT_INCLUDE_FEATURE_GRAPHIC}" \
+            --include-screenshots "${INPUT_INCLUDE_SCREENSHOTS}" \
+            ${DRY_FLAG}
