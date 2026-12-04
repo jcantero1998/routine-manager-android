@@ -26,4 +26,4 @@ lint-results*
 Thumbs.db
 
 # Generated Play Store graphics (generated on-demand by scripts/generate-play-store-assets.py)
-store-assets/play-store/*/*.png
+store-assets/play-store/**/*.png

@@ -2125,6 +2125,1224 @@ def build_feature_graphic(lang: str, icon_chalk: str) -> str:
 </html>"""
 
 
+TABLET_CSS = BASE_CSS + """
+.t-canvas {
+  position: relative;
+  width: 1920px;
+  height: 1080px;
+  overflow: hidden;
+  display: flex;
+  align-items: stretch;
+  background: radial-gradient(92% 110% at 72% 48%, #1C120C 0%, #0D0A09 48%, #070606 100%);
+}
+.t-bg-grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(to right, rgba(245, 244, 240, 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(245, 244, 240, 0.03) 1px, transparent 1px);
+  background-size: 64px 64px;
+  mask-image: radial-gradient(ellipse 90% 88% at 58% 50%, rgba(0,0,0,0.95) 0%, transparent 100%);
+  pointer-events: none;
+}
+.t-left {
+  position: relative;
+  z-index: 30;
+  width: 670px;
+  flex-shrink: 0;
+  padding: 68px 26px 68px 72px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.t-headline {
+  margin-top: 22px;
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 66px;
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.038em;
+  color: #F5F4F0;
+}
+.t-subtitle {
+  margin-top: 18px;
+  font-size: 25px;
+  font-weight: 450;
+  line-height: 1.38;
+  color: #A8A59E;
+  max-width: 560px;
+}
+.t-cards {
+  margin-top: 34px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.t-glass {
+  border-radius: 22px;
+  background: rgba(22, 18, 16, 0.88);
+  backdrop-filter: blur(20px);
+  border: 1.5px solid rgba(251, 146, 60, 0.36);
+  box-shadow:
+    0 22px 48px rgba(0, 0, 0, 0.72),
+    0 0 30px rgba(251, 146, 60, 0.14),
+    inset 0 1px 0 rgba(255, 244, 232, 0.10);
+}
+.t-glass-subtle {
+  border-radius: 20px;
+  background: rgba(22, 19, 17, 0.90);
+  backdrop-filter: blur(18px);
+  border: 1.5px solid rgba(245, 244, 240, 0.15);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.68), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+.t-right {
+  position: relative;
+  z-index: 20;
+  flex: 1;
+  padding: 58px 66px 58px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.t-floor-glow {
+  position: absolute;
+  left: 52%;
+  bottom: 58px;
+  transform: translateX(-50%);
+  width: 980px;
+  height: 110px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(251, 146, 60, 0.28) 0%, rgba(194, 65, 12, 0.12) 48%, transparent 74%);
+  filter: blur(26px);
+  pointer-events: none;
+}
+
+/* Landscape Android Tablet Frame */
+.tablet-chassis {
+  position: relative;
+  width: 1136px;
+  height: 758px;
+  padding: 13px;
+  border-radius: 46px;
+  background: linear-gradient(148deg, #4B443E 0%, #24211F 26%, #141312 68%, #342B24 100%);
+  box-shadow:
+    0 52px 115px rgba(0, 0, 0, 0.88),
+    0 18px 44px rgba(0, 0, 0, 0.65),
+    0 0 88px rgba(251, 146, 60, 0.16),
+    inset 0 1.5px 1.5px rgba(255, 224, 198, 0.26),
+    inset 0 -1.5px 2px rgba(251, 146, 60, 0.14);
+}
+.tablet-chassis.light-frame {
+  background: linear-gradient(148deg, #E2DED6 0%, #B8B2A8 35%, #9B958C 72%, #D4CFC6 100%);
+  box-shadow:
+    0 44px 90px rgba(0, 0, 0, 0.78),
+    inset 0 1.5px 1.5px rgba(255, 255, 255, 0.7);
+}
+.tablet-btn-top-1 {
+  position: absolute;
+  top: -4px;
+  left: 165px;
+  width: 68px;
+  height: 4px;
+  border-radius: 3px 3px 0 0;
+  background: linear-gradient(90deg, #524A43, #2A2522);
+}
+.tablet-btn-top-2 {
+  position: absolute;
+  top: -4px;
+  left: 248px;
+  width: 110px;
+  height: 4px;
+  border-radius: 3px 3px 0 0;
+  background: linear-gradient(90deg, #4B433D, #25211E);
+}
+.tablet-bezel {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  padding: 5px;
+  border-radius: 34px;
+  background: #070707;
+}
+.tablet-screen {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 30px;
+  overflow: hidden;
+  background: #0E0E0E;
+  display: flex;
+  flex-direction: column;
+}
+.tablet-screen.light {
+  background: #FAF9F7;
+  color: #161615;
+}
+.tablet-camera {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #040404;
+  box-shadow: inset 0 0 0 1.5px #19191B, 0 0 0 1px rgba(255,255,255,0.06);
+  z-index: 40;
+}
+.tablet-status-bar {
+  height: 38px;
+  padding: 10px 26px 0 26px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 16px;
+  font-weight: 600;
+  color: #F5F4F0;
+  flex-shrink: 0;
+  z-index: 30;
+}
+.tablet-screen.light .tablet-status-bar {
+  color: #161615;
+}
+.tablet-gesture-bar {
+  position: absolute;
+  bottom: 9px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 210px;
+  height: 5px;
+  border-radius: 99px;
+  background: rgba(245, 244, 240, 0.30);
+  z-index: 40;
+}
+.tablet-screen.light .tablet-gesture-bar {
+  background: rgba(22, 22, 21, 0.22);
+}
+.tablet-pane-grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 360px 1fr;
+}
+.tablet-rail-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 26px 14px 26px;
+  border-top: 1px solid #262626;
+  height: 54px;
+  flex-shrink: 0;
+}
+"""
+
+
+TABLET_EXTRA = {
+    "es": {
+        "exercises_hdr": "SESIÓN ACTUAL · 5 EJERCICIOS",
+        "ex_list": [
+            ("Press de banca", "2/4 series", True),
+            ("Press inclinado mancuernas", "0/3 series", False),
+            ("Aperturas en polea", "0/3 series", False),
+            ("Fondos lastrados", "0/3 series", False),
+            ("Extensión tríceps cuerda", "0/3 series", False),
+        ],
+        "done_tag": "HECHO",
+        "active_tag": "EN CURSO",
+        "today_hdr": "HOY · TORSO A",
+        "tablet_nav": ["Inicio", "Rutinas", "Ejercicios", "Progreso"],
+        "sync_card_title": "Copia y sincronización en nube",
+        "sync_card_sub": "Outbox offline + Realtime · Supabase",
+    },
+    "en": {
+        "exercises_hdr": "CURRENT SESSION · 5 EXERCISES",
+        "ex_list": [
+            ("Bench Press", "2/4 sets", True),
+            ("Incline Dumbbell Press", "0/3 sets", False),
+            ("Cable Flyes", "0/3 sets", False),
+            ("Weighted Dips", "0/3 sets", False),
+            ("Rope Triceps Pushdown", "0/3 sets", False),
+        ],
+        "done_tag": "DONE",
+        "active_tag": "ACTIVE",
+        "today_hdr": "TODAY · UPPER A",
+        "tablet_nav": ["Home", "Routines", "Exercises", "Progress"],
+        "sync_card_title": "Cloud Sync & Backups",
+        "sync_card_sub": "Offline outbox + Realtime · Supabase",
+    },
+}
+
+
+def tablet_status_bar_html(light: bool = False, lang: str = "es") -> str:
+    ink = "#161615" if light else "#F5F4F0"
+    date_lbl = "Thu, Dec 4" if lang == "en" else "Jue 4 dic"
+    return f"""
+    <div class="tablet-status-bar">
+      <span class="tnum">9:41 · {date_lbl}</span>
+      <div class="status-icons">
+        <span style="font-size:14px;font-weight:700;">Wi-Fi</span>
+        <svg width="24" height="13" viewBox="0 0 28 15" fill="none">
+          <rect x="1" y="1.5" width="22" height="12" rx="3.5" stroke="{ink}" stroke-width="1.6"/>
+          <rect x="3.5" y="4" width="17" height="7" rx="1.8" fill="#FB923C"/>
+          <rect x="24.5" y="5" width="2.5" height="5" rx="1" fill="{ink}" opacity="0.7"/>
+        </svg>
+      </div>
+    </div>
+    """
+
+
+def tablet_frame(inner_html: str, style: str = "", light: bool = False, show_buttons: bool = True, lang: str = "es") -> str:
+    frame_cls = "tablet-chassis light-frame" if light else "tablet-chassis"
+    screen_cls = "tablet-screen light" if light else "tablet-screen"
+    btns = '<div class="tablet-btn-top-1"></div><div class="tablet-btn-top-2"></div>' if show_buttons else ""
+    return f"""
+    <div style="{style}">
+      <div class="{frame_cls}">
+        {btns}
+        <div class="tablet-bezel">
+          <div class="{screen_cls}">
+            <div class="tablet-camera"></div>
+            {tablet_status_bar_html(light=light, lang=lang)}
+            {inner_html}
+            <div class="tablet-gesture-bar"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    """
+
+
+def tablet_ribbon_svg(variant: int) -> str:
+    y1 = 220 + (variant % 4) * 90
+    y2 = 760 - (variant % 3) * 110
+    return f"""
+    <svg class="bg-ribbon" viewBox="0 0 1920 1080" fill="none" preserveAspectRatio="none">
+      <defs>
+        <linearGradient id="tEmberLine" x1="0" y1="0" x2="1920" y2="600" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#9A3412" stop-opacity="0"/>
+          <stop offset="30%" stop-color="#FB923C" stop-opacity="0.46"/>
+          <stop offset="70%" stop-color="#FDBA74" stop-opacity="0.58"/>
+          <stop offset="100%" stop-color="#C2410C" stop-opacity="0"/>
+        </linearGradient>
+        <linearGradient id="tEmberSoft" x1="0" y1="0" x2="1920" y2="0" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#FB923C" stop-opacity="0"/>
+          <stop offset="50%" stop-color="#FB923C" stop-opacity="0.16"/>
+          <stop offset="100%" stop-color="#FB923C" stop-opacity="0"/>
+        </linearGradient>
+      </defs>
+      <path d="M -80 {y1} C 480 {y1 + 260}, 1180 {y2 - 220}, 2000 {y2}" stroke="url(#tEmberSoft)" stroke-width="58" stroke-linecap="round"/>
+      <path d="M -80 {y1} C 480 {y1 + 260}, 1180 {y2 - 220}, 2000 {y2}" stroke="url(#tEmberLine)" stroke-width="2.5" stroke-linecap="round"/>
+    </svg>
+    """
+
+
+def wrap_tablet_html(
+    eyebrow: str,
+    headline_html: str,
+    subtitle: str,
+    left_cards_html: str,
+    right_stage_html: str,
+    variant: int = 1,
+) -> str:
+    return f"""<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8" />
+<style>{TABLET_CSS}</style>
+</head>
+<body>
+  <div class="t-canvas">
+    <div class="t-bg-grid"></div>
+    <div class="bg-glow-1" style="right:-120px; top:-160px; width:1080px; height:1080px;"></div>
+    <div class="bg-glow-2" style="left:160px; bottom:-240px; width:820px; height:820px;"></div>
+    {tablet_ribbon_svg(variant)}
+    <svg class="noise-overlay" viewBox="0 0 1920 1080">
+      <filter id="tn"><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="3" stitchTiles="stitch"/></filter>
+      <rect width="1920" height="1080" filter="url(#tn)"/>
+    </svg>
+
+    <aside class="t-left">
+      <div class="eyebrow-pill" style="align-self:flex-start;"><span class="eyebrow-dot"></span>{html.escape(eyebrow)}</div>
+      <h1 class="t-headline">{headline_html}</h1>
+      <p class="t-subtitle">{html.escape(subtitle)}</p>
+      {f'<div class="t-cards">{left_cards_html}</div>' if left_cards_html else ''}
+    </aside>
+
+    <main class="t-right">
+      <div class="t-floor-glow"></div>
+      {right_stage_html}
+    </main>
+  </div>
+</body>
+</html>"""
+
+
+def t_slide_01_active_workout(lang: str, icon_chalk: str) -> str:
+    t = COPY[lang]["s1"]
+    te = TABLET_EXTRA[lang]
+    wt = "82,5" if lang == "es" else "82.5"
+
+    ex_rows = []
+    for idx, (ex_n, sets_lbl, active) in enumerate(te["ex_list"]):
+        bg = "#1A1A1A" if active else "transparent"
+        border = "border:1px solid rgba(251,146,60,0.42);" if active else "border-bottom:1px solid #1E1E1E;"
+        num_bg = "#FB923C" if active else "#1A1A1A"
+        num_col = "#231002" if active else "#93908A"
+        ex_rows.append(f"""
+        <div style="display:flex; align-items:center; gap:12px; padding:14px 16px; border-radius:16px; background:{bg}; {border}">
+          <div class="tnum" style="width:32px; height:32px; border-radius:50%; background:{num_bg}; color:{num_col}; display:flex; align-items:center; justify-content:center; font-size:15px; font-weight:800; flex-shrink:0;">{idx + 1}</div>
+          <div style="flex:1; min-width:0;">
+            <div style="font-size:17px; font-weight:{'700' if active else '600'}; color:{'#F5F4F0' if active else '#D1CFC9'}; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{ex_n}</div>
+            <div class="tnum" style="font-size:14px; color:{'#FDBA74' if active else '#63605B'}; margin-top:2px;">{sets_lbl}</div>
+          </div>
+        </div>
+        """)
+
+    left_cards = f"""
+    <div class="t-glass" style="padding:18px 22px; display:flex; align-items:center; gap:16px;">
+      <div style="width:50px; height:50px; border-radius:14px; background:linear-gradient(135deg,#FB923C,#C2410C); display:flex; align-items:center; justify-content:center; flex-shrink:0;">
+        {svg_icon("trophy", 26, "#231002", 2.2)}
+      </div>
+      <div style="flex:1;">
+        <div style="font-size:13px; font-weight:700; letter-spacing:0.10em; color:#FDBA74;">{t['pr_kicker']}</div>
+        <div style="display:flex; align-items:baseline; gap:12px; margin-top:2px;">
+          <span class="display tnum" style="font-size:26px; font-weight:700; color:#F5F4F0;">{t['pr_val']}</span>
+          <span class="tnum" style="font-size:15px; font-weight:650; color:#34D399;">{t['pr_delta']}</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="t-glass-subtle" style="padding:16px 20px; display:flex; align-items:center; justify-content:space-between; gap:14px;">
+      <div style="display:flex; align-items:center; gap:12px;">
+        <div style="width:34px; height:34px; border-radius:10px; background:#351D0E; display:flex; align-items:center; justify-content:center;">
+          {svg_icon("bell", 18, "#FB923C", 2.2)}
+        </div>
+        <div>
+          <div style="font-size:15px; font-weight:650; color:#F5F4F0;">{t['notif_title']}</div>
+          <div style="font-size:14px; color:#93908A;">{t['notif_sub']}</div>
+        </div>
+      </div>
+      <span class="display tnum" style="font-size:24px; font-weight:700; color:#FB923C;">01:45</span>
+    </div>
+    """
+
+    tablet_inner = f"""
+    <div style="display:flex; flex-direction:column; flex:1; min-height:0;">
+      <!-- Top Bar -->
+      <div style="display:flex; align-items:center; justify-content:space-between; padding:10px 28px; border-bottom:1px solid #1E1E1E;">
+        <div style="display:flex; align-items:center; gap:12px;">
+          {svg_icon("chevron_down", 24, "#F5F4F0")}
+          <span class="display" style="font-size:22px; font-weight:700; color:#F5F4F0;">{COPY[lang]['s2']['hero_title']}</span>
+        </div>
+        <span class="tnum" style="font-size:21px; font-weight:700; color:#93908A;">28:14</span>
+        <div style="display:flex; align-items:center; gap:14px;">
+          <span style="padding:7px 16px; border-radius:99px; background:#1A1A1A; font-size:16px; font-weight:650; color:#F5F4F0;">{t['finish']}</span>
+          {svg_icon("more_vert", 22, "#F5F4F0")}
+        </div>
+      </div>
+
+      <!-- Two-Pane Stage -->
+      <div class="tablet-pane-grid">
+        <!-- Left Sidebar: Exercise List -->
+        <div style="border-right:1px solid #1E1E1E; padding:20px 18px; display:flex; flex-direction:column; gap:8px;">
+          <div style="font-size:12px; font-weight:700; letter-spacing:0.10em; color:#63605B; padding:0 6px 6px 6px;">{te['exercises_hdr']}</div>
+          {"".join(ex_rows)}
+        </div>
+
+        <!-- Right Main Focus Stage -->
+        <div style="padding:24px 36px 28px 36px; display:flex; flex-direction:column; justify-content:space-between;">
+          <div>
+            <div style="display:flex; align-items:center; justify-content:space-between;">
+              <div>
+                <div style="display:flex; align-items:center; gap:10px;">
+                  <span class="display" style="font-size:36px; font-weight:700; color:#F5F4F0; letter-spacing:-0.025em;">{t['ex_name']}</span>
+                  {svg_icon("info", 22, "#63605B")}
+                </div>
+                <div class="tnum" style="font-size:18px; color:#93908A; margin-top:4px;">{t['target']}</div>
+              </div>
+              <div style="display:flex; align-items:center; gap:9px;">
+                <span class="tnum" style="height:42px; padding:0 14px; border-radius:99px; background:#351D0E; color:#FDBA74; font-size:16px; font-weight:700; display:flex; align-items:center; gap:5px;">{svg_icon("check", 15, "#FDBA74", 2.8)}1</span>
+                <span class="tnum" style="height:42px; padding:0 14px; border-radius:99px; background:#351D0E; color:#FDBA74; font-size:16px; font-weight:700; display:flex; align-items:center; gap:5px;">{svg_icon("check", 15, "#FDBA74", 2.8)}2</span>
+                <span class="tnum" style="height:42px; padding:0 18px; border-radius:99px; background:#FB923C; color:#231002; font-size:17px; font-weight:800; display:flex; align-items:center;">{t['set_active']}</span>
+                <span class="tnum" style="height:42px; width:42px; border-radius:99px; background:#1A1A1A; color:#93908A; font-size:16px; font-weight:600; display:flex; align-items:center; justify-content:center;">4</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Dual Open-Canvas KG + REPS Controls side by side on Tablet! -->
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:26px; align-items:center; margin:10px 0;">
+            <div style="background:#141414; border-radius:24px; padding:22px 20px; display:flex; flex-direction:column; align-items:center;">
+              <div style="font-size:13px; font-weight:700; letter-spacing:0.12em; color:#63605B;">KG</div>
+              <div style="width:100%; display:flex; align-items:center; justify-content:space-between; margin-top:12px;">
+                <div style="width:56px; height:56px; border-radius:50%; background:#1A1A1A; display:flex; align-items:center; justify-content:center; font-size:28px;">−</div>
+                <span class="display tnum" style="font-size:62px; font-weight:700; color:#F5F4F0; line-height:1;">{wt}</span>
+                <div style="width:56px; height:56px; border-radius:50%; background:#1A1A1A; display:flex; align-items:center; justify-content:center; font-size:28px;">+</div>
+              </div>
+            </div>
+
+            <div style="background:#141414; border-radius:24px; padding:22px 20px; display:flex; flex-direction:column; align-items:center;">
+              <div style="font-size:13px; font-weight:700; letter-spacing:0.12em; color:#63605B;">REPS</div>
+              <div style="width:100%; display:flex; align-items:center; justify-content:space-between; margin-top:12px;">
+                <div style="width:56px; height:56px; border-radius:50%; background:#1A1A1A; display:flex; align-items:center; justify-content:center; font-size:28px;">−</div>
+                <span class="display tnum" style="font-size:62px; font-weight:700; color:#F5F4F0; line-height:1;">6</span>
+                <div style="width:56px; height:56px; border-radius:50%; background:#1A1A1A; display:flex; align-items:center; justify-content:center; font-size:28px;">+</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="tnum" style="text-align:center; font-size:17px; color:#93908A;">
+            {t['last_time']} · <span style="color:#FDBA74; font-weight:600;">{t['plates']}</span> · {t['rpe_notes']}
+          </div>
+
+          <!-- Docked Rest + CTA side by side -->
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px; align-items:stretch; padding-bottom:10px;">
+            <div class="wm-surface-sm" style="padding:14px 20px; display:flex; flex-direction:column; justify-content:center;">
+              <div style="display:flex; justify-content:space-between; align-items:center;">
+                <span style="display:flex; align-items:center; gap:8px; font-size:18px; font-weight:650; color:#FB923C;">{svg_icon("timer", 20, "#FB923C")} {t['rest']}</span>
+                <span class="display tnum" style="font-size:32px; font-weight:700; color:#F5F4F0; line-height:1;">01:45</span>
+              </div>
+              <div style="margin-top:10px; height:4.5px; border-radius:99px; background:#262626; overflow:hidden;">
+                <div style="width:66%; height:100%; background:#FB923C; border-radius:99px;"></div>
+              </div>
+            </div>
+            <div class="wm-pill-cta-orange" style="height:auto; min-height:74px; font-size:21px;">
+              {svg_icon("check", 24, "#231002", 3.0)}
+              <span>{t['cta']}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    """
+    return wrap_tablet_html(t["eyebrow"], t["headline"], t["sub"], left_cards, tablet_frame(tablet_inner, lang=lang), variant=1)
+
+
+def t_slide_02_smart_home(lang: str, icon_chalk: str) -> str:
+    t = COPY[lang]["s2"]
+    te = TABLET_EXTRA[lang]
+    day_pills = []
+    trained = {0, 1, 3}
+    for i, d in enumerate(t["days"]):
+        if i == 3:
+            st = "background:#FB923C; color:#231002; font-weight:800;"
+        elif i in trained:
+            st = "background:#351D0E; color:#FDBA74; border:1.5px solid #FB923C; font-weight:700;"
+        else:
+            st = "background:#1A1A1A; color:#63605B; font-weight:600;"
+        day_pills.append(f'<div style="width:52px; height:52px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:18px; {st}">{d}</div>')
+
+    left_cards = f"""
+    <div class="t-glass" style="padding:18px 22px; display:flex; align-items:center; gap:14px;">
+      <div style="width:42px; height:42px; border-radius:12px; background:#351D0E; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
+        {svg_icon("bolt", 22, "#FB923C", 2.3)}
+      </div>
+      <span style="font-size:19px; font-weight:650; color:#F5F4F0;">{t['float_offline']}</span>
+    </div>
+    """
+
+    nav_items = "".join(
+        f'<div style="display:flex; align-items:center; gap:8px; font-size:16px; font-weight:{"700" if i==0 else "550"}; color:{"#FB923C" if i==0 else "#63605B"};">{svg_icon(ic, 20, "#FB923C" if i==0 else "#63605B")}<span>{lbl}</span></div>'
+        for i, (ic, lbl) in enumerate(zip(["home", "layers", "dumbbell", "chart"], te["tablet_nav"]))
+    )
+
+    tablet_inner = f"""
+    <div style="display:flex; flex-direction:column; flex:1; min-height:0; padding:18px 34px 18px 34px;">
+      <!-- Top Editorial Header -->
+      <div style="display:flex; align-items:center; justify-content:space-between;">
+        <div>
+          <div style="font-size:13px; font-weight:700; letter-spacing:0.10em; color:#63605B;">{t['date']}</div>
+          <div class="display" style="font-size:34px; font-weight:700; color:#F5F4F0;">Routine Manager</div>
+        </div>
+        <div style="display:flex; gap:10px;">
+          <div style="padding:10px 16px; border-radius:999px; background:#1A1A1A; display:flex; align-items:center; gap:8px; font-size:16px; font-weight:600; color:#F5F4F0;">{svg_icon("spark", 18, "#FB923C")}<span>{t['chip_ai']}</span></div>
+          <div style="padding:10px 16px; border-radius:999px; background:#1A1A1A; display:flex; align-items:center; gap:8px; font-size:16px; font-weight:600; color:#F5F4F0;">{svg_icon("timer", 18, "#93908A")}<span>{t['chip_timers']}</span></div>
+          <div style="padding:10px 16px; border-radius:999px; background:#1A1A1A; display:flex; align-items:center; gap:8px; font-size:16px; font-weight:600; color:#F5F4F0;">{svg_icon("groups", 18, "#FB923C")}<span>{t['chip_coach']}</span></div>
+        </div>
+      </div>
+
+      <!-- Two Columns -->
+      <div style="display:grid; grid-template-columns:1.1fr 0.9fr; gap:26px; margin-top:20px; flex:1; min-height:0;">
+        <!-- Left Col: Week Strip + Hero Spotlight -->
+        <div style="display:flex; flex-direction:column; gap:18px;">
+          <div style="display:flex; justify-content:space-between;">{"".join(day_pills)}</div>
+          <div class="wm-surface" style="padding:26px; flex:1; display:flex; flex-direction:column; justify-content:space-between;">
+            <div>
+              <div style="font-size:14px; font-weight:700; letter-spacing:0.10em; color:#FB923C;">{t['hero_badge']}</div>
+              <div class="display" style="font-size:36px; font-weight:700; color:#F5F4F0; margin-top:8px;">{t['hero_title']}</div>
+              <div class="tnum" style="font-size:18px; color:#93908A; margin-top:8px; line-height:1.4;">{t['hero_meta']}</div>
+              <div style="font-size:16px; color:#63605B; margin-top:6px;">{t['hero_recency']}</div>
+            </div>
+            <div class="wm-pill-cta-mono" style="height:68px; font-size:20px; margin-top:16px;">
+              {svg_icon("play", 18, "#0E0E0E")}<span>{t['hero_cta']}</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Col: Active Block + Last Workout + Routines -->
+        <div style="display:flex; flex-direction:column; justify-content:space-between; gap:14px;">
+          <div class="wm-surface-sm" style="padding:18px 22px; border:1px solid rgba(251,146,60,0.34);">
+            <div style="font-size:13px; font-weight:700; letter-spacing:0.10em; color:#FB923C;">{t['float_block_kicker']}</div>
+            <div style="display:flex; justify-content:space-between; align-items:baseline; margin-top:4px;">
+              <span class="display tnum" style="font-size:24px; font-weight:700; color:#F5F4F0;">{t['float_block_title']}</span>
+              <span class="tnum" style="font-size:15px; color:#93908A;">{t['float_block_sub']}</span>
+            </div>
+            <div style="margin-top:12px; display:flex; gap:6px;">
+              <div style="flex:1; height:5px; border-radius:99px; background:#FB923C;"></div>
+              <div style="flex:1; height:5px; border-radius:99px; background:#FB923C;"></div>
+              <div style="flex:1; height:5px; border-radius:99px; background:#FB923C;"></div>
+              <div style="flex:1; height:5px; border-radius:99px; background:#FB923C;"></div>
+              <div style="flex:1; height:5px; border-radius:99px; background:#262626;"></div>
+              <div style="flex:1; height:5px; border-radius:99px; background:#262626;"></div>
+            </div>
+          </div>
+
+          <div class="wm-surface-sm" style="padding:16px 20px; display:flex; align-items:center; justify-content:space-between;">
+            <div>
+              <div style="font-size:13px; font-weight:700; letter-spacing:0.08em; color:#63605B; text-transform:uppercase;">{t['last_label']}</div>
+              <div class="tnum" style="font-size:18px; font-weight:600; color:#F5F4F0; margin-top:3px;">{t['last_val']}</div>
+            </div>
+            {svg_icon("chevron_right", 20, "#63605B")}
+          </div>
+
+          <div style="flex:1; display:flex; flex-direction:column; justify-content:center;">
+            <div style="display:flex; justify-content:space-between; margin-bottom:6px;">
+              <span style="font-size:13px; font-weight:700; letter-spacing:0.10em; color:#63605B;">{t['routines_hdr']}</span>
+              <span style="font-size:15px; font-weight:600; color:#FB923C;">{t['all']}</span>
+            </div>
+            <div style="padding:12px 0; display:flex; align-items:center; justify-content:space-between;">
+              <div>
+                <div style="font-size:19px; font-weight:650; color:#F5F4F0;">{t['r1']}</div>
+                <div class="tnum" style="font-size:15px; color:#93908A;">{t['r1_meta']}</div>
+              </div>
+              <div style="width:40px; height:40px; border-radius:50%; background:#1A1A1A; display:flex; align-items:center; justify-content:center;">{svg_icon("play", 15, "#F5F4F0")}</div>
+            </div>
+            <div class="wm-hairline"></div>
+            <div style="padding:12px 0; display:flex; align-items:center; justify-content:space-between;">
+              <div>
+                <div style="font-size:19px; font-weight:650; color:#F5F4F0;">{t['r2']}</div>
+                <div class="tnum" style="font-size:15px; color:#93908A;">{t['r2_meta']}</div>
+              </div>
+              <div style="width:40px; height:40px; border-radius:50%; background:#1A1A1A; display:flex; align-items:center; justify-content:center;">{svg_icon("play", 15, "#F5F4F0")}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="tablet-rail-nav" style="padding-bottom:20px;">{nav_items}</div>
+    """
+    return wrap_tablet_html(t["eyebrow"], t["headline"], t["sub"], left_cards, tablet_frame(tablet_inner, lang=lang), variant=2)
+
+
+def t_slide_03_mesocycles(lang: str, icon_chalk: str) -> str:
+    t = COPY[lang]["s3"]
+    day_chips = []
+    for idx, dl in enumerate(t["d_days"]):
+        is_rest = idx == 2
+        bg = "#1A1A1A" if is_rest else "#0E0E0E"
+        col = "#63605B" if is_rest else "#F5F4F0"
+        border = "1px solid #262626" if not is_rest else "none"
+        day_chips.append(f'<div style="padding:8px 13px; border-radius:11px; background:{bg}; border:{border}; font-size:15px; font-weight:600; color:{col};">{dl}</div>')
+
+    bars = [
+        (42, "#351D0E", "#93908A"),
+        (56, "#7C2D12", "#FDBA74"),
+        (72, "#C2410C", "#FDBA74"),
+        (88, "#FB923C", "#F5F4F0"),
+        (104, "#FDBA74", "#93908A"),
+        (48, "#262626", "#93908A"),
+    ]
+    bar_cols = "".join(f"""
+      <div style="display:flex; flex-direction:column; align-items:center; gap:7px; flex:1;">
+        <div style="width:100%; height:108px; display:flex; align-items:flex-end;">
+          <div style="width:100%; height:{bh}px; border-radius:9px; background:{bg}; {'box-shadow:0 0 16px rgba(251,146,60,0.45);' if bg == '#FB923C' else ''}"></div>
+        </div>
+        <span class="tnum" style="font-size:14px; font-weight:700; color:{tc};">{lbl}</span>
+      </div>
+    """ for lbl, (bh, bg, tc) in zip(t["ramp_weeks"], bars))
+
+    left_cards = f"""
+    <div class="t-glass" style="padding:20px 22px;">
+      <div style="display:inline-flex; align-items:center; gap:8px; padding:4px 11px; border-radius:99px; background:#351D0E; color:#FDBA74; font-size:13px; font-weight:700;">
+        {svg_icon("link", 15, "#FB923C", 2.3)}<span>{t['ss_badge']}</span>
+      </div>
+      <div style="font-size:20px; font-weight:700; color:#F5F4F0; margin-top:8px;">{t['ss_title']}</div>
+      <div class="wm-hairline" style="margin:12px 0;"></div>
+      <div style="font-size:12px; font-weight:700; letter-spacing:0.09em; color:#93908A;">{t['uni_badge']}</div>
+      <div class="tnum" style="font-size:17px; font-weight:650; color:#FDBA74; margin-top:4px;">{t['uni_val']}</div>
+    </div>
+    """
+
+    tablet_inner = f"""
+    <div style="padding:18px 34px 24px 34px; display:flex; flex-direction:column; flex:1; min-height:0;">
+      <div style="display:flex; align-items:center; justify-content:space-between;">
+        <div style="display:flex; align-items:center; gap:14px;">
+          {svg_icon("arrow_left", 24, "#F5F4F0")}
+          <div>
+            <div class="display" style="font-size:32px; font-weight:700; color:#F5F4F0;">{t['title']}</div>
+            <div class="tnum" style="font-size:16px; color:#93908A;">{t['meta']}</div>
+          </div>
+        </div>
+        <div class="wm-pill-cta-mono" style="height:56px; padding:0 26px; font-size:18px;">
+          {svg_icon("play", 17, "#0E0E0E")}<span>{t['cta']}</span>
+        </div>
+      </div>
+
+      <div style="display:grid; grid-template-columns:0.86fr 1.14fr; gap:24px; margin-top:22px; flex:1; min-height:0;">
+        <!-- Left Col: Adherence + Ramp -->
+        <div style="display:flex; flex-direction:column; gap:18px;">
+          <div class="wm-surface-sm" style="padding:20px 22px;">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <span style="font-size:17px; color:#93908A; font-weight:500;">{t['adh_label']}</span>
+              <span class="tnum" style="font-size:19px; font-weight:700; color:#FB923C;">{t['adh_val']}</span>
+            </div>
+            <div style="margin-top:12px; height:8px; border-radius:99px; background:#262626; overflow:hidden;">
+              <div style="width:90%; height:100%; border-radius:99px; background:linear-gradient(90deg, #C2410C, #FB923C);"></div>
+            </div>
+          </div>
+
+          <div class="wm-surface-sm" style="padding:22px; flex:1; display:flex; flex-direction:column; justify-content:space-between;">
+            <div style="font-size:14px; font-weight:700; letter-spacing:0.10em; color:#FB923C;">{t['ramp_title']}</div>
+            <div style="display:flex; align-items:flex-end; gap:12px; margin-top:10px;">
+              {bar_cols}
+            </div>
+            <div class="tnum" style="font-size:15px; color:#93908A;">{t['wk4']} · {t['wk4_tag']}</div>
+          </div>
+        </div>
+
+        <!-- Right Col: Weekly Schedule Cards -->
+        <div style="display:flex; flex-direction:column; gap:14px;">
+          <div style="font-size:13px; font-weight:700; letter-spacing:0.10em; color:#63605B;">{t['sched_hdr']}</div>
+          <div class="wm-surface-sm" style="padding:18px 20px; border:1px solid rgba(251,146,60,0.40);">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <span class="display" style="font-size:21px; font-weight:700; color:#FB923C;">{t['wk4']}</span>
+              <span class="tnum" style="padding:4px 11px; border-radius:9px; background:#351D0E; color:#FDBA74; font-size:15px; font-weight:700;">{t['wk4_tag']}</span>
+            </div>
+            <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:12px;">{"".join(day_chips)}</div>
+          </div>
+
+          <div class="wm-surface-sm" style="padding:18px 20px;">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <span class="display" style="font-size:20px; font-weight:700; color:#F5F4F0;">{t['wk5']}</span>
+              <span class="tnum" style="padding:4px 11px; border-radius:9px; background:#351D0E; color:#FDBA74; font-size:15px; font-weight:700;">{t['wk5_tag']}</span>
+            </div>
+            <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:12px;">{"".join(day_chips[:3])}</div>
+          </div>
+
+          <div class="wm-surface-sm" style="padding:16px 20px;">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <span class="display" style="font-size:20px; font-weight:700; color:#F5F4F0;">{t['wk6']}</span>
+              <span class="tnum" style="padding:4px 11px; border-radius:9px; background:#0E0E0E; color:#93908A; font-size:15px; font-weight:650;">{t['wk6_tag']}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    """
+    return wrap_tablet_html(t["eyebrow"], t["headline"], t["sub"], left_cards, tablet_frame(tablet_inner, lang=lang), variant=3)
+
+
+def t_slide_04_progress_analytics(lang: str, icon_chalk: str) -> str:
+    t = COPY[lang]["s4"]
+    te = TABLET_EXTRA[lang]
+    heat = [
+        "#1A1A1A", "#331D0D", "#7C2D12", "#FB923C", "#1A1A1A", "#C2410C", "#FB923C",
+        "#7C2D12", "#FB923C", "#1A1A1A", "#C2410C", "#331D0D", "#FB923C", "#7C2D12",
+        "#C2410C", "#FB923C", "#7C2D12", "#1A1A1A", "#FB923C", "#C2410C", "#1A1A1A",
+        "#7C2D12", "#FB923C", "#C2410C", "#FB923C", "#7C2D12", "#331D0D", "#FB923C",
+    ]
+    cells = "".join(f'<div style="aspect-ratio:1; border-radius:7px; background:{c};"></div>' for c in heat)
+    muscles_html = "".join(f"""
+      <div>
+        <div style="display:flex; justify-content:space-between; font-size:16px; margin-bottom:5px;">
+          <span style="color:#F5F4F0; font-weight:550;">{m_name}</span>
+          <span class="tnum" style="color:#93908A; font-weight:600;">{m_sets}</span>
+        </div>
+        <div style="height:6px; border-radius:99px; background:#141414; overflow:hidden;">
+          <div style="width:{m_pct}%; height:100%; border-radius:99px; background:#FB923C;"></div>
+        </div>
+      </div>
+    """ for m_name, m_sets, m_pct in t["muscles"])
+
+    left_cards = f"""
+    <div class="t-glass-subtle" style="padding:16px 20px; display:flex; align-items:center; gap:14px;">
+      <div style="width:42px; height:42px; border-radius:12px; background:#351D0E; display:flex; align-items:center; justify-content:center;">
+        {svg_icon("ruler", 21, "#FB923C", 2.1)}
+      </div>
+      <div>
+        <div style="font-size:12px; font-weight:700; letter-spacing:0.10em; color:#93908A;">{t['bw_kicker']}</div>
+        <div class="tnum" style="font-size:20px; font-weight:700; color:#F5F4F0; margin-top:2px;">{t['bw_val']}</div>
+      </div>
+    </div>
+    """
+
+    nav_items = "".join(
+        f'<div style="display:flex; align-items:center; gap:8px; font-size:16px; font-weight:{"700" if i==3 else "550"}; color:{"#FB923C" if i==3 else "#63605B"};">{svg_icon(ic, 20, "#FB923C" if i==3 else "#63605B")}<span>{lbl}</span></div>'
+        for i, (ic, lbl) in enumerate(zip(["home", "layers", "dumbbell", "chart"], te["tablet_nav"]))
+    )
+
+    tablet_inner = f"""
+    <div style="padding:16px 34px 16px 34px; display:flex; flex-direction:column; flex:1; min-height:0;">
+      <div style="display:flex; align-items:center; justify-content:space-between;">
+        <span class="display" style="font-size:34px; font-weight:700; color:#F5F4F0;">{t['title']}</span>
+        <div style="padding:4px; border-radius:999px; background:#1A1A1A; display:grid; grid-template-columns:repeat(3, 128px);">
+          <div style="text-align:center; padding:8px 0; font-size:16px; font-weight:600; color:#93908A;">{t['segs'][0]}</div>
+          <div style="text-align:center; padding:8px 0; border-radius:999px; background:#222222; font-size:16px; font-weight:700; color:#F5F4F0;">{t['segs'][1]}</div>
+          <div style="text-align:center; padding:8px 0; font-size:16px; font-weight:600; color:#93908A;">{t['segs'][2]}</div>
+        </div>
+        {svg_icon("share", 22, "#F5F4F0")}
+      </div>
+
+      <div style="display:grid; grid-template-columns:1fr 1.05fr; gap:24px; margin-top:18px; flex:1; min-height:0;">
+        <!-- Left Col: Stats Strip + Calendar Heatmap -->
+        <div style="display:flex; flex-direction:column; gap:16px;">
+          <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:12px; padding:14px 18px; background:#141414; border-radius:18px;">
+            <div>
+              <div style="font-size:12px; font-weight:700; letter-spacing:0.08em; color:#63605B;">{t['st_workouts']}</div>
+              <div class="display tnum" style="font-size:28px; font-weight:700; color:#F5F4F0; margin-top:2px;">148</div>
+            </div>
+            <div>
+              <div style="font-size:12px; font-weight:700; letter-spacing:0.08em; color:#63605B;">{t['st_streak']}</div>
+              <div class="display tnum" style="font-size:28px; font-weight:700; color:#FB923C; margin-top:2px;">18d</div>
+            </div>
+            <div>
+              <div style="font-size:12px; font-weight:700; letter-spacing:0.08em; color:#63605B;">{t['st_best']}</div>
+              <div class="display tnum" style="font-size:28px; font-weight:700; color:#F5F4F0; margin-top:2px;">34d</div>
+            </div>
+          </div>
+
+          <div class="wm-surface-sm" style="padding:18px 20px; flex:1; display:flex; flex-direction:column; justify-content:space-between;">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <span style="font-size:19px; font-weight:700; color:#F5F4F0;">{t['month']}</span>
+              <div style="display:flex; gap:5px;">
+                <span style="width:11px; height:11px; border-radius:3px; background:#331D0D;"></span>
+                <span style="width:11px; height:11px; border-radius:3px; background:#7C2D12;"></span>
+                <span style="width:11px; height:11px; border-radius:3px; background:#C2410C;"></span>
+                <span style="width:11px; height:11px; border-radius:3px; background:#FB923C;"></span>
+              </div>
+            </div>
+            <div style="display:grid; grid-template-columns:repeat(7, 1fr); gap:8px; max-width:390px;">
+              {cells}
+            </div>
+            <div class="tnum" style="font-size:15px; color:#93908A;">{t['month_sum']}</div>
+          </div>
+        </div>
+
+        <!-- Right Col: Big e1RM Chart + Muscle Focus -->
+        <div style="display:flex; flex-direction:column; gap:16px;">
+          <div class="wm-surface-sm" style="padding:20px 22px; border:1px solid rgba(251,146,60,0.30);">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start;">
+              <div>
+                <div style="font-size:13px; font-weight:700; letter-spacing:0.10em; color:#FDBA74;">{t['chart_kicker']}</div>
+                <div class="display tnum" style="font-size:38px; font-weight:700; color:#F5F4F0; margin-top:2px; line-height:1;">{t['chart_val']}</div>
+              </div>
+              <span class="tnum" style="padding:6px 12px; border-radius:99px; background:#0D2E23; border:1px solid rgba(52,211,153,0.45); font-size:15px; font-weight:700; color:#34D399;">{t['chart_badge']}</span>
+            </div>
+            <svg viewBox="0 0 460 110" width="100%" height="110" style="margin-top:10px; overflow:visible;">
+              <defs>
+                <linearGradient id="tAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#FB923C" stop-opacity="0.38"/>
+                  <stop offset="100%" stop-color="#FB923C" stop-opacity="0"/>
+                </linearGradient>
+              </defs>
+              <path d="M 10 92 C 95 88, 145 70, 225 60 C 295 52, 360 30, 444 14 L 444 106 L 10 106 Z" fill="url(#tAreaGrad)"/>
+              <path d="M 10 92 C 95 88, 145 70, 225 60 C 295 52, 360 30, 444 14" fill="none" stroke="#FB923C" stroke-width="4.5" stroke-linecap="round"/>
+              <circle cx="118" cy="78" r="5" fill="#FDBA74"/>
+              <circle cx="225" cy="60" r="5" fill="#FDBA74"/>
+              <circle cx="338" cy="39" r="5" fill="#FDBA74"/>
+              <circle cx="444" cy="14" r="10" fill="rgba(251,146,60,0.28)"/>
+              <circle cx="444" cy="14" r="5.5" fill="#FB923C" stroke="#F5F4F0" stroke-width="2"/>
+            </svg>
+            <div style="display:flex; justify-content:space-between; font-size:13px; font-weight:600; color:#63605B;">
+              <span>{t['chart_months'][0]}</span><span>{t['chart_months'][1]}</span><span>{t['chart_months'][2]}</span><span style="color:#FDBA74;">{t['chart_months'][3]}</span>
+            </div>
+          </div>
+
+          <div class="wm-surface-sm" style="padding:18px 22px; flex:1; display:flex; flex-direction:column; justify-content:space-between;">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <span style="font-size:13px; font-weight:700; letter-spacing:0.10em; color:#63605B;">{t['muscle_hdr']}</span>
+              <span style="padding:3px 10px; border-radius:99px; background:#351D0E; color:#FDBA74; font-size:13px; font-weight:700;">{t['det']}</span>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:10px;">
+              {muscles_html}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="tablet-rail-nav" style="padding-bottom:20px;">{nav_items}</div>
+    """
+    return wrap_tablet_html(t["eyebrow"], t["headline"], t["sub"], left_cards, tablet_frame(tablet_inner, lang=lang), variant=4)
+
+
+def t_slide_05_gym_tools(lang: str, icon_chalk: str) -> str:
+    t = COPY[lang]["s5"]
+    wt = "125,0" if lang == "es" else "125.0"
+    p25 = "2,5 kg" if lang == "es" else "2.5 kg"
+
+    left_cards = f"""
+    <div class="t-glass" style="padding:18px 22px;">
+      <div style="display:flex; align-items:center; justify-content:space-between;">
+        <div style="display:flex; align-items:center; gap:10px;">
+          <div style="width:36px; height:36px; border-radius:10px; background:#351D0E; display:flex; align-items:center; justify-content:center;">
+            {svg_icon("mic", 20, "#FB923C", 2.2)}
+          </div>
+          <span style="font-size:14px; font-weight:700; letter-spacing:0.09em; color:#FDBA74;">{t['hf_badge']}</span>
+        </div>
+        <div style="display:flex; align-items:center; gap:3.5px; height:22px;">
+          <span style="width:3.5px; height:10px; border-radius:99px; background:#FB923C;"></span>
+          <span style="width:3.5px; height:20px; border-radius:99px; background:#FB923C;"></span>
+          <span style="width:3.5px; height:14px; border-radius:99px; background:#FDBA74;"></span>
+          <span style="width:3.5px; height:22px; border-radius:99px; background:#FB923C;"></span>
+          <span style="width:3.5px; height:11px; border-radius:99px; background:#FDBA74;"></span>
+        </div>
+      </div>
+      <div style="font-size:18px; font-weight:500; color:#F5F4F0; margin-top:8px;">{t['hf_line']}</div>
+    </div>
+    """
+
+    tablet_inner = f"""
+    <div style="padding:20px 34px 26px 34px; display:flex; flex-direction:column; flex:1; min-height:0;">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <div>
+          <div class="display" style="font-size:32px; font-weight:700; color:#F5F4F0;">{t['sheet_title']}</div>
+          <div style="font-size:16px; color:#93908A; margin-top:2px;">{t['sheet_sub']}</div>
+        </div>
+        <div style="display:flex; gap:10px; align-items:center;">
+          <span class="tnum" style="padding:9px 16px; border-radius:99px; background:#351D0E; border:1.5px solid #FB923C; color:#FDBA74; font-size:16px; font-weight:700;">20 kg</span>
+          <span class="tnum" style="padding:9px 16px; border-radius:99px; background:#1A1A1A; color:#93908A; font-size:16px; font-weight:600;">15 kg</span>
+          <span class="tnum" style="padding:9px 16px; border-radius:99px; background:#1A1A1A; color:#93908A; font-size:16px; font-weight:600;">10 kg</span>
+          <span class="tnum" style="padding:9px 16px; border-radius:99px; background:#1A1A1A; color:#93908A; font-size:16px; font-weight:600;">{t['none']}</span>
+        </div>
+      </div>
+
+      <div style="display:grid; grid-template-columns:1.22fr 0.78fr; gap:24px; margin-top:20px; flex:1; min-height:0;">
+        <!-- Left: Visual Sleeve + Breakdown -->
+        <div class="wm-surface" style="padding:26px; display:flex; flex-direction:column; justify-content:space-between;">
+          <div style="display:flex; justify-content:space-between; align-items:flex-end;">
+            <div>
+              <div style="font-size:13px; font-weight:700; letter-spacing:0.10em; color:#63605B;">{t['achieved_hdr']}</div>
+              <div class="display tnum" style="font-size:52px; font-weight:700; color:#F5F4F0; line-height:1.05; margin-top:4px;">{wt} kg</div>
+            </div>
+            <div style="display:flex; align-items:center; gap:12px; background:#0E0E0E; padding:10px 16px; border-radius:99px;">
+              <span style="width:36px; height:36px; border-radius:50%; background:#1A1A1A; display:flex; align-items:center; justify-content:center; font-size:22px;">−</span>
+              <span class="tnum" style="font-size:18px; font-weight:700; color:#F5F4F0;">2,5 kg</span>
+              <span style="width:36px; height:36px; border-radius:50%; background:#1A1A1A; display:flex; align-items:center; justify-content:center; font-size:22px;">+</span>
+            </div>
+          </div>
+
+          <!-- Large Olympic Barbell Sleeve (20 + 2*(25+20+5+2.5) = 125 kg) -->
+          <div style="display:flex; align-items:center; height:146px; margin:14px 0;">
+            <div style="width:92px; height:20px; background:rgba(147,144,138,0.65); border-radius:5px 0 0 5px;"></div>
+            <div style="width:18px; height:58px; border-radius:5px; background:#93908A;"></div>
+            <div style="width:8px;"></div>
+            <div style="width:34px; height:136px; border-radius:9px; background:#DC2626; border:1px solid rgba(255,255,255,0.22);"></div>
+            <div style="width:7px;"></div>
+            <div style="width:30px; height:126px; border-radius:9px; background:#2563EB; border:1px solid rgba(255,255,255,0.22);"></div>
+            <div style="width:7px;"></div>
+            <div style="width:22px; height:84px; border-radius:7px; background:#E5E5E0; border:1px solid rgba(0,0,0,0.25);"></div>
+            <div style="width:7px;"></div>
+            <div style="width:18px; height:68px; border-radius:6px; background:#B91C1C; border:1px solid rgba(255,255,255,0.18);"></div>
+            <div style="flex:1; height:18px; background:rgba(147,144,138,0.35); border-radius:0 5px 5px 0; margin-left:6px;"></div>
+          </div>
+
+          <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:10px; border-top:1px solid #262626; padding-top:16px;">
+            <div style="background:#141414; padding:12px 14px; border-radius:14px;"><div class="tnum" style="font-size:19px; font-weight:700; color:#F5F4F0;">1× 25 kg</div><div style="font-size:13px; color:#93908A; margin-top:2px;">{t['each_side']}</div></div>
+            <div style="background:#141414; padding:12px 14px; border-radius:14px;"><div class="tnum" style="font-size:19px; font-weight:700; color:#F5F4F0;">1× 20 kg</div><div style="font-size:13px; color:#93908A; margin-top:2px;">{t['each_side']}</div></div>
+            <div style="background:#141414; padding:12px 14px; border-radius:14px;"><div class="tnum" style="font-size:19px; font-weight:700; color:#F5F4F0;">1× 5 kg</div><div style="font-size:13px; color:#93908A; margin-top:2px;">{t['each_side']}</div></div>
+            <div style="background:#141414; padding:12px 14px; border-radius:14px;"><div class="tnum" style="font-size:19px; font-weight:700; color:#F5F4F0;">1× {p25}</div><div style="font-size:13px; color:#93908A; margin-top:2px;">{t['each_side']}</div></div>
+          </div>
+
+          <div class="wm-pill-cta-mono" style="height:64px; font-size:20px; margin-top:14px;">{t['use_cta']}</div>
+        </div>
+
+        <!-- Right: Standalone Tabata Timer Hub -->
+        <div class="wm-surface-sm" style="padding:26px; display:flex; flex-direction:column; justify-content:space-between; border:1px solid rgba(251,146,60,0.28);">
+          <div style="font-size:14px; font-weight:700; letter-spacing:0.10em; color:#FB923C;">{t['tabata_badge']}</div>
+          <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px;">
+            <svg width="210" height="210" viewBox="0 0 180 180">
+              <circle cx="90" cy="90" r="76" fill="none" stroke="#262626" stroke-width="11"/>
+              <circle cx="90" cy="90" r="76" fill="none" stroke="#FB923C" stroke-width="11" stroke-linecap="round"
+                      stroke-dasharray="477" stroke-dashoffset="76" transform="rotate(-90 90 90)"/>
+              <text x="90" y="96" text-anchor="middle" fill="#F5F4F0" font-family="Space Grotesk" font-weight="700" font-size="44">00:18</text>
+              <text x="90" y="122" text-anchor="middle" fill="#FDBA74" font-family="Inter Variable" font-weight="700" font-size="14">6 / 8</text>
+            </svg>
+            <div class="tnum" style="font-size:17px; color:#93908A; font-weight:600;">{t['tabata_phase']}</div>
+          </div>
+          <div style="display:flex; gap:12px;">
+            <div style="flex:1; height:52px; border-radius:99px; background:#0E0E0E; display:flex; align-items:center; justify-content:center; font-size:16px; font-weight:650; color:#F5F4F0;">{t['bg_ex']}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    """
+    return wrap_tablet_html(t["eyebrow"], t["headline"], t["sub"], left_cards, tablet_frame(tablet_inner, lang=lang), variant=5)
+
+
+def t_slide_06_ai_assistant(lang: str, icon_chalk: str) -> str:
+    t = COPY[lang]["s6"]
+    rows_html = "".join(f"""
+      <div style="display:flex; justify-content:space-between; align-items:center; padding:14px 18px; border-radius:14px; background:#0E0E0E;">
+        <span style="font-size:19px; font-weight:650; color:#F5F4F0;">{ex}</span>
+        <span class="tnum" style="font-size:17px; font-weight:600; color:#FDBA74;">{meta}</span>
+      </div>
+    """ for ex, meta in t["ai_rows"])
+
+    left_cards = f"""
+    <div class="t-glass" style="padding:15px 20px; display:flex; align-items:center; gap:12px;">
+      <div style="width:38px; height:38px; border-radius:11px; background:linear-gradient(135deg,#FB923C,#C2410C); display:flex; align-items:center; justify-content:center;">
+        {svg_icon("spark", 21, "#231002", 2.3)}
+      </div>
+      <span style="font-size:19px; font-weight:700; color:#F5F4F0;">{t['f_tools']}</span>
+    </div>
+    <div class="t-glass-subtle" style="padding:14px 20px; display:flex; align-items:center; gap:12px;">
+      <div style="width:36px; height:36px; border-radius:10px; background:#351D0E; display:flex; align-items:center; justify-content:center;">
+        {svg_icon("lock", 19, "#FB923C", 2.2)}
+      </div>
+      <span style="font-size:17px; font-weight:650; color:#F5F4F0;">{t['f_byok']}</span>
+    </div>
+    """
+
+    tablet_inner = f"""
+    <div style="padding:16px 36px 28px 36px; display:flex; flex-direction:column; flex:1; min-height:0;">
+      <div style="display:flex; align-items:center; justify-content:space-between; height:48px;">
+        <div style="display:flex; align-items:center; gap:14px;">
+          {svg_icon("arrow_left", 24, "#F5F4F0")}
+          <span class="display" style="font-size:26px; font-weight:700; color:#F5F4F0;">{t['title']}</span>
+        </div>
+        <div style="display:flex; align-items:center; gap:14px;">
+          {svg_icon("plus", 24, "#F5F4F0")}
+          {svg_icon("history", 23, "#93908A")}
+        </div>
+      </div>
+      <div class="wm-hairline" style="margin-top:8px;"></div>
+
+      <div style="display:flex; flex-direction:column; gap:14px; margin-top:20px; flex:1;">
+        <div style="align-self:flex-end; max-width:68%; padding:16px 22px; border-radius:22px 22px 6px 22px; background:#351D0E; border:1px solid rgba(251,146,60,0.40); font-size:20px; line-height:1.38; color:#F5F4F0; font-weight:500;">
+          {t['user_msg']}
+        </div>
+
+        <div style="display:flex; gap:12px; flex-wrap:wrap;">
+          <div style="display:inline-flex; align-items:center; gap:9px; padding:9px 16px; border-radius:14px; background:#1A1A1A; font-size:16px; color:#93908A; font-weight:600;">
+            {svg_icon("check", 17, "#34D399", 2.8)}<span>{t['tool_1']}</span>
+          </div>
+          <div style="display:inline-flex; align-items:center; gap:9px; padding:9px 16px; border-radius:14px; background:#1A1A1A; font-size:16px; color:#93908A; font-weight:600;">
+            {svg_icon("check", 17, "#34D399", 2.8)}<span>{t['tool_2']}</span>
+          </div>
+        </div>
+
+        <div class="wm-surface-sm" style="padding:22px 24px;">
+          <div style="display:flex; align-items:center; gap:10px; margin-bottom:10px;">
+            <div style="width:32px; height:32px; border-radius:10px; background:#351D0E; display:flex; align-items:center; justify-content:center;">
+              {svg_icon("spark", 18, "#FB923C", 2.2)}
+            </div>
+            <span style="font-size:16px; font-weight:700; color:#FDBA74;">{t['coach_role']}</span>
+          </div>
+          <div style="font-size:20px; line-height:1.4; color:#F5F4F0;">{t['ai_p1']}</div>
+          <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:12px; margin-top:16px;">
+            {rows_html}
+          </div>
+        </div>
+      </div>
+
+      <div style="margin-top:auto; display:flex; align-items:center; gap:12px; padding-top:12px;">
+        <div style="flex:1; height:58px; border-radius:999px; background:#1A1A1A; border:1px solid #262626; display:flex; align-items:center; padding:0 22px; font-size:18px; color:#63605B;">
+          {t['input_ph']}
+        </div>
+        <div style="width:58px; height:58px; border-radius:50%; background:#FB923C; display:flex; align-items:center; justify-content:center;">
+          {svg_icon("send", 23, "#231002", 2.2)}
+        </div>
+      </div>
+    </div>
+    """
+    return wrap_tablet_html(t["eyebrow"], t["headline"], t["sub"], left_cards, tablet_frame(tablet_inner, lang=lang), variant=6)
+
+
+def t_slide_07_coaching_sync(lang: str, icon_chalk: str) -> str:
+    t = COPY[lang]["s7"]
+    clients_html = "".join(f"""
+      <div class="wm-surface-sm" style="padding:16px 18px; display:flex; align-items:center; gap:14px;">
+        <div style="width:50px; height:50px; border-radius:50%; background:#351D0E; border:1px solid rgba(251,146,60,0.35); display:flex; align-items:center; justify-content:center; font-family:'Space Grotesk'; font-size:22px; font-weight:700; color:#FB923C; flex-shrink:0;">{init}</div>
+        <div style="flex:1; min-width:0;">
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span style="font-size:20px; font-weight:700; color:#F5F4F0;">{name}</span>
+            {'<span style="width:8px; height:8px; border-radius:50%; background:#34D399; box-shadow:0 0 8px #34D399;"></span>' if active else ''}
+          </div>
+          <div style="font-size:15px; color:#93908A; margin-top:2px;">{sub}</div>
+        </div>
+        {svg_icon("chevron_right", 20, "#63605B")}
+      </div>
+    """ for init, name, sub, active in t["clients"])
+
+    stats_html = "".join(f"""
+      <div style="background:#0E0E0E; border-radius:14px; padding:14px 16px; flex:1; white-space:nowrap;">
+        <div class="display tnum" style="font-size:24px; font-weight:700; color:#F5F4F0;">{val}</div>
+        <div style="font-size:12px; font-weight:700; letter-spacing:0.08em; color:#63605B; margin-top:3px;">{lbl}</div>
+      </div>
+    """ for val, lbl in t["report_stats"])
+
+    left_cards = f"""
+    <div class="t-glass" style="padding:18px 22px; display:flex; align-items:center; gap:14px;">
+      <div style="width:42px; height:42px; border-radius:12px; background:#351D0E; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
+        {svg_icon("cloud_sync", 22, "#FB923C", 2.2)}
+      </div>
+      <div>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <span style="width:8px; height:8px; border-radius:50%; background:#34D399;"></span>
+          <span style="font-size:13px; font-weight:700; letter-spacing:0.10em; color:#FDBA74;">{t['sync_badge']}</span>
+        </div>
+        <div style="font-size:18px; font-weight:650; color:#F5F4F0; margin-top:2px;">{t['sync_sub']}</div>
+      </div>
+    </div>
+    """
+
+    tablet_inner = f"""
+    <div style="padding:18px 34px 26px 34px; display:flex; flex-direction:column; flex:1; min-height:0;">
+      <div style="display:flex; align-items:center; justify-content:space-between;">
+        <div>
+          <div style="font-size:13px; font-weight:700; letter-spacing:0.10em; color:#63605B;">{t['kicker']}</div>
+          <div class="display" style="font-size:34px; font-weight:700; color:#F5F4F0;">{t['title']}</div>
+        </div>
+        <div style="display:flex; align-items:center; gap:10px;">
+          <span style="padding:8px 16px; border-radius:99px; background:#1A1A1A; font-size:16px; font-weight:600; color:#F5F4F0;">{t['athlete_chip']}</span>
+          {svg_icon("refresh", 22, "#93908A")}
+        </div>
+      </div>
+
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:24px; margin-top:20px; flex:1; min-height:0;">
+        <!-- Left: Clients List -->
+        <div style="display:flex; flex-direction:column; gap:12px;">
+          {clients_html}
+        </div>
+
+        <!-- Right: Private Notes + Shareable PDF/PNG Report -->
+        <div style="display:flex; flex-direction:column; gap:16px;">
+          <div class="wm-surface-sm" style="padding:20px 22px; border:1px solid rgba(251,146,60,0.24);">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <span style="font-size:13px; font-weight:700; letter-spacing:0.09em; color:#FB923C;">{t['note_hdr']}</span>
+              <span style="font-size:14px; color:#63605B;">{t['note_sub']}</span>
+            </div>
+            <div style="font-size:18px; line-height:1.4; color:#F5F4F0; margin-top:10px;">{t['note_body']}</div>
+          </div>
+
+          <div class="wm-surface-sm" style="padding:22px; flex:1; display:flex; flex-direction:column; justify-content:space-between; border:1px solid rgba(251,146,60,0.34);">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <span style="font-size:13px; font-weight:700; letter-spacing:0.10em; color:#FB923C;">{t['report_tag']}</span>
+              {svg_icon("pdf", 22, "#FDBA74")}
+            </div>
+            <div class="display" style="font-size:28px; font-weight:700; color:#F5F4F0;">{t['report_title']}</div>
+            <div style="display:flex; gap:10px;">{stats_html}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    """
+    return wrap_tablet_html(t["eyebrow"], t["headline"], t["sub"], left_cards, tablet_frame(tablet_inner, lang=lang), variant=7)
+
+
+def t_slide_08_themes_offline(lang: str, icon_chalk: str) -> str:
+    t = COPY[lang]["s8"]
+    center_muscles_html = "".join(f"""
+      <div>
+        <div style="display:flex; justify-content:space-between; font-size:16px; margin-bottom:5px;">
+          <span style="color:#F5F4F0; font-weight:550;">{m_name}</span>
+          <span class="tnum" style="color:#93908A; font-weight:600;">{m_sets}</span>
+        </div>
+        <div style="height:6px; border-radius:99px; background:#1A1A1A; overflow:hidden;">
+          <div style="width:{m_pct}%; height:100%; border-radius:99px; background:#FB923C;"></div>
+        </div>
+      </div>
+    """ for m_name, m_sets, m_pct in t["center_muscles"])
+
+    swatches = "".join(f"""
+      <div style="display:flex; flex-direction:column; align-items:center; gap:7px;">
+        <div style="width:36px; height:36px; border-radius:50%; background:{hx}; {'box-shadow:0 0 0 3px #181412, 0 0 0 5px #FB923C, 0 0 18px rgba(251,146,60,0.45);' if sel else ''}"></div>
+        <span style="font-size:14px; font-weight:{'700' if sel else '550'}; color:{'#F5F4F0' if sel else '#93908A'};">{name}</span>
+      </div>
+    """ for name, hx, sel in t["palettes"])
+
+    trust_icons = ["bolt", "shield_off", "package"]
+    trust_pills = "".join(f"""
+      <div style="padding:9px 14px; border-radius:99px; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.12); display:flex; align-items:center; gap:7px; font-size:15px; font-weight:650; color:#F5F4F0;">
+        {svg_icon(ic, 16, "#FB923C", 2.2)}<span>{lbl}</span>
+      </div>
+    """ for ic, lbl in zip(trust_icons, t["trust"]))
+
+    left_cards = f"""
+    <div class="t-glass" style="padding:20px 22px; display:flex; flex-direction:column; gap:16px;">
+      <div style="display:flex; justify-content:space-between;">{swatches}</div>
+      <div class="wm-hairline" style="background:rgba(245,244,240,0.09);"></div>
+      <div style="display:flex; flex-wrap:wrap; gap:8px;">{trust_pills}</div>
+    </div>
+    """
+
+    # Back Light Tablet
+    light_inner = f"""
+    <div style="padding:24px 34px; display:flex; flex-direction:column; flex:1;">
+      <div class="display" style="font-size:34px; font-weight:700; color:#161615;">Routine Manager</div>
+      <div style="margin-top:20px; background:#F1EFEA; border-radius:24px; padding:24px;">
+        <div style="font-size:14px; font-weight:700; letter-spacing:0.10em; color:#C2410C;">{t['light_badge']}</div>
+        <div class="display" style="font-size:32px; font-weight:700; color:#161615; margin-top:8px;">6 × 22 {t['center_sets'].split()[-1]}</div>
+        <div style="margin-top:20px; height:64px; border-radius:999px; background:#161615; color:#FAF9F7; display:flex; align-items:center; justify-content:center; font-size:19px; font-weight:700;">{t['light_cta']}</div>
+      </div>
+      <div style="margin-top:20px; padding:14px 0; border-bottom:1px solid #E6E3DC; font-size:19px; font-weight:650; color:#161615;">{t['light_r1']}</div>
+      <div style="padding:14px 0; font-size:19px; font-weight:650; color:#161615;">{t['light_r2']}</div>
+    </div>
+    """
+
+    # Foreground Dark Vibrant Summary Tablet
+    dark_inner = f"""
+    <div style="padding:24px 36px 28px 36px; display:flex; flex-direction:column; flex:1; justify-content:space-between;">
+      <div style="display:flex; align-items:center; justify-content:space-between;">
+        <div style="display:flex; align-items:center; gap:16px;">
+          <div style="width:62px; height:62px; border-radius:18px; background:linear-gradient(145deg,#261811,#161210); border:1.5px solid rgba(251,146,60,0.45); display:flex; align-items:center; justify-content:center;">
+            <img src="{icon_chalk}" style="width:38px; height:38px; object-fit:contain;" />
+          </div>
+          <div>
+            <span style="padding:5px 12px; border-radius:99px; background:#351D0E; color:#FDBA74; font-size:13px; font-weight:700; letter-spacing:0.09em;">{t['center_badge']}</span>
+            <div class="display" style="font-size:38px; font-weight:700; color:#F5F4F0; margin-top:6px;">{t['center_title']}</div>
+          </div>
+        </div>
+        <div class="wm-pill-cta-orange" style="height:64px; padding:0 28px; font-size:20px;">
+          {svg_icon("check", 22, "#231002", 2.8)}<span>Routine Manager</span>
+        </div>
+      </div>
+
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:24px; margin-top:16px; flex:1; align-items:stretch;">
+        <div style="display:flex; flex-direction:column; gap:16px;">
+          <div class="wm-surface" style="padding:24px; border:1px solid rgba(251,146,60,0.28); flex:1; display:flex; flex-direction:column; justify-content:center;">
+            <div style="font-size:13px; font-weight:700; letter-spacing:0.10em; color:#63605B;">{t['center_vol_lbl']}</div>
+            <div class="display tnum" style="font-size:54px; font-weight:700; color:#FB923C; margin-top:6px;">{t['center_vol']}</div>
+            <div style="display:flex; gap:20px; margin-top:14px; font-size:20px; font-weight:600; color:#F5F4F0;">
+              <span class="tnum">54 min</span><span style="color:#63605B;">·</span><span class="tnum">{t['center_sets']}</span>
+            </div>
+          </div>
+          <div style="padding:18px 22px; border-radius:20px; background:#0D2E23; border:1px solid rgba(52,211,153,0.35); display:flex; align-items:center; gap:14px;">
+            {svg_icon("trophy", 25, "#34D399", 2.2)}
+            <span style="font-size:19px; font-weight:700; color:#34D399;">{t['center_prs']}</span>
+          </div>
+        </div>
+
+        <div class="wm-surface-sm" style="padding:24px; display:flex; flex-direction:column; justify-content:space-between;">
+          <div style="font-size:13px; font-weight:700; letter-spacing:0.10em; color:#63605B;">{t['center_muscles_hdr']}</div>
+          <div style="display:flex; flex-direction:column; gap:16px; margin-top:12px;">
+            {center_muscles_html}
+          </div>
+          <div class="wm-hairline" style="margin-top:12px;"></div>
+          <div style="font-size:15px; color:#93908A;">Warm Monolith · Vibrant</div>
+        </div>
+      </div>
+    </div>
+    """
+
+    right_stage = f"""
+    <div style="position:relative; width:100%; height:100%; display:flex; align-items:center; justify-content:center;">
+      {tablet_frame(light_inner, light=True, show_buttons=False, lang=lang, style="position:absolute; right:-40px; top:38px; transform:rotate(6deg) scale(0.76); transform-origin:center; opacity:0.94;")}
+      {tablet_frame(dark_inner, lang=lang, style="position:relative; left:-46px; top:26px; transform:rotate(-1.5deg) scale(0.86); transform-origin:center; z-index:25;")}
+    </div>
+    """
+    return wrap_tablet_html(t["eyebrow"], t["headline"], t["sub"], left_cards, right_stage, variant=8)
+
+
 SLIDES: list[tuple[str, Callable[[str, str], str], int, int]] = [
     ("01_active_workout.png", slide_01_active_workout, 1080, 1920),
     ("02_smart_home.png", slide_02_smart_home, 1080, 1920),
@@ -2135,6 +3353,17 @@ SLIDES: list[tuple[str, Callable[[str, str], str], int, int]] = [
     ("07_coaching_sync.png", slide_07_coaching_sync, 1080, 1920),
     ("08_themes_offline.png", slide_08_themes_offline, 1080, 1920),
     ("feature_graphic.png", build_feature_graphic, 1024, 500),
+]
+
+TABLET_SLIDES: list[tuple[str, Callable[[str, str], str], int, int]] = [
+    ("tablet/01_active_workout.png", t_slide_01_active_workout, 1920, 1080),
+    ("tablet/02_smart_home.png", t_slide_02_smart_home, 1920, 1080),
+    ("tablet/03_mesocycles.png", t_slide_03_mesocycles, 1920, 1080),
+    ("tablet/04_progress_analytics.png", t_slide_04_progress_analytics, 1920, 1080),
+    ("tablet/05_gym_tools.png", t_slide_05_gym_tools, 1920, 1080),
+    ("tablet/06_ai_assistant.png", t_slide_06_ai_assistant, 1920, 1080),
+    ("tablet/07_coaching_sync.png", t_slide_07_coaching_sync, 1920, 1080),
+    ("tablet/08_themes_offline.png", t_slide_08_themes_offline, 1920, 1080),
 ]
 
 
@@ -2154,11 +3383,12 @@ def main() -> None:
             pages = {
                 (1080, 1920): browser.new_page(viewport={"width": 1080, "height": 1920}, device_scale_factor=1),
                 (1024, 500): browser.new_page(viewport={"width": 1024, "height": 500}, device_scale_factor=1),
+                (1920, 1080): browser.new_page(viewport={"width": 1920, "height": 1080}, device_scale_factor=1),
             }
             for lang in ("es", "en"):
                 lang_dir = OUT_ROOT / lang
-                lang_dir.mkdir(parents=True, exist_ok=True)
-                for filename, builder, width, height in SLIDES:
+                (lang_dir / "tablet").mkdir(parents=True, exist_ok=True)
+                for filename, builder, width, height in [*SLIDES, *TABLET_SLIDES]:
                     page = pages[(width, height)]
                     page.set_content(builder(lang, icon_chalk), wait_until="load")
                     page.evaluate("() => document.fonts.ready")

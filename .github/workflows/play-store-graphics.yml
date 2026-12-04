@@ -18,6 +18,16 @@ on:
         required: false
         default: true
         type: boolean
+      include_tablet_7:
+        description: 'Replace 7-inch Tablet Screenshots (1920x1080, up to 8)'
+        required: false
+        default: true
+        type: boolean
+      include_tablet_10:
+        description: 'Replace 10-inch Tablet Screenshots (1920x1080, up to 8)'
+        required: false
+        default: true
+        type: boolean
       upload_to_play:
         description: 'Upload generated graphics directly to Google Play Console'
         required: false
@@ -84,6 +94,8 @@ jobs:
           INPUT_LANGUAGES: ${{ inputs.languages }}
           INPUT_INCLUDE_FEATURE_GRAPHIC: ${{ inputs.include_feature_graphic }}
           INPUT_INCLUDE_SCREENSHOTS: ${{ inputs.include_screenshots }}
+          INPUT_INCLUDE_TABLET_7: ${{ inputs.include_tablet_7 }}
+          INPUT_INCLUDE_TABLET_10: ${{ inputs.include_tablet_10 }}
           INPUT_DRY_RUN: ${{ inputs.dry_run }}
         run: |
           set -euo pipefail
@@ -101,4 +113,6 @@ jobs:
             --languages "${INPUT_LANGUAGES:-auto}" \
             --include-feature-graphic "${INPUT_INCLUDE_FEATURE_GRAPHIC}" \
             --include-screenshots "${INPUT_INCLUDE_SCREENSHOTS}" \
+            --include-tablet-7 "${INPUT_INCLUDE_TABLET_7}" \
+            --include-tablet-10 "${INPUT_INCLUDE_TABLET_10}" \
             ${DRY_FLAG}

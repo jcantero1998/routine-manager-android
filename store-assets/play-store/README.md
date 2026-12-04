@@ -2,9 +2,11 @@
 
 Generación y subida automatizada bajo demanda de las capturas y el gráfico de funciones para la ficha **`com.routinemanager.app`** en Google Play Console, siguiendo la estética **Warm Monolith Oscuro (`#0E0E0E`) + Naranja Vibrante (`#FB923C`)**.
 
-Los PNG generados (`store-assets/play-store/*/*.png`) **no se guardan en Git** (están ignorados en `.gitignore`) para mantener el repositorio ligero; se generan en el momento cuando ejecutas el workflow o el script local.
+Los PNG generados (`store-assets/play-store/**/*.png`) **no se guardan en Git** (están ignorados en `.gitignore`) para mantener el repositorio ligero; se generan en el momento cuando ejecutas el workflow o el script local.
 
 ## Contenido generado (`es/` y `en/`)
+
+### Teléfono y gráfico de funciones (`es/` y `en/`)
 
 | Archivo | Resolución | Formato | Contenido |
 |---|---|---|---|
@@ -18,6 +20,21 @@ Los PNG generados (`store-assets/play-store/*/*.png`) **no se guardan en Git** (
 | `08_themes_offline.png` | `1080 × 1920` | PNG 24-bit RGB | Modo oscuro/claro, 5 paletas de acento, 100% offline y exportación |
 | `feature_graphic.png` | `1024 × 500` | PNG 24-bit RGB | Gráfico de funciones para Google Play Store |
 
+### Tablets de 7" y 10" (`es/tablet/` y `en/tablet/`)
+
+Se generan 8 vistas panorámicas adaptadas a tablet (interfaz maestro-detalle, paneles multi-columna y barra de estado tablet) usadas para **`sevenInchScreenshots`** y **`tenInchScreenshots`**:
+
+| Archivo | Resolución | Formato | Contenido |
+|---|---|---|---|
+| `tablet/01_active_workout.png` | `1920 × 1080` | PNG 24-bit RGB | Entrenamiento activo a pantalla dividida con lista de ejercicios y récord e1RM |
+| `tablet/02_smart_home.png` | `1920 × 1080` | PNG 24-bit RGB | Inicio maestro-detalle con calendario semanal y vista previa de sesión |
+| `tablet/03_mesocycles.png` | `1920 × 1080` | PNG 24-bit RGB | Planificador semanal de mesociclos, sobrecarga RIR/RPE y editor lateral |
+| `tablet/04_progress_analytics.png` | `1920 × 1080` | PNG 24-bit RGB | Analítica dual: mapa muscular + gráfica e1RM y métricas de volumen |
+| `tablet/05_gym_tools.png` | `1920 × 1080` | PNG 24-bit RGB | Calculadora visual de discos olímpicos y Tabata/TTS lado a lado |
+| `tablet/06_ai_assistant.png` | `1920 × 1080` | PNG 24-bit RGB | Chat completo con IA de entrenamiento + herramientas y propuesta estructurada |
+| `tablet/07_coaching_sync.png` | `1920 × 1080` | PNG 24-bit RGB | Portal entrenador-atleta en 2 paneles con adherencia e informe exportable |
+| `tablet/08_themes_offline.png` | `1920 × 1080` | PNG 24-bit RGB | Comparativa de temas oscuro/claro, 5 paletas, modo 100% offline y backups |
+
 ## Subida automática bajo demanda (GitHub Actions)
 
 El workflow [`.github/workflows/play-store-graphics.yml`](../../.github/workflows/play-store-graphics.yml) se ejecuta **únicamente de forma manual** (`workflow_dispatch`):
@@ -26,7 +43,9 @@ El workflow [`.github/workflows/play-store-graphics.yml`](../../.github/workflow
 2. Opciones disponibles:
    - `languages`: `auto` (detecta tus idiomas configurados en Play Console, ej. `es-ES`, `en-US`) o lista separada por comas.
    - `include_feature_graphic`: reemplaza el gráfico de funciones (`1024×500`).
-   - `include_screenshots`: borra las capturas anteriores y sube las 8 nuevas (`1080×1920`).
+   - `include_screenshots`: borra las capturas anteriores de teléfono y sube las 8 nuevas (`1080×1920`).
+   - `include_tablet_7`: borra las capturas anteriores de tablet 7" (`sevenInchScreenshots`) y sube las 8 panorámicas (`1920×1080`).
+   - `include_tablet_10`: borra las capturas anteriores de tablet 10" (`tenInchScreenshots`) y sube las 8 panorámicas (`1920×1080`).
    - `upload_to_play`: sube los gráficos directamente usando el secret `PLAY_SERVICE_ACCOUNT_JSON`.
    - `dry_run`: valida contra la Play API sin publicar cambios.
 
@@ -36,7 +55,7 @@ También puedes lanzarlo por CLI:
 gh workflow run play-store-graphics.yml --ref main
 ```
 
-Además, cada ejecución adjunta las 18 imágenes generadas como artefacto descargable (`play-store-graphics`) durante 14 días.
+Además, cada ejecución adjunta las 34 imágenes generadas (18 móvil/función + 16 tablet) como artefacto descargable (`play-store-graphics`) durante 14 días.
 
 ## Generación local (opcional)
 

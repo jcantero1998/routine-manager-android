@@ -1,4 +1,4 @@
-// Sube graficos de ficha de Play Store (capturas de telefono + grafico de funciones)
+// Sube graficos de ficha de Play Store (telefono, tablet 7", tablet 10" y grafico de funciones)
 // a traves de la Google Play Android Publisher API (v3).
 //
 // Sin dependencias externas: usa solo stdlib de Node 20+ (crypto para JWT RS256,
@@ -12,6 +12,8 @@
 //     [--languages auto | es-ES,en-US | es-419=es,en-GB=en] \
 //     [--include-feature-graphic true|false] \
 //     [--include-screenshots true|false] \
+//     [--include-tablet-7 true|false] \
+//     [--include-tablet-10 true|false] \
 //     [--dry-run]
 //
 // Env vars:
@@ -27,7 +29,9 @@ const TOKEN_URI = 'https://oauth2.googleapis.com/token';
 const SCOPE = 'https://www.googleapis.com/auth/androidpublisher';
 
 const FEATURE_GRAPHIC_NAME = 'feature_graphic.png';
+const TABLET_SUBDIR = 'tablet';
 const MAX_PHONE_SCREENSHOTS = 8;
+const MAX_TABLET_SCREENSHOTS = 8;
 
 class ApiError extends Error {
   constructor(stage, status, body) {
@@ -52,6 +56,8 @@ function printUsage() {
     [--languages auto | es-ES,en-US | es-419=es,en-GB=en] \\
     [--include-feature-graphic true|false] \\
     [--include-screenshots true|false] \\
+    [--include-tablet-7 true|false] \\
+    [--include-tablet-10 true|false] \\
     [--dry-run]`);
 }
 
@@ -69,6 +75,8 @@ function parseArgs(argv) {
     languages: 'auto',
     includeFeatureGraphic: true,
     includeScreenshots: true,
+    includeTablet7: true,
+    includeTablet10: true,
     dryRun: false,
   };
   for (let i = 0; i < argv.length; i += 1) {
@@ -94,6 +102,12 @@ function parseArgs(argv) {
       case '--include-screenshots':
         args.includeScreenshots = parseBooleanFlag(argv[++i], '--include-screenshots');
         break;
+      case '--include-tablet-7':
+        args.includeTablet7 = parseBooleanFlag(argv[++i], '--include-tablet-7');
+        break;
+      case '--include-tablet-10':
+        args.includeTablet10 = parseBooleanFlag(argv[++i], '--include-tablet-10');
+        break;
       case '--dry-run':
         args.dryRun = true;
         break;
@@ -102,8 +116,16 @@ function parseArgs(argv) {
     }
   }
   if (!args.packageName) fail('Falta --package');
-  if (!args.includeFeatureGraphic && !args.includeScreenshots) {
-    fail('Debes habilitar al menos uno entre --include-feature-graphic y --include-screenshots.');
+  if (
+    !args.includeFeatureGraphic &&
+    !args.includeScreenshots &&
+    !args.includeTablet7 &&
+    !args.includeTablet10
+  ) {
+    fail(
+      'Debes habilitar al menos uno entre --include-feature-graphic, --include-screenshots, ' +
+        '--include-tablet-7 y --include-tablet-10.',
+    );
   }
   return args;
 }
@@ -252,7 +274,8 @@ function resolveTargetMappings(languagesArg, storeListings) {
   return mappings;
 }
 
-async function readPackAssets(assetsDir, pack, includeFeatureGraphic, includeScreenshots) {
+async function readPackAssets(assetsDir, pack, options) {
+  const { includeFeatureGraphic, includeScreenshots, includeTablet7, includeTablet10 } = options;
   const packDir = join(assetsDir, pack);
   const entries = await readdir(packDir).catch((e) =>
     fail(`No se pudo leer el directorio del pack '${packDir}': ${e.message}`),
@@ -284,7 +307,61 @@ async function readPackAssets(assetsDir, pack, includeFeatureGraphic, includeScr
     }
   }
 
-  return { featureGraphic, screenshots };
+  const tabletScreenshots = [];
+  if (includeTablet7 || includeTablet10) {
+    const tabletDir = join(packDir, TABLET_SUBDIR);
+    const tabletEntries = await readdir(tabletDir).catch((e) =>
+      fail(`No se pudo leer el directorio tablet '${tabletDir}': ${e.message}`),
+    );
+    const tabletNames = tabletEntries.filter((f) => f.toLowerCase().endsWith('.png')).sort();
+    if (tabletNames.length === 0) {
+      fail(`No hay capturas tablet (*.png) en '${tabletDir}'.`);
+    }
+    if (tabletNames.length > MAX_TABLET_SCREENSHOTS) {
+      fail(
+        `Hay ${tabletNames.length} capturas en '${tabletDir}' y Google Play admite maximo ${MAX_TABLET_SCREENSHOTS}.`,
+      );
+    }
+    for (const name of tabletNames) {
+      tabletScreenshots.push({ name, bytes: await readFile(join(tabletDir, name)) });
+    }
+  }
+
+  return { featureGraphic, screenshots, tabletScreenshots };
+}
+
+async function replaceScreenshotSeries({
+  pkg,
+  editId,
+  playLang,
+  langEnc,
+  imageType,
+  items,
+  token,
+}) {
+  const delShots = await call(
+    `images.deleteAll(${playLang}/${imageType})`,
+    'DELETE',
+    `${API}/${pkg}/edits/${editId}/listings/${langEnc}/${imageType}`,
+    token,
+    { allow404: true },
+  );
+  const deletedCount = delShots.notFound ? 0 : (delShots.deleted?.length ?? 0);
+  console.log(`  ${imageType} anteriores eliminadas (cantidad=${deletedCount}).`);
+
+  for (let idx = 0; idx < items.length; idx += 1) {
+    const shot = items[idx];
+    const uploaded = await call(
+      `images.upload(${playLang}/${imageType}/${shot.name})`,
+      'POST',
+      `${UPLOAD}/${pkg}/edits/${editId}/listings/${langEnc}/${imageType}?uploadType=media`,
+      token,
+      { png: shot.bytes },
+    );
+    console.log(
+      `  [${imageType} ${idx + 1}/${items.length}] ${shot.name} -> id=${uploaded.image?.id ?? '(ok)'}`,
+    );
+  }
 }
 
 async function main() {
@@ -323,12 +400,12 @@ async function main() {
       if (!assetsByPack.has(pack)) {
         assetsByPack.set(
           pack,
-          await readPackAssets(
-            args.assetsDir,
-            pack,
-            args.includeFeatureGraphic,
-            args.includeScreenshots,
-          ),
+          await readPackAssets(args.assetsDir, pack, {
+            includeFeatureGraphic: args.includeFeatureGraphic,
+            includeScreenshots: args.includeScreenshots,
+            includeTablet7: args.includeTablet7,
+            includeTablet10: args.includeTablet10,
+          }),
         );
       }
     }
@@ -336,7 +413,7 @@ async function main() {
     // 3) Reemplazar graficos por cada idioma.
     for (const { playLang, pack } of targets) {
       const langEnc = encodeURIComponent(playLang);
-      const { featureGraphic, screenshots } = assetsByPack.get(pack);
+      const { featureGraphic, screenshots, tabletScreenshots } = assetsByPack.get(pack);
       console.log(`\n=== Actualizando ficha '${playLang}' con pack '${pack}/' ===`);
 
       if (args.includeFeatureGraphic && featureGraphic) {
@@ -363,29 +440,39 @@ async function main() {
       }
 
       if (args.includeScreenshots) {
-        const delShots = await call(
-          `images.deleteAll(${playLang}/phoneScreenshots)`,
-          'DELETE',
-          `${API}/${pkg}/edits/${editId}/listings/${langEnc}/phoneScreenshots`,
+        await replaceScreenshotSeries({
+          pkg,
+          editId,
+          playLang,
+          langEnc,
+          imageType: 'phoneScreenshots',
+          items: screenshots,
           token,
-          { allow404: true },
-        );
-        const deletedCount = delShots.notFound ? 0 : (delShots.deleted?.length ?? 0);
-        console.log(`  phoneScreenshots anteriores eliminadas (cantidad=${deletedCount}).`);
+        });
+      }
 
-        for (let idx = 0; idx < screenshots.length; idx += 1) {
-          const shot = screenshots[idx];
-          const uploaded = await call(
-            `images.upload(${playLang}/phoneScreenshots/${shot.name})`,
-            'POST',
-            `${UPLOAD}/${pkg}/edits/${editId}/listings/${langEnc}/phoneScreenshots?uploadType=media`,
-            token,
-            { png: shot.bytes },
-          );
-          console.log(
-            `  [${idx + 1}/${screenshots.length}] ${shot.name} -> id=${uploaded.image?.id ?? '(ok)'}`,
-          );
-        }
+      if (args.includeTablet7) {
+        await replaceScreenshotSeries({
+          pkg,
+          editId,
+          playLang,
+          langEnc,
+          imageType: 'sevenInchScreenshots',
+          items: tabletScreenshots,
+          token,
+        });
+      }
+
+      if (args.includeTablet10) {
+        await replaceScreenshotSeries({
+          pkg,
+          editId,
+          playLang,
+          langEnc,
+          imageType: 'tenInchScreenshots',
+          items: tabletScreenshots,
+          token,
+        });
       }
     }
 
