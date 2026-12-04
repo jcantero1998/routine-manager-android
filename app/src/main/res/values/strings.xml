@@ -1645,7 +1645,7 @@
 
     <!-- Legacy TWA -> Native Upgrade Migration -->
     <string name="legacy_migration_title">Restore your previous data?</string>
-    <string name="legacy_migration_message">You updated from the previous version of Routine Manager. Would you like to restore your routines, workouts, and history?</string>
+    <string name="legacy_migration_message">You updated from the previous version of Routine Manager. If you used an account, sign in to sync your data. If your data was stored only on this device, we will briefly open the browser to transfer it.</string>
     <string name="legacy_migration_action_restore_web">Restore local data</string>
     <string name="legacy_migration_action_sign_in">Sign in with account</string>
     <string name="legacy_migration_action_import_file">Import .json backup</string>

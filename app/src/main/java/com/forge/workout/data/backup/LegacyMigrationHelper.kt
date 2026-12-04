@@ -29,7 +29,12 @@ data class LegacyInstallInfo(
 object LegacyMigrationCodec {
     const val SCHEME = "com.forge.workout"
     const val HOST = "migrate"
+    const val BRIDGE_PATH = "/migrate-to-native"
+    const val NGSW_BYPASS_QUERY = "ngsw-bypass=true"
     const val MAX_DECOMPRESSED_BYTES = 5 * 1024 * 1024
+
+    fun buildBridgeUrl(baseUrl: String): String =
+        "${baseUrl.trimEnd('/')}$BRIDGE_PATH?$NGSW_BYPASS_QUERY"
 
     fun decodeCallbackUri(rawUri: String): LegacyMigrationUriResult {
         val uri = runCatching { URI(rawUri.trim()) }.getOrNull()
@@ -140,6 +145,28 @@ object LegacyMigrationCodec {
 
 object LegacyTwaDetector {
 
+    internal const val TWA_LAUNCHER_PREFS_NAME = "TrustedWebActivityLauncherPrefs"
+    internal const val TWA_PROVIDER_PACKAGE_KEY = "KEY_PROVIDER_PACKAGE"
+
+    fun isLegacyTwaPrefFileName(fileName: String): Boolean {
+        val lower = fileName.lowercase()
+        return lower.contains("androidbrowserhelper") ||
+            lower.contains("twa") ||
+            lower.contains("trustedwebactivity")
+    }
+
+    fun readLastTwaProviderPackage(context: Context): String? = runCatching {
+        val prefsFile = File(
+            File(context.applicationInfo.dataDir, "shared_prefs"),
+            "$TWA_LAUNCHER_PREFS_NAME.xml",
+        )
+        if (!prefsFile.exists()) return@runCatching null
+        context.getSharedPreferences(TWA_LAUNCHER_PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(TWA_PROVIDER_PACKAGE_KEY, null)
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() }
+    }.getOrNull()
+
     fun shouldPromptLegacyMigration(
         firstInstallTime: Long,
         lastUpdateTime: Long,
@@ -167,8 +194,7 @@ object LegacyTwaDetector {
         val hasLegacyTwaPrefs = runCatching {
             val prefsDir = File(context.applicationInfo.dataDir, "shared_prefs")
             prefsDir.exists() && prefsDir.listFiles()?.any { f ->
-                val lower = f.name.lowercase()
-                lower.contains("androidbrowserhelper") || lower.contains("twa")
+                isLegacyTwaPrefFileName(f.name)
             } == true
         }.getOrDefault(false)
 

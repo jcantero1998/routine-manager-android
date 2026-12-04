@@ -41,10 +41,24 @@ fun launchAuthCustomTab(context: Context, url: String) {
     }
 }
 
-fun launchWebBridgeCustomTab(context: Context, url: String) {
+private val CHROME_FALLBACK_PACKAGES = listOf(
+    "com.android.chrome",
+    "com.chrome.beta",
+    "com.chrome.dev",
+)
+
+fun launchWebBridgeCustomTab(
+    context: Context,
+    url: String,
+    preferredPackage: String? = null,
+) {
     val uri = Uri.parse(url)
     runCatching {
-        val customTabsPackage = CustomTabsClient.getPackageName(context, null)
+        val customTabsPackage = preferredPackage
+            ?.takeIf { it.isNotBlank() }
+            ?.let { CustomTabsClient.getPackageName(context, listOf(it), true) }
+            ?: CustomTabsClient.getPackageName(context, CHROME_FALLBACK_PACKAGES, false)
+            ?: CustomTabsClient.getPackageName(context, null)
         val customTabsIntent = CustomTabsIntent.Builder()
             .setShowTitle(true)
             .build()
