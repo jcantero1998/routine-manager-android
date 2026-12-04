@@ -35,6 +35,21 @@ Se generan 8 vistas panorámicas adaptadas a tablet (interfaz maestro-detalle, p
 | `tablet/07_coaching_sync.png` | `1920 × 1080` | PNG 24-bit RGB | Portal entrenador-atleta en 2 paneles con adherencia e informe exportable |
 | `tablet/08_themes_offline.png` | `1920 × 1080` | PNG 24-bit RGB | Comparativa de temas oscuro/claro, 5 paletas, modo 100% offline y backups |
 
+### Ordenador / Versión Web (`es/desktop/` y `en/desktop/`)
+
+Se generan 8 vistas panorámicas de escritorio fieles a la versión web PWA ([`gym-setcounter.netlify.app`](https://gym-setcounter.netlify.app/)), aptas tanto para la sección **Chromebook / Ordenador** de Google Play Console (arrastrando desde el ZIP descargado, ya que la Play Publisher API v3 no expone endpoint para Chromebook/Desktop) como para el `manifest.webmanifest` y README de la web:
+
+| Archivo | Resolución | Formato | Contenido |
+|---|---|---|---|
+| `desktop/01_dashboard_web.png` | `1920 × 1080` | PNG 24-bit RGB | Inicio web (`/dashboard`) con banner degradado Vibrant, rutina del día y resumen mensual |
+| `desktop/02_active_workout.png` | `1920 × 1080` | PNG 24-bit RGB | Entreno activo (`/workout/active`) con barra lateral de ejercicios, KG/REPS y descanso |
+| `desktop/03_routines_templates.png` | `1920 × 1080` | PNG 24-bit RGB | Plantillas de inicio (`/routines/templates`) y progresión de mesociclo semana a semana |
+| `desktop/04_progress_analytics.png` | `1920 × 1080` | PNG 24-bit RGB | Analítica `/history` a pantalla completa: KPIs, mapa de calor, 1RM y foco sub-muscular |
+| `desktop/05_timer_tools.png` | `1920 × 1080` | PNG 24-bit RGB | Pestañas Cronómetro/Cuenta atrás/Tabata y calculadora olímpica de discos lado a lado |
+| `desktop/06_ai_assistant.png` | `1920 × 1080` | PNG 24-bit RGB | Asistente IA web (`/assistant`) con Gemini, 55 herramientas locales y propuestas en vivo |
+| `desktop/07_coaching_sync.png` | `1920 × 1080` | PNG 24-bit RGB | Portal entrenador-atleta (`/coach`) con sync Web ↔ Android e informes PDF/PNG |
+| `desktop/08_themes_pwa.png` | `1920 × 1080` | PNG 24-bit RGB | Comparativa modo Oscuro/Claro, 5 paletas web (`Vibrant Fitness`), OLED y backup JSON/CSV/ICS |
+
 ## Subida automática bajo demanda (GitHub Actions)
 
 El workflow [`.github/workflows/play-store-graphics.yml`](../../.github/workflows/play-store-graphics.yml) se ejecuta **únicamente de forma manual** (`workflow_dispatch`):
@@ -55,14 +70,15 @@ También puedes lanzarlo por CLI:
 gh workflow run play-store-graphics.yml --ref main
 ```
 
-Además, cada ejecución adjunta las 34 imágenes generadas (18 móvil/función + 16 tablet) como artefacto descargable (`play-store-graphics`) durante 14 días.
+Además, cada ejecución adjunta las 50 imágenes generadas (18 móvil/función + 16 tablet + 16 ordenador/web) como artefacto descargable (`play-store-graphics`) durante 14 días.
 
 ## Generación local (opcional)
 
 Requiere Python 3 (`pillow`, `playwright`), Chromium/Chrome y las fuentes `Inter Variable` + `Space Grotesk`:
 
 ```bash
-python3 scripts/generate-play-store-assets.py
+python3 scripts/generate-play-store-assets.py              # genera los 50 PNG
+python3 scripts/generate-play-store-assets.py --only desktop
 ```
 
 Para subir manualmente desde local usando tu Service Account:

@@ -1,16 +1,19 @@
 #!/usr/bin/env python3
-"""Generate Play Store visual assets (8 phone screenshots + feature graphic) for Routine Manager.
+"""Generate Play Store & Web Desktop visual assets (phone, tablet, desktop, feature graphic) for Routine Manager.
 
-Uses Warm Monolith Dark Mode + Vibrant Orange (ThemeColor.VIBRANT) tokens from:
-  app/src/main/java/com/forge/workout/ui/theme/Color.kt
+Uses Warm Monolith Dark Mode + Vibrant Orange tokens aligned with:
+  - Android: app/src/main/java/com/forge/workout/ui/theme/Color.kt
+  - Web PWA: https://gym-setcounter.netlify.app/ (Routine Manager / SetCounter)
 
-Outputs strict 24-bit RGB PNGs (no alpha channel) compliant with Google Play Console:
-  store-assets/play-store/es/01_active_workout.png .. 08_themes_offline.png, feature_graphic.png
-  store-assets/play-store/en/01_active_workout.png .. 08_themes_offline.png, feature_graphic.png
+Outputs strict 24-bit RGB PNGs (no alpha channel):
+  store-assets/play-store/{es,en}/01_active_workout.png .. 08_themes_offline.png, feature_graphic.png
+  store-assets/play-store/{es,en}/tablet/01_active_workout.png .. 08_themes_offline.png
+  store-assets/play-store/{es,en}/desktop/01_dashboard_web.png .. 08_themes_pwa.png
 """
 
 from __future__ import annotations
 
+import argparse
 import base64
 import html
 import io
@@ -111,6 +114,9 @@ def svg_icon(name: str, size: int = 24, color: str = "currentColor", stroke: flo
         "link": f'<svg width="{size}" height="{size}" viewBox="0 0 24 24" fill="none" stroke="{color}" stroke-width="{stroke}" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>',
         "mail": f'<svg width="{size}" height="{size}" viewBox="0 0 24 24" fill="none" stroke="{color}" stroke-width="{stroke}" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>',
         "refresh": f'<svg width="{size}" height="{size}" viewBox="0 0 24 24" fill="none" stroke="{color}" stroke-width="{stroke}" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>',
+        "list": f'<svg width="{size}" height="{size}" viewBox="0 0 24 24" fill="none" stroke="{color}" stroke-width="{stroke}" stroke-linecap="round" stroke-linejoin="round"><line x1="8" x2="21" y1="6" y2="6"/><line x1="8" x2="21" y1="12" y2="12"/><line x1="8" x2="21" y1="18" y2="18"/><line x1="3" x2="3.01" y1="6" y2="6"/><line x1="3" x2="3.01" y1="12" y2="12"/><line x1="3" x2="3.01" y1="18" y2="18"/></svg>',
+        "monitor": f'<svg width="{size}" height="{size}" viewBox="0 0 24 24" fill="none" stroke="{color}" stroke-width="{stroke}" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></svg>',
+        "download": f'<svg width="{size}" height="{size}" viewBox="0 0 24 24" fill="none" stroke="{color}" stroke-width="{stroke}" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>',
     }
     return icons[name]
 
@@ -3367,8 +3373,1637 @@ TABLET_SLIDES: list[tuple[str, Callable[[str, str], str], int, int]] = [
 ]
 
 
+# ==============================================================================
+# Desktop / Web PWA (1920x1080) — Inspired by https://gym-setcounter.netlify.app/
+# ==============================================================================
+
+DESKTOP_CSS = TABLET_CSS + """
+.d-left {
+  position: relative;
+  z-index: 30;
+  width: 590px;
+  flex-shrink: 0;
+  padding: 52px 16px 52px 64px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.d-headline {
+  margin-top: 20px;
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 60px;
+  font-weight: 700;
+  line-height: 1.06;
+  letter-spacing: -0.038em;
+  color: #F5F4F0;
+}
+.d-subtitle {
+  margin-top: 16px;
+  font-size: 22px;
+  font-weight: 450;
+  line-height: 1.38;
+  color: #A8A59E;
+  max-width: 500px;
+}
+.d-right {
+  position: relative;
+  z-index: 20;
+  flex: 1;
+  padding: 36px 50px 36px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.laptop-wrap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  z-index: 22;
+}
+.laptop-lid {
+  position: relative;
+  width: 1152px;
+  height: 742px;
+  padding: 11px 11px 14px 11px;
+  border-radius: 26px 26px 10px 10px;
+  background: linear-gradient(148deg, #4B443E 0%, #23201E 28%, #141312 68%, #342B24 100%);
+  box-shadow:
+    0 36px 86px rgba(0, 0, 0, 0.86),
+    0 0 82px rgba(251, 146, 60, 0.16),
+    inset 0 1.5px 1.5px rgba(255, 224, 198, 0.24),
+    inset 0 -1px 2px rgba(251, 146, 60, 0.12);
+  display: flex;
+  flex-direction: column;
+}
+.laptop-cam {
+  position: absolute;
+  top: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #070707;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.10);
+  z-index: 40;
+}
+.laptop-screen {
+  width: 100%;
+  height: 100%;
+  border-radius: 16px 16px 5px 5px;
+  overflow: hidden;
+  background: #14110F;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid #2A2521;
+}
+.laptop-screen.light {
+  background: #FAF8F5;
+  color: #1A1614;
+  border-color: #DCD6CD;
+}
+.laptop-base {
+  width: 1228px;
+  height: 20px;
+  margin-top: -2px;
+  border-radius: 3px 3px 16px 16px;
+  background: linear-gradient(180deg, #524B44 0%, #2E2A26 52%, #171514 100%);
+  box-shadow:
+    0 24px 56px rgba(0, 0, 0, 0.90),
+    inset 0 1px 0 rgba(255, 232, 210, 0.25);
+  position: relative;
+}
+.laptop-notch {
+  width: 156px;
+  height: 7px;
+  border-radius: 0 0 8px 8px;
+  background: #1A1715;
+  margin: 0 auto;
+  box-shadow: inset 0 -1px 1px rgba(255, 255, 255, 0.08);
+}
+
+/* Desktop Floating Window (used for Slide 08 Light vs Dark comparison) */
+.desktop-win {
+  width: 1136px;
+  height: 740px;
+  border-radius: 18px;
+  overflow: hidden;
+  background: #14110F;
+  border: 1.5px solid #352E28;
+  box-shadow:
+    0 42px 96px rgba(0, 0, 0, 0.88),
+    0 0 72px rgba(251, 146, 60, 0.14);
+  display: flex;
+  flex-direction: column;
+}
+.desktop-win.light {
+  background: #FAF8F5;
+  color: #1A1614;
+  border-color: #CFC8BE;
+  box-shadow: 0 36px 78px rgba(0, 0, 0, 0.72);
+}
+
+/* Browser Chrome */
+.browser-bar {
+  height: 36px;
+  padding: 0 16px;
+  background: #1A1614;
+  border-bottom: 1px solid #28231F;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+}
+.light .browser-bar {
+  background: #EFECE6;
+  border-bottom-color: #DED8CE;
+}
+.traffic-dots {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 110px;
+}
+.t-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+}
+.url-pill {
+  height: 24px;
+  padding: 0 16px;
+  border-radius: 99px;
+  background: #110E0D;
+  border: 1px solid #2E2823;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #A8A59E;
+}
+.light .url-pill {
+  background: #FFFFFF;
+  border-color: #DCD6CD;
+  color: #5C564F;
+}
+.pwa-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 99px;
+  background: rgba(251, 146, 60, 0.12);
+  border: 1px solid rgba(251, 146, 60, 0.30);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #FDBA74;
+}
+.light .pwa-pill {
+  background: rgba(194, 65, 12, 0.10);
+  border-color: rgba(194, 65, 12, 0.25);
+  color: #C2410C;
+}
+
+/* Real SetCounter / Routine Manager Web App Shell */
+.web-shell {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: #14110F;
+}
+.light .web-shell {
+  background: #FAF8F5;
+}
+.web-topbar {
+  height: 50px;
+  padding: 0 22px 0 16px;
+  border-bottom: 1px solid #24201D;
+  background: #171412;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+}
+.light .web-topbar {
+  background: #FAF8F5;
+  border-bottom-color: #E7E1D8;
+}
+.web-brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+.web-brand-badge {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #F5F4F0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+}
+.web-brand-name {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: #F5F4F0;
+}
+.light .web-brand-name {
+  color: #1A1614;
+}
+.web-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.web-rail {
+  width: 66px;
+  flex-shrink: 0;
+  border-right: 1px solid #24201D;
+  background: #171411;
+  padding: 14px 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+}
+.light .web-rail {
+  background: #F4EFE8;
+  border-right-color: #E7E1D8;
+}
+.web-rail-top, .web-rail-bottom {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+.web-rail-btn {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+.web-rail-btn.active {
+  background: #B8430A;
+  box-shadow: 0 0 18px rgba(251, 146, 60, 0.35);
+}
+.light .web-rail-btn.active {
+  background: #C2410C;
+}
+.web-rail-center {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #F5F4F0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+}
+.web-rail-center.active {
+  background: linear-gradient(135deg, #FB923C, #EA580C);
+  box-shadow: 0 0 20px rgba(251, 146, 60, 0.45);
+}
+.web-rail-dot {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #34D399;
+  border: 2px solid #171411;
+}
+.web-main {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.web-breadcrumb {
+  padding: 10px 26px 0 26px;
+  font-size: 12.5px;
+  color: #8A857E;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-shrink: 0;
+}
+.web-hero-banner {
+  position: relative;
+  border-radius: 20px;
+  padding: 22px 28px;
+  overflow: hidden;
+  background: linear-gradient(108deg, #913810 0%, #6D232A 48%, #5E1855 100%);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 224, 198, 0.16);
+}
+"""
+
+
+DESKTOP_COPY = {
+    "es": {
+        "pwa_chip": "PWA instalable",
+        "s1": {
+            "eyebrow": "VERSIÓN WEB ESCRITORIO",
+            "headline": 'Tu gimnasio,<br><span class="hl">también en PC</span>',
+            "sub": "Mismo diseño Warm Monolith en Chrome, Edge o PWA instalada, sincronizado al instante con tu móvil.",
+            "card1_k": "WEB PWA OFFLINE",
+            "card1_v": "gym-setcounter.netlify.app",
+            "card1_s": "Instalable en Windows, macOS y Linux",
+            "card2_t": "Sync en vivo Android ↔ Navegador",
+            "date": "VIERNES, 4 DE DICIEMBRE",
+            "greeting": "Buenas tardes",
+            "greeting_sub": "Listo para entrenar · Bloques y sync al día",
+            "new_routine": "+ Nueva rutina",
+            "synced": "En línea · Sync OK",
+            "sched_hdr": "PROGRAMADO PARA HOY",
+            "month_hdr": "ESTE MES",
+            "month_chips": [("18", "sesiones"), ("194,6 t", "volumen"), ("7", "RPs")],
+            "streak_hdr": "RACHA SEMANAL",
+            "days": ["L", "M", "X", "J", "V", "S", "D"],
+            "last_hdr": "ÚLTIMA SESIÓN",
+            "last_val": "Pierna A · 52 min · 14.280 kg",
+            "block_hdr": "MESOCICLO ACTIVO",
+            "block_val": "Semana 4 de 6 · +2,5 kg hoy",
+        },
+        "s2": {
+            "eyebrow": "ENTRENO EN DESKTOP",
+            "headline": 'Registra tus series<br><span class="hl">a pantalla completa</span>',
+            "sub": "Panel lateral con toda tu sesión, controles rápidos de peso/reps y descanso automático.",
+            "finish_web": "Finalizar entreno",
+        },
+        "s3": {
+            "eyebrow": "RUTINAS Y MESOCICLOS",
+            "headline": 'Plantillas pro y<br><span class="hl">progresión real</span>',
+            "sub": "Elige split preconfigurado o crea bloques de hipertrofia con sobrecarga y descargas automáticas.",
+            "breadcrumb": "Inicio  ›  Rutinas  ›  Plantillas",
+            "block_title": "Fuerza e Hipertrofia",
+            "block_badge": "Semana 4 / 6 · +2,5 kg sobrecarga",
+            "tpl_hdr": "PLANTILLAS DE INICIO",
+            "tpls": [
+                ("Full Body · 3 días", "Principiante", "3 sesiones/sem · Compuestos", False),
+                ("Fuerza 5×5", "Intermedio", "Sentadilla, Banca, Peso muerto", False),
+                ("Torso / Pierna · 4 días", "ACTIVA · +2,5 kg", "En curso · Semana 4", True),
+                ("Split Arnold · 5 días", "Avanzado", "Alto volumen · Frecuencia 2", False),
+                ("Push / Pull / Legs · 6d", "Avanzado", "Empuje, Tracción, Pierna", False),
+                ("+ Sesión libre / Propia", "Acceso rápido", "Diseña desde cero hoy", False),
+            ],
+            "card1_t": "Superseries A1↔A2 y L/R",
+            "card1_s": "Mismo motor de mesociclos que Android",
+        },
+        "s4": {
+            "eyebrow": "HISTÓRICO Y ANALÍTICA",
+            "headline": 'Toda tu evolución<br><span class="hl">en gran formato</span>',
+            "sub": "Mapa mensual de constancia, curva 1RM estimado y volumen por sub-músculo en un vistazo.",
+            "breadcrumb": "Inicio  ›  Histórico y Progreso",
+            "kpis": [
+                ("SESIONES", "148", "#F5F4F0"),
+                ("RACHA", "18d", "#FB923C"),
+                ("VOLUMEN MES", "194,6 t", "#F5F4F0"),
+                ("1RM PRESS BANCA", "108,5 kg", "#34D399"),
+            ],
+        },
+        "s5": {
+            "eyebrow": "TEMPORIZADOR Y BARRA",
+            "headline": 'Tabata, cuenta atrás<br><span class="hl">y discos al segundo</span>',
+            "sub": "Cronómetro, intervalos programables y calculadora visual olímpica juntos en tu pantalla.",
+            "tabs": ["Cronómetro", "Cuenta atrás", "Tabata"],
+            "presets": ["30s", "60s", "90s", "120s", "180s"],
+            "card_t": "Audio y alertas visuales en navegador",
+            "card_s": "Presets 30s–180s · Trabajo 20s / Descanso 10s",
+        },
+        "s6": {
+            "eyebrow": "ASISTENTE IA EN WEB",
+            "headline": 'Diseña rutinas con<br><span class="hl">IA desde el teclado</span>',
+            "sub": "Gemini conectado a tu historial con 55 herramientas locales: analiza récords y crea rutinas al instante.",
+            "breadcrumb": "Inicio  ›  Asistente IA",
+            "new_chat": "+ Nueva conversación",
+            "chat_hist": "Historial",
+            "chips": ["Calcula mi 1RM", "Crea rutina 4 días", "Resumen últimas 3 sesiones"],
+        },
+        "s7": {
+            "eyebrow": "COACHING Y SINCRONIZACIÓN",
+            "headline": 'Tu portal de<br><span class="hl">entrenador en PC</span>',
+            "sub": "Gestiona atletas cómodamente en monitor grande, añade notas privadas y exporta informes PDF/PNG.",
+            "breadcrumb": "Inicio  ›  Portal de Entrenador",
+            "export_pdf": "Exportar PDF",
+            "export_png": "Imagen PNG",
+        },
+        "s8": {
+            "eyebrow": "TEMAS, OFFLINE Y BACKUP",
+            "headline": 'Modo oscuro, claro<br><span class="hl">y 100% tuya</span>',
+            "sub": "5 paletas de color, atenuación OLED, soporte offline como PWA y copia completa en JSON, CSV e ICS.",
+            "breadcrumb": "Inicio  ›  Ajustes  ›  Apariencia",
+            "mode_hdr": "MODO VISUAL",
+            "modes": [("Sistema", False), ("Claro", False), ("Oscuro", True)],
+            "themes_hdr": "COLOR DEL TEMA",
+            "themes": [
+                ("Vibrant Fitness", "#FB923C", "#7C2D56", True),
+                ("Azure Blue", "#3B82F6", "#1D4ED8", False),
+                ("Cyan & Orange", "#06B6D4", "#F97316", False),
+                ("Magenta & Violet", "#D946EF", "#8B5CF6", False),
+                ("Rose & Red", "#FB7185", "#E11D48", False),
+            ],
+            "oled_lbl": "Atenuar pantalla por inactividad (OLED)",
+            "export_lbl": "Copia de seguridad y exportación · JSON · CSV · ICS",
+            "light_greet": "Buenos días",
+            "light_sub": "Vista previa Modo Claro · Routine Manager Web",
+        },
+    },
+    "en": {
+        "pwa_chip": "Installable PWA",
+        "s1": {
+            "eyebrow": "DESKTOP WEB APP",
+            "headline": 'Your gym tracker,<br><span class="hl">now on desktop</span>',
+            "sub": "The same Warm Monolith workspace in Chrome, Edge, or as an installed PWA — synced live with mobile.",
+            "card1_k": "OFFLINE WEB PWA",
+            "card1_v": "gym-setcounter.netlify.app",
+            "card1_s": "Installable on Windows, macOS & Linux",
+            "card2_t": "Live Android ↔ Browser Sync",
+            "date": "FRIDAY, DECEMBER 4",
+            "greeting": "Good afternoon",
+            "greeting_sub": "Ready to train · Blocks & cloud sync up to date",
+            "new_routine": "+ New routine",
+            "synced": "Online · Sync OK",
+            "sched_hdr": "SCHEDULED FOR TODAY",
+            "month_hdr": "THIS MONTH",
+            "month_chips": [("18", "workouts"), ("194.6 t", "volume"), ("7", "PRs")],
+            "streak_hdr": "WEEKLY STREAK",
+            "days": ["M", "T", "W", "T", "F", "S", "S"],
+            "last_hdr": "LAST SESSION",
+            "last_val": "Lower A · 52 min · 14,280 kg",
+            "block_hdr": "ACTIVE MESOCYCLE",
+            "block_val": "Week 4 of 6 · +2.5 kg today",
+        },
+        "s2": {
+            "eyebrow": "DESKTOP WORKOUT",
+            "headline": 'Log sets faster<br><span class="hl">on a full screen</span>',
+            "sub": "Split-pane exercise list, crisp weight/rep steppers, and live automatic rest countdown.",
+            "finish_web": "Finish Workout",
+        },
+        "s3": {
+            "eyebrow": "ROUTINES & MESOCYCLES",
+            "headline": 'Pro templates &<br><span class="hl">structured blocks</span>',
+            "sub": "Pick ready-made splits or build progressive hypertrophy mesocycles with auto overload and deloads.",
+            "breadcrumb": "Home  ›  Routines  ›  Templates",
+            "block_title": "Strength & Hypertrophy",
+            "block_badge": "Week 4 / 6 · +2.5 kg overload",
+            "tpl_hdr": "STARTER TEMPLATES",
+            "tpls": [
+                ("Full Body · 3 days", "Beginner", "3 sessions/wk · Compounds", False),
+                ("Strength 5×5", "Intermediate", "Squat, Bench, Deadlift", False),
+                ("Upper / Lower · 4 days", "ACTIVE · +2.5 kg", "In progress · Week 4", True),
+                ("Arnold Split · 5 days", "Advanced", "High volume · 2× freq", False),
+                ("Push / Pull / Legs · 6d", "Advanced", "Push, Pull, Legs split", False),
+                ("+ Free / Custom session", "Quick start", "Build from scratch today", False),
+            ],
+            "card1_t": "A1↔A2 Supersets & L/R splits",
+            "card1_s": "Same progression engine as Android",
+        },
+        "s4": {
+            "eyebrow": "HISTORY & ANALYTICS",
+            "headline": 'All your progress<br><span class="hl">at full widescreen</span>',
+            "sub": "Monthly consistency heatmap, estimated 1RM curve, and sub-muscle volume in one crisp view.",
+            "breadcrumb": "Home  ›  History & Progress",
+            "kpis": [
+                ("WORKOUTS", "148", "#F5F4F0"),
+                ("STREAK", "18d", "#FB923C"),
+                ("MONTHLY VOL.", "194.6 t", "#F5F4F0"),
+                ("BENCH EST. 1RM", "108.5 kg", "#34D399"),
+            ],
+        },
+        "s5": {
+            "eyebrow": "TIMERS & PLATE MATH",
+            "headline": 'Tabata, countdowns<br><span class="hl">& plate math side-by-side</span>',
+            "sub": "Stopwatch, interval timers, and visual Olympic barbell loader side-by-side on desktop.",
+            "tabs": ["Stopwatch", "Countdown", "Tabata"],
+            "presets": ["30s", "60s", "90s", "120s", "180s"],
+            "card_t": "Visual & audio cues in browser",
+            "card_s": "30s–180s presets · Work 20s / Rest 10s",
+        },
+        "s6": {
+            "eyebrow": "WEB AI ASSISTANT",
+            "headline": 'Plan routines with<br><span class="hl">AI at your keyboard</span>',
+            "sub": "Gemini connected to your workout history via 55 local tools — analyze PRs and build splits fast.",
+            "breadcrumb": "Home  ›  AI Assistant",
+            "new_chat": "+ New conversation",
+            "chat_hist": "History",
+            "chips": ["Calculate my 1RM", "Build 4-day split", "Last 3 workouts summary"],
+        },
+        "s7": {
+            "eyebrow": "COACHING & SYNC",
+            "headline": 'Your full-screen<br><span class="hl">coach workspace</span>',
+            "sub": "Manage athletes effortlessly on desktop, keep private coaching notes, and export PDF/PNG reports.",
+            "breadcrumb": "Home  ›  Coach Portal",
+            "export_pdf": "Export PDF",
+            "export_png": "Export PNG",
+        },
+        "s8": {
+            "eyebrow": "THEMES, OFFLINE & EXPORT",
+            "headline": 'Dark, Light &<br><span class="hl">100% yours on web</span>',
+            "sub": "5 signature color palettes, OLED dimming, offline PWA caching, and JSON, CSV & ICS exports.",
+            "breadcrumb": "Home  ›  Settings  ›  Appearance",
+            "mode_hdr": "APPEARANCE",
+            "modes": [("System", False), ("Light", False), ("Dark", True)],
+            "themes_hdr": "THEME PALETTE",
+            "themes": [
+                ("Vibrant Fitness", "#FB923C", "#7C2D56", True),
+                ("Azure Blue", "#3B82F6", "#1D4ED8", False),
+                ("Cyan & Orange", "#06B6D4", "#F97316", False),
+                ("Magenta & Violet", "#D946EF", "#8B5CF6", False),
+                ("Rose & Red", "#FB7185", "#E11D48", False),
+            ],
+            "oled_lbl": "Dim screen when idle (OLED)",
+            "export_lbl": "Backups & data portability · JSON · CSV · ICS",
+            "light_greet": "Good morning",
+            "light_sub": "Light Mode Preview · Routine Manager Web",
+        },
+    },
+}
+
+
+def desktop_window_html(
+    content_html: str,
+    icon_dark: str,
+    icon_chalk: str,
+    active_nav: str,
+    lang: str,
+    url_path: str = "",
+    topbar_right_html: str = "",
+    breadcrumb: str = "",
+    light: bool = False,
+    active_workout_dot: bool = False,
+) -> str:
+    dc = DESKTOP_COPY[lang]
+    ink = "#1A1614" if light else "#F5F4F0"
+    muted = "#6E675E" if light else "#93908A"
+
+    top_nav = [
+        ("dashboard", "home"),
+        ("exercises", "list"),
+        ("routines", "center"),
+        ("timer", "timer"),
+        ("history", "history"),
+    ]
+    top_btns = []
+    for key, ico in top_nav:
+        if ico == "center":
+            cls = "web-rail-center active" if active_nav == "routines" else "web-rail-center"
+            img_src = icon_dark
+            dot_html = '<span class="web-rail-dot"></span>' if active_workout_dot else ""
+            top_btns.append(
+                f'<div class="{cls}"><img src="{img_src}" style="width:22px;height:22px;object-fit:contain;" />{dot_html}</div>'
+            )
+        else:
+            is_act = active_nav == key
+            cls = "web-rail-btn active" if is_act else "web-rail-btn"
+            c = "#F5F4F0" if is_act else muted
+            top_btns.append(f'<div class="{cls}">{svg_icon(ico, 20, c, 2.0)}</div>')
+
+    bot_btns = []
+    for key, ico in [("assistant", "spark"), ("settings", "settings")]:
+        is_act = active_nav == key
+        cls = "web-rail-btn active" if is_act else "web-rail-btn"
+        c = "#F5F4F0" if is_act else muted
+        bot_btns.append(f'<div class="{cls}">{svg_icon(ico, 20, c, 2.0)}</div>')
+
+    bc_html = (
+        f'<div class="web-breadcrumb" style="color:{muted};">{html.escape(breadcrumb)}</div>'
+        if breadcrumb
+        else ""
+    )
+    url_str = f"gym-setcounter.netlify.app{url_path}"
+    return f"""
+    <div class="browser-bar">
+      <div class="traffic-dots">
+        <span class="t-dot" style="background:#FF5F56;"></span>
+        <span class="t-dot" style="background:#FFBD2E;"></span>
+        <span class="t-dot" style="background:#27C93F;"></span>
+      </div>
+      <div class="url-pill">
+        {svg_icon("lock", 12, "#34D399", 2.2)}
+        <span>{html.escape(url_str)}</span>
+      </div>
+      <div style="width:140px; display:flex; justify-content:flex-end;">
+        <span class="pwa-pill">{svg_icon("download", 11, "currentColor", 2.3)}{html.escape(dc["pwa_chip"])}</span>
+      </div>
+    </div>
+
+    <div class="web-shell">
+      <header class="web-topbar">
+        <div class="web-brand">
+          <div class="web-brand-badge">
+            <img src="{icon_dark}" style="width:18px; height:18px; object-fit:contain;" />
+          </div>
+          <span class="web-brand-name">Routine Manager</span>
+        </div>
+        <div style="display:flex; align-items:center; gap:10px;">
+          {topbar_right_html}
+        </div>
+      </header>
+
+      <div class="web-body">
+        <nav class="web-rail">
+          <div class="web-rail-top">{"".join(top_btns)}</div>
+          <div class="web-rail-bottom">
+            <div style="width:28px; height:1px; background:{'#E2DCD3' if light else '#28231F'}; margin-bottom:2px;"></div>
+            {"".join(bot_btns)}
+          </div>
+        </nav>
+        <div class="web-main">
+          {bc_html}
+          {content_html}
+        </div>
+      </div>
+    </div>
+    """
+
+
+def laptop_mockup_html(window_inner_html: str, light: bool = False, style: str = "") -> str:
+    scr_cls = "laptop-screen light" if light else "laptop-screen"
+    return f"""
+    <div class="laptop-wrap" style="{style}">
+      <div class="laptop-lid">
+        <div class="laptop-cam"></div>
+        <div class="{scr_cls}">
+          {window_inner_html}
+        </div>
+      </div>
+      <div class="laptop-base">
+        <div class="laptop-notch"></div>
+      </div>
+    </div>
+    """
+
+
+def wrap_desktop_html(
+    eyebrow: str,
+    headline_html: str,
+    subtitle: str,
+    left_cards_html: str,
+    right_stage_html: str,
+    variant: int = 1,
+) -> str:
+    return f"""<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8" />
+<style>{DESKTOP_CSS}</style>
+</head>
+<body>
+  <div class="t-canvas">
+    <div class="t-bg-grid"></div>
+    <div class="bg-glow-1" style="right:-100px; top:-160px; width:1060px; height:1060px;"></div>
+    <div class="bg-glow-2" style="left:140px; bottom:-240px; width:800px; height:800px;"></div>
+    {tablet_ribbon_svg(variant)}
+    <svg class="noise-overlay" viewBox="0 0 1920 1080">
+      <filter id="dn"><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="3" stitchTiles="stitch"/></filter>
+      <rect width="1920" height="1080" filter="url(#dn)"/>
+    </svg>
+
+    <aside class="d-left">
+      <div class="eyebrow-pill" style="align-self:flex-start;"><span class="eyebrow-dot"></span>{html.escape(eyebrow)}</div>
+      <h1 class="d-headline">{headline_html}</h1>
+      <p class="d-subtitle">{html.escape(subtitle)}</p>
+      {f'<div class="t-cards" style="margin-top:30px;">{left_cards_html}</div>' if left_cards_html else ''}
+    </aside>
+
+    <main class="d-right">
+      <div class="t-floor-glow" style="bottom:36px;"></div>
+      {right_stage_html}
+    </main>
+  </div>
+</body>
+</html>"""
+
+
+def d_slide_01_dashboard_web(lang: str, icon_chalk: str, icon_dark: str) -> str:
+    dc = DESKTOP_COPY[lang]["s1"]
+    t2 = COPY[lang]["s2"]
+
+    left_cards = f"""
+    <div class="t-glass" style="padding:16px 20px; display:flex; align-items:center; gap:14px;">
+      <div style="width:46px; height:46px; border-radius:13px; background:linear-gradient(135deg,#FB923C,#C2410C); display:flex; align-items:center; justify-content:center; flex-shrink:0;">
+        {svg_icon("monitor", 23, "#231002", 2.2)}
+      </div>
+      <div>
+        <div style="font-size:12px; font-weight:700; letter-spacing:0.10em; color:#FDBA74;">{dc['card1_k']}</div>
+        <div class="display" style="font-size:20px; font-weight:700; color:#F5F4F0; margin-top:2px;">{dc['card1_v']}</div>
+        <div style="font-size:13px; color:#93908A; margin-top:1px;">{dc['card1_s']}</div>
+      </div>
+    </div>
+    <div class="t-glass-subtle" style="padding:14px 18px; display:flex; align-items:center; gap:12px;">
+      <div style="width:10px; height:10px; border-radius:50%; background:#34D399; box-shadow:0 0 10px #34D399; flex-shrink:0;"></div>
+      <span style="font-size:15px; font-weight:600; color:#F5F4F0;">{dc['card2_t']}</span>
+    </div>
+    """
+
+    top_right = f"""
+    <div style="padding:6px 13px; border-radius:99px; background:#1C1917; border:1px solid #2E2823; font-size:13px; font-weight:600; color:#34D399; display:flex; align-items:center; gap:7px;">
+      {svg_icon("cloud_ok", 15, "#34D399", 2.1)}<span>{dc['synced']}</span>
+    </div>
+    <div style="padding:7px 15px; border-radius:99px; background:#FB923C; font-size:13px; font-weight:700; color:#231002;">{dc['new_routine']}</div>
+    """
+
+    day_pills = []
+    for idx, d in enumerate(dc["days"]):
+        if idx in (0, 1, 3):
+            bg = "#FB923C" if idx == 3 else "#2A1B11"
+            col = "#231002" if idx == 3 else "#FDBA74"
+            bd = "border:1.5px solid #FB923C;" if idx < 3 else ""
+        else:
+            bg, col, bd = "#1E1B18", "#78736C", "border:1px solid #292420;"
+        day_pills.append(
+            f'<div style="width:36px; height:36px; border-radius:50%; background:{bg}; color:{col}; {bd} display:flex; align-items:center; justify-content:center; font-size:13.5px; font-weight:700;">{d}</div>'
+        )
+
+    month_chips_html = []
+    for idx, (val, lbl) in enumerate(dc["month_chips"]):
+        ico = ("dumbbell", "chart", "trophy")[idx]
+        col = "#FDBA74" if idx < 2 else "#FACC15"
+        month_chips_html.append(f"""
+        <div style="background:#171412; border:1px solid #292420; border-radius:14px; padding:12px 14px; display:flex; align-items:center; gap:10px;">
+          {svg_icon(ico, 17, col, 2.0)}
+          <div>
+            <div class="display tnum" style="font-size:18px; font-weight:700; color:#F5F4F0; line-height:1.05;">{val}</div>
+            <div style="font-size:12px; color:#93908A; margin-top:2px;">{lbl}</div>
+          </div>
+        </div>
+        """)
+
+    main_html = f"""
+    <div style="padding:20px 26px; display:flex; flex-direction:column; gap:16px; flex:1; min-height:0;">
+      <!-- Signature SetCounter Gradient Greeting Hero Banner -->
+      <div class="web-hero-banner">
+        <div style="position:relative; z-index:2;">
+          <div style="font-size:12px; font-weight:650; letter-spacing:0.08em; color:rgba(255,235,220,0.82);">{dc['date']}</div>
+          <div class="display" style="font-size:34px; font-weight:700; color:#FFF7F2; margin-top:4px; line-height:1.1;">{dc['greeting']}</div>
+          <div style="font-size:14.5px; color:rgba(255,225,210,0.86); margin-top:5px;">{dc['greeting_sub']}</div>
+        </div>
+        <img src="{icon_chalk}" style="position:absolute; right:26px; top:50%; transform:translateY(-50%) rotate(-28deg); width:112px; height:112px; opacity:0.20; pointer-events:none;" />
+      </div>
+
+      <!-- 2-column web dashboard grid -->
+      <div style="display:grid; grid-template-columns:1.22fr 0.88fr; gap:16px; flex:1; min-height:0;">
+        <div style="display:flex; flex-direction:column; gap:14px;">
+          <!-- Scheduled today -->
+          <div style="background:#1B1815; border:1px solid rgba(251,146,60,0.28); border-radius:20px; padding:18px 22px; display:flex; flex-direction:column; justify-content:space-between; flex:1;">
+            <div>
+              <div style="display:flex; align-items:center; justify-content:space-between;">
+                <span style="font-size:11.5px; font-weight:700; letter-spacing:0.10em; color:#FDBA74;">{dc['sched_hdr']}</span>
+                <span style="padding:4px 10px; border-radius:99px; background:#351D0E; font-size:11.5px; font-weight:700; color:#FDBA74;">{t2['hero_badge']}</span>
+              </div>
+              <div class="display" style="font-size:27px; font-weight:700; color:#F5F4F0; margin-top:10px;">{t2['hero_title']}</div>
+              <div style="font-size:14px; color:#93908A; margin-top:4px;">{t2['hero_meta']}</div>
+              <div style="font-size:13px; color:#6E6A63; margin-top:4px;">{t2['hero_recency']}</div>
+            </div>
+            <div style="margin-top:14px; height:44px; border-radius:99px; background:#F5F4F0; color:#181412; display:flex; align-items:center; justify-content:center; gap:9px; font-size:15px; font-weight:700;">
+              {svg_icon("play", 15, "#181412")}<span>{t2['hero_cta']}</span>
+            </div>
+          </div>
+
+          <!-- This Month 3 stat chips (SetCounter pattern) -->
+          <div style="background:#1B1815; border:1px solid #2A2520; border-radius:20px; padding:16px 20px;">
+            <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:12px;">
+              <span style="font-size:12px; font-weight:700; letter-spacing:0.10em; color:#93908A;">{dc['month_hdr']}</span>
+              {svg_icon("chevron_right", 16, "#93908A")}
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px;">
+              {"".join(month_chips_html)}
+            </div>
+          </div>
+        </div>
+
+        <div style="display:flex; flex-direction:column; gap:14px;">
+          <!-- Weekly Streak -->
+          <div style="background:#1B1815; border:1px solid #2A2520; border-radius:20px; padding:16px 18px;">
+            <div style="font-size:11.5px; font-weight:700; letter-spacing:0.10em; color:#93908A; margin-bottom:12px;">{dc['streak_hdr']}</div>
+            <div style="display:flex; justify-content:space-between; gap:6px;">{"".join(day_pills)}</div>
+          </div>
+
+          <!-- Active Mesocycle -->
+          <div style="background:#1B1815; border:1px solid rgba(251,146,60,0.28); border-radius:20px; padding:16px 18px; flex:1; display:flex; flex-direction:column; justify-content:center;">
+            <div style="font-size:11.5px; font-weight:700; letter-spacing:0.10em; color:#FB923C;">{dc['block_hdr']}</div>
+            <div class="display" style="font-size:21px; font-weight:700; color:#F5F4F0; margin-top:5px;">{dc['block_val']}</div>
+            <div style="display:flex; gap:6px; margin-top:12px;">
+              <div style="flex:1; height:6px; border-radius:99px; background:#FB923C;"></div>
+              <div style="flex:1; height:6px; border-radius:99px; background:#FB923C;"></div>
+              <div style="flex:1; height:6px; border-radius:99px; background:#FB923C;"></div>
+              <div style="flex:1; height:6px; border-radius:99px; background:#FDBA74;"></div>
+              <div style="flex:1; height:6px; border-radius:99px; background:#2B2622;"></div>
+              <div style="flex:1; height:6px; border-radius:99px; background:#2B2622;"></div>
+            </div>
+          </div>
+
+          <!-- Last Session -->
+          <div style="background:#1B1815; border:1px solid #2A2520; border-radius:20px; padding:16px 18px;">
+            <div style="font-size:11.5px; font-weight:700; letter-spacing:0.10em; color:#93908A;">{dc['last_hdr']}</div>
+            <div class="tnum" style="font-size:15.5px; font-weight:650; color:#F5F4F0; margin-top:5px;">{dc['last_val']}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    """
+
+    win = desktop_window_html(
+        main_html,
+        icon_dark,
+        icon_chalk,
+        active_nav="dashboard",
+        lang=lang,
+        url_path="/dashboard",
+        topbar_right_html=top_right,
+    )
+    return wrap_desktop_html(dc["eyebrow"], dc["headline"], dc["sub"], left_cards, laptop_mockup_html(win), variant=1)
+
+
+def d_slide_02_active_workout(lang: str, icon_chalk: str, icon_dark: str) -> str:
+    dc = DESKTOP_COPY[lang]["s2"]
+    t = COPY[lang]["s1"]
+    te = TABLET_EXTRA[lang]
+    wt = "82,5" if lang == "es" else "82.5"
+
+    left_cards = f"""
+    <div class="t-glass" style="padding:16px 20px; display:flex; align-items:center; gap:14px;">
+      <div style="width:46px; height:46px; border-radius:13px; background:linear-gradient(135deg,#FB923C,#C2410C); display:flex; align-items:center; justify-content:center; flex-shrink:0;">
+        {svg_icon("trophy", 23, "#231002", 2.2)}
+      </div>
+      <div>
+        <div style="font-size:12px; font-weight:700; letter-spacing:0.10em; color:#FDBA74;">{t['pr_kicker']}</div>
+        <div style="display:flex; align-items:baseline; gap:10px; margin-top:2px;">
+          <span class="display tnum" style="font-size:23px; font-weight:700; color:#F5F4F0;">{t['pr_val']}</span>
+          <span class="tnum" style="font-size:14px; font-weight:650; color:#34D399;">{t['pr_delta']}</span>
+        </div>
+      </div>
+    </div>
+    <div class="t-glass-subtle" style="padding:14px 18px; display:flex; align-items:center; justify-content:space-between; gap:12px;">
+      <div style="display:flex; align-items:center; gap:11px;">
+        <div style="width:32px; height:32px; border-radius:9px; background:#351D0E; display:flex; align-items:center; justify-content:center;">
+          {svg_icon("bell", 17, "#FB923C", 2.2)}
+        </div>
+        <div>
+          <div style="font-size:14px; font-weight:650; color:#F5F4F0;">{t['notif_title']}</div>
+          <div style="font-size:13px; color:#93908A;">{t['notif_sub']}</div>
+        </div>
+      </div>
+      <span class="display tnum" style="font-size:21px; font-weight:700; color:#FB923C;">01:45</span>
+    </div>
+    """
+
+    top_right = f"""
+    <span class="tnum" style="font-size:16px; font-weight:700; color:#FDBA74; padding:5px 12px; border-radius:99px; background:#231811;">28:14</span>
+    <span style="padding:6px 14px; border-radius:99px; background:#FB923C; color:#231002; font-size:13.5px; font-weight:700;">{dc['finish_web']}</span>
+    {svg_icon("more_vert", 18, "#93908A")}
+    """
+
+    ex_rows = []
+    for idx, (ex_n, sets_lbl, active) in enumerate(te["ex_list"]):
+        bg = "#201B17" if active else "transparent"
+        border = "border:1px solid rgba(251,146,60,0.42);" if active else "border-bottom:1px solid #221E1A;"
+        num_bg = "#FB923C" if active else "#1E1A17"
+        num_col = "#231002" if active else "#93908A"
+        ex_rows.append(f"""
+        <div style="display:flex; align-items:center; gap:11px; padding:12px 14px; border-radius:14px; background:{bg}; {border}">
+          <div class="tnum" style="width:28px; height:28px; border-radius:50%; background:{num_bg}; color:{num_col}; display:flex; align-items:center; justify-content:center; font-size:13.5px; font-weight:800; flex-shrink:0;">{idx + 1}</div>
+          <div style="min-width:0;">
+            <div style="font-size:15px; font-weight:{'700' if active else '600'}; color:{'#F5F4F0' if active else '#D1CFC9'}; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{ex_n}</div>
+            <div class="tnum" style="font-size:12.5px; color:{'#FDBA74' if active else '#78736C'}; margin-top:2px;">{sets_lbl}</div>
+          </div>
+        </div>
+        """)
+
+    main_html = f"""
+    <div style="height:3px; background:#241F1B; width:100%; flex-shrink:0;">
+      <div style="height:100%; width:42%; background:linear-gradient(90deg, #FB923C, #FDBA74);"></div>
+    </div>
+    <div style="flex:1; min-height:0; display:grid; grid-template-columns:310px 1fr;">
+      <div style="border-right:1px solid #24201D; padding:18px 14px; display:flex; flex-direction:column; gap:8px;">
+        <div style="font-size:11.5px; font-weight:700; letter-spacing:0.10em; color:#78736C; padding:0 6px 6px 6px;">{te['exercises_hdr']}</div>
+        {"".join(ex_rows)}
+      </div>
+      <div style="padding:26px 32px 24px 32px; display:flex; flex-direction:column; justify-content:space-between;">
+        <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:14px;">
+          <div>
+            <div style="display:flex; align-items:center; gap:9px;">
+              <span class="display" style="font-size:32px; font-weight:700; color:#F5F4F0; letter-spacing:-0.02em;">{t['ex_name']}</span>
+              {svg_icon("info", 18, "#78736C")}
+            </div>
+            <div class="tnum" style="font-size:15px; color:#93908A; margin-top:5px;">{t['target']}</div>
+          </div>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span class="tnum" style="height:36px; padding:0 13px; border-radius:99px; background:#351D0E; border:1px solid rgba(251,146,60,0.28); color:#FDBA74; font-size:14px; font-weight:650; display:flex; align-items:center;">✓ 1</span>
+            <span class="tnum" style="height:36px; padding:0 13px; border-radius:99px; background:#351D0E; border:1px solid rgba(251,146,60,0.28); color:#FDBA74; font-size:14px; font-weight:650; display:flex; align-items:center;">✓ 2</span>
+            <span class="tnum" style="height:36px; padding:0 16px; border-radius:99px; background:#FB923C; color:#231002; font-size:14px; font-weight:700; display:flex; align-items:center;">{t['set_active']}</span>
+            <span class="tnum" style="height:36px; width:36px; border-radius:99px; background:#1E1A17; color:#93908A; font-size:14px; font-weight:600; display:flex; align-items:center; justify-content:center;">4</span>
+          </div>
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:20px; margin:8px 0;">
+          <div style="background:#1B1815; border:1px solid #2A2520; border-radius:20px; padding:20px 18px; display:flex; flex-direction:column; align-items:center;">
+            <div style="font-size:12px; font-weight:700; letter-spacing:0.12em; color:#78736C;">KG</div>
+            <div style="width:100%; display:flex; align-items:center; justify-content:space-between; margin-top:10px;">
+              <div style="width:46px; height:46px; border-radius:50%; background:#231F1B; display:flex; align-items:center; justify-content:center; font-size:24px;">−</div>
+              <span class="display tnum" style="font-size:52px; font-weight:700; color:#F5F4F0; line-height:1;">{wt}</span>
+              <div style="width:46px; height:46px; border-radius:50%; background:#231F1B; display:flex; align-items:center; justify-content:center; font-size:24px;">+</div>
+            </div>
+          </div>
+          <div style="background:#1B1815; border:1px solid #2A2520; border-radius:20px; padding:20px 18px; display:flex; flex-direction:column; align-items:center;">
+            <div style="font-size:12px; font-weight:700; letter-spacing:0.12em; color:#78736C;">REPS</div>
+            <div style="width:100%; display:flex; align-items:center; justify-content:space-between; margin-top:10px;">
+              <div style="width:46px; height:46px; border-radius:50%; background:#231F1B; display:flex; align-items:center; justify-content:center; font-size:24px;">−</div>
+              <span class="display tnum" style="font-size:52px; font-weight:700; color:#F5F4F0; line-height:1;">6</span>
+              <div style="width:46px; height:46px; border-radius:50%; background:#231F1B; display:flex; align-items:center; justify-content:center; font-size:24px;">+</div>
+            </div>
+          </div>
+        </div>
+
+        <div style="text-align:center; font-size:15px; color:#93908A;">
+          {t['last_time']} &middot; <span style="color:#FB923C; font-weight:650;">{t['plates']}</span> &middot; {t['rpe_notes']}
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1.25fr; gap:16px;">
+          <div style="background:#1B1815; border:1px solid #2B2520; border-radius:18px; padding:14px 20px; display:flex; flex-direction:column; justify-content:space-between;">
+            <div style="display:flex; align-items:center; justify-content:space-between;">
+              <div style="display:flex; align-items:center; gap:8px;">
+                {svg_icon("timer", 17, "#FB923C", 2.1)}
+                <span style="font-size:15px; font-weight:650; color:#FB923C;">{t['rest']}</span>
+              </div>
+              <span class="display tnum" style="font-size:27px; font-weight:700; color:#F5F4F0;">01:45</span>
+            </div>
+            <div style="height:4px; border-radius:99px; background:#2A241E; overflow:hidden; margin-top:8px;">
+              <div style="height:100%; width:64%; background:#FB923C; border-radius:99px;"></div>
+            </div>
+          </div>
+          <div style="background:#FB923C; color:#231002; border-radius:99px; display:flex; align-items:center; justify-content:center; gap:10px; font-size:19px; font-weight:700; box-shadow:0 8px 26px rgba(251,146,60,0.34);">
+            {svg_icon("check", 21, "#231002", 2.8)}
+            <span>{t['cta']}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    """
+
+    win = desktop_window_html(
+        main_html,
+        icon_dark,
+        icon_chalk,
+        active_nav="routines",
+        lang=lang,
+        url_path="/workout/active",
+        topbar_right_html=top_right,
+        active_workout_dot=True,
+    )
+    return wrap_desktop_html(dc["eyebrow"], dc["headline"], dc["sub"], left_cards, laptop_mockup_html(win), variant=2)
+
+
+def d_slide_03_routines_templates(lang: str, icon_chalk: str, icon_dark: str) -> str:
+    dc = DESKTOP_COPY[lang]["s3"]
+    t3 = COPY[lang]["s3"]
+
+    left_cards = f"""
+    <div class="t-glass" style="padding:16px 20px;">
+      <div style="font-size:12px; font-weight:700; letter-spacing:0.10em; color:#FDBA74;">{t3['ss_badge']}</div>
+      <div style="font-size:18px; font-weight:700; color:#F5F4F0; margin-top:4px;">{dc['card1_t']}</div>
+      <div style="font-size:13.5px; color:#93908A; margin-top:4px;">{dc['card1_s']}</div>
+    </div>
+    """
+
+    top_right = f"""
+    <span style="padding:6px 14px; border-radius:99px; background:#FB923C; color:#231002; font-size:13px; font-weight:700;">{DESKTOP_COPY[lang]['s1']['new_routine']}</span>
+    {svg_icon("more_vert", 18, "#93908A")}
+    """
+
+    bars = []
+    for idx, (wk, hp, col) in enumerate(zip(t3["ramp_weeks"], [28, 42, 56, 72, 86, 36], ["#351D0E", "#7C2D12", "#C2410C", "#FB923C", "#FDBA74", "#2B2622"])):
+        glow = "box-shadow:0 0 12px rgba(251,146,60,0.4);" if idx == 3 else ""
+        bars.append(f"""
+        <div style="display:flex; flex-direction:column; align-items:center; gap:3px; width:24px;">
+          <div style="width:20px; height:{hp // 2}px; border-radius:4px; background:{col}; {glow}"></div>
+          <span class="tnum" style="font-size:10.5px; color:{'#FDBA74' if idx == 3 else '#78736C'}; font-weight:700;">{wk}</span>
+        </div>
+        """)
+
+    cards_html = []
+    for title, badge, meta, active in dc["tpls"]:
+        bg = "#201914" if active else "#1B1815"
+        bd = "border:1.5px solid rgba(251,146,60,0.55);" if active else "border:1px solid #2A2520;"
+        b_bg = "#FB923C" if active else "#2A241E"
+        b_col = "#231002" if active else "#D1CFC9"
+        cards_html.append(f"""
+        <div style="background:{bg}; {bd} border-radius:18px; padding:16px 18px; display:flex; flex-direction:column; justify-content:space-between; gap:10px;">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+            <span style="padding:3px 9px; border-radius:99px; background:{b_bg}; color:{b_col}; font-size:11px; font-weight:700;">{badge}</span>
+            {svg_icon("chevron_right", 16, "#FB923C" if active else "#78736C")}
+          </div>
+          <div>
+            <div class="display" style="font-size:19px; font-weight:700; color:#F5F4F0;">{title}</div>
+            <div style="font-size:13px; color:#93908A; margin-top:4px;">{meta}</div>
+          </div>
+        </div>
+        """)
+
+    main_html = f"""
+    <div style="padding:14px 26px 22px 26px; display:flex; flex-direction:column; gap:16px; flex:1; min-height:0;">
+      <!-- Mesocycle Header Card -->
+      <div style="background:#1B1815; border:1px solid rgba(251,146,60,0.32); border-radius:20px; padding:16px 22px; display:flex; align-items:center; justify-content:space-between; gap:20px;">
+        <div>
+          <div style="font-size:11.5px; font-weight:700; letter-spacing:0.10em; color:#FB923C;">{t3['ramp_title']}</div>
+          <div class="display" style="font-size:25px; font-weight:700; color:#F5F4F0; margin-top:3px;">{dc['block_title']}</div>
+          <div style="font-size:13.5px; color:#FDBA74; margin-top:4px;">{dc['block_badge']} &middot; {t3['adh_val']}</div>
+        </div>
+        <div style="display:flex; align-items:flex-end; gap:8px; background:#14110F; border:1px solid #28231E; border-radius:14px; padding:10px 14px;">
+          {"".join(bars)}
+        </div>
+      </div>
+
+      <div style="font-size:12px; font-weight:700; letter-spacing:0.10em; color:#93908A;">{dc['tpl_hdr']}</div>
+
+      <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:14px; flex:1; min-height:0;">
+        {"".join(cards_html)}
+      </div>
+    </div>
+    """
+
+    win = desktop_window_html(
+        main_html,
+        icon_dark,
+        icon_chalk,
+        active_nav="routines",
+        lang=lang,
+        url_path="/routines/templates",
+        topbar_right_html=top_right,
+        breadcrumb=dc["breadcrumb"],
+    )
+    return wrap_desktop_html(dc["eyebrow"], dc["headline"], dc["sub"], left_cards, laptop_mockup_html(win), variant=3)
+
+
+def d_slide_04_progress_analytics(lang: str, icon_chalk: str, icon_dark: str) -> str:
+    dc = DESKTOP_COPY[lang]["s4"]
+    t = COPY[lang]["s4"]
+
+    left_cards = f"""
+    <div class="t-glass" style="padding:14px 18px; display:flex; align-items:center; gap:12px;">
+      <div style="width:42px; height:42px; border-radius:12px; background:#351D0E; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
+        {svg_icon("ruler", 20, "#FB923C", 2.0)}
+      </div>
+      <div>
+        <div style="font-size:11.5px; font-weight:700; letter-spacing:0.10em; color:#93908A;">{t['bw_kicker']}</div>
+        <div class="display tnum" style="font-size:19px; font-weight:700; color:#F5F4F0; margin-top:2px;">{t['bw_val']}</div>
+      </div>
+    </div>
+    """
+
+    top_right = f"""
+    <div style="background:#14110F; border:1px solid #2A2520; border-radius:99px; padding:3px; display:flex; gap:4px; font-size:12.5px; font-weight:650;">
+      <span style="padding:5px 12px; color:#93908A;">{t['segs'][0]}</span>
+      <span style="padding:5px 12px; border-radius:99px; background:#2B241E; color:#F5F4F0;">{t['segs'][1]}</span>
+      <span style="padding:5px 12px; color:#93908A;">{t['segs'][2]}</span>
+    </div>
+    {svg_icon("share", 18, "#93908A")}
+    """
+
+    kpi_html = []
+    for k, v, col in dc["kpis"]:
+        kpi_html.append(f"""
+        <div style="background:#1B1815; border:1px solid #2A2520; border-radius:16px; padding:12px 16px;">
+          <div style="font-size:11px; font-weight:700; letter-spacing:0.09em; color:#78736C;">{k}</div>
+          <div class="display tnum" style="font-size:25px; font-weight:700; color:{col}; margin-top:3px;">{v}</div>
+        </div>
+        """)
+
+    palette = ["#231E1A", "#4D2810", "#9A3412", "#EA580C", "#FB923C"]
+    heat_pattern = [
+        [0, 1, 2, 4, 0, 3, 4],
+        [3, 4, 0, 3, 1, 4, 2],
+        [3, 4, 2, 0, 4, 3, 0],
+        [2, 4, 3, 4, 2, 1, 4],
+    ]
+    heat_rows = []
+    for row in heat_pattern:
+        cells = "".join(
+            f'<div style="width:42px; height:42px; border-radius:9px; background:{palette[lvl]};"></div>'
+            for lvl in row
+        )
+        heat_rows.append(f'<div style="display:flex; gap:9px; justify-content:center;">{cells}</div>')
+
+    m_bars = []
+    for m_name, m_sets, pct in t["muscles"]:
+        m_bars.append(f"""
+        <div style="display:flex; flex-direction:column; gap:4px;">
+          <div style="display:flex; justify-content:space-between; font-size:13px;">
+            <span style="font-weight:600; color:#F5F4F0;">{m_name}</span>
+            <span class="tnum" style="color:#93908A;">{m_sets}</span>
+          </div>
+          <div style="height:6px; border-radius:99px; background:#2A241E;">
+            <div style="width:{pct}%; height:100%; border-radius:99px; background:linear-gradient(90deg, #EA580C, #FDBA74);"></div>
+          </div>
+        </div>
+        """)
+
+    main_html = f"""
+    <div style="padding:12px 26px 20px 26px; display:flex; flex-direction:column; gap:14px; flex:1; min-height:0;">
+      <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:12px;">{"".join(kpi_html)}</div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px; flex:1; min-height:0;">
+        <!-- Heatmap Calendar -->
+        <div style="background:#1B1815; border:1px solid #2A2520; border-radius:20px; padding:18px 20px; display:flex; flex-direction:column; justify-content:space-between;">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <span style="font-size:18px; font-weight:700; color:#F5F4F0;">{t['month']}</span>
+            <div style="display:flex; gap:5px;">
+              <span style="width:10px;height:10px;border-radius:3px;background:#4D2810;"></span>
+              <span style="width:10px;height:10px;border-radius:3px;background:#9A3412;"></span>
+              <span style="width:10px;height:10px;border-radius:3px;background:#EA580C;"></span>
+              <span style="width:10px;height:10px;border-radius:3px;background:#FB923C;"></span>
+            </div>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:9px; margin:10px 0;">{"".join(heat_rows)}</div>
+          <div class="tnum" style="font-size:13px; color:#93908A;">{t['month_sum']}</div>
+        </div>
+
+        <!-- Chart + Sub-muscles -->
+        <div style="display:flex; flex-direction:column; gap:12px;">
+          <div style="background:#1B1815; border:1px solid #2A2520; border-radius:20px; padding:16px 20px;">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <div>
+                <div style="font-size:11px; font-weight:700; letter-spacing:0.10em; color:#93908A;">{t['chart_kicker']}</div>
+                <div class="display tnum" style="font-size:28px; font-weight:700; color:#F5F4F0; margin-top:2px;">{t['chart_val']}</div>
+              </div>
+              <span class="tnum" style="padding:5px 11px; border-radius:99px; background:#0F2E22; border:1px solid rgba(52,211,153,0.40); font-size:12.5px; font-weight:700; color:#34D399;">{t['chart_badge']}</span>
+            </div>
+            <svg viewBox="0 0 380 86" style="width:100%; height:82px; margin-top:6px;">
+              <defs>
+                <linearGradient id="dChartFill" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#FB923C" stop-opacity="0.34"/>
+                  <stop offset="100%" stop-color="#FB923C" stop-opacity="0"/>
+                </linearGradient>
+              </defs>
+              <path d="M 14 70 L 122 52 L 234 38 L 366 14 L 366 84 L 14 84 Z" fill="url(#dChartFill)"/>
+              <path d="M 14 70 L 122 52 L 234 38 L 366 14" stroke="#FB923C" stroke-width="3.2" fill="none" stroke-linecap="round"/>
+              <circle cx="122" cy="52" r="4" fill="#FB923C"/>
+              <circle cx="234" cy="38" r="4" fill="#FB923C"/>
+              <circle cx="366" cy="14" r="5.5" fill="#F5F4F0" stroke="#FB923C" stroke-width="3"/>
+            </svg>
+            <div style="display:flex; justify-content:space-between; font-size:11.5px; color:#78736C; padding:0 6px;">
+              {"".join(f'<span>{m}</span>' for m in t['chart_months'])}
+            </div>
+          </div>
+
+          <div style="background:#1B1815; border:1px solid #2A2520; border-radius:20px; padding:15px 20px; flex:1; display:flex; flex-direction:column; justify-content:space-between;">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <span style="font-size:11.5px; font-weight:700; letter-spacing:0.10em; color:#93908A;">{t['muscle_hdr']}</span>
+              <span style="padding:3px 9px; border-radius:99px; background:#351D0E; font-size:11.5px; font-weight:700; color:#FDBA74;">{t['det']}</span>
+            </div>
+            {"".join(m_bars)}
+          </div>
+        </div>
+      </div>
+    </div>
+    """
+
+    win = desktop_window_html(
+        main_html,
+        icon_dark,
+        icon_chalk,
+        active_nav="history",
+        lang=lang,
+        url_path="/history",
+        topbar_right_html=top_right,
+        breadcrumb=dc["breadcrumb"],
+    )
+    return wrap_desktop_html(dc["eyebrow"], dc["headline"], dc["sub"], left_cards, laptop_mockup_html(win), variant=4)
+
+
+def d_slide_05_timer_tools(lang: str, icon_chalk: str, icon_dark: str) -> str:
+    dc = DESKTOP_COPY[lang]["s5"]
+    t = COPY[lang]["s5"]
+
+    left_cards = f"""
+    <div class="t-glass" style="padding:15px 19px; display:flex; align-items:center; gap:13px;">
+      <div style="width:42px; height:42px; border-radius:12px; background:#351D0E; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
+        {svg_icon("timer", 20, "#FB923C", 2.1)}
+      </div>
+      <div>
+        <div style="font-size:15.5px; font-weight:700; color:#F5F4F0;">{dc['card_t']}</div>
+        <div style="font-size:13px; color:#93908A; margin-top:2px;">{dc['card_s']}</div>
+      </div>
+    </div>
+    """
+
+    bar_opts = ["20 kg", "15 kg", "10 kg", t["none"]]
+    bar_pills = []
+    for idx, bo in enumerate(bar_opts):
+        st = "border:1.5px solid #FB923C; background:#351D0E; color:#FDBA74;" if idx == 0 else "border:1px solid #2A2520; background:#1B1815; color:#93908A;"
+        bar_pills.append(f'<span class="tnum" style="padding:6px 13px; border-radius:99px; font-size:13px; font-weight:650; {st}">{bo}</span>')
+
+    plates_cfg = [
+        ("25 kg", "#EF4444", 124, 24),
+        ("20 kg", "#3B82F6", 110, 22),
+        ("5 kg", "#E5E5E5", 82, 16),
+        ("2,5 kg" if lang == "es" else "2.5 kg", "#EF4444", 66, 13),
+    ]
+    plate_shapes = "".join(
+        f'<div style="width:{w}px; height:{h}px; border-radius:6px; background:{c}; box-shadow:inset 0 2px 3px rgba(255,255,255,0.28), 0 4px 10px rgba(0,0,0,0.4);"></div>'
+        for _, c, h, w in plates_cfg
+    )
+    plate_tiles = "".join(
+        f'<div style="background:#14110F; border:1px solid #29241F; border-radius:12px; padding:10px;"><div class="tnum" style="font-size:14.5px; font-weight:700; color:#F5F4F0;">1× {lbl}</div><div style="font-size:11px; color:#93908A;">{t["each_side"]}</div></div>'
+        for lbl, _, _, _ in plates_cfg
+    )
+    presets_html = "".join(
+        f'<span class="tnum" style="padding:6px 11px; border-radius:99px; background:{"#351D0E" if p == "90s" else "#14110F"}; border:1px solid {"#FB923C" if p == "90s" else "#2A2520"}; font-size:12.5px; font-weight:650; color:{"#FDBA74" if p == "90s" else "#93908A"};">{p}</span>'
+        for p in dc["presets"]
+    )
+
+    main_html = f"""
+    <div style="padding:18px 26px 22px 26px; display:flex; flex-direction:column; gap:16px; flex:1; min-height:0;">
+      <!-- 3-Tab Switch matching live SetCounter /timer -->
+      <div style="display:flex; align-items:center; justify-content:space-between;">
+        <div style="display:inline-flex; background:#1B1815; border:1px solid #2A2520; border-radius:99px; padding:4px; gap:6px;">
+          <span style="padding:7px 18px; font-size:14px; font-weight:600; color:#93908A;">{dc['tabs'][0]}</span>
+          <span style="padding:7px 18px; font-size:14px; font-weight:600; color:#93908A;">{dc['tabs'][1]}</span>
+          <span style="padding:7px 20px; border-radius:99px; background:#FB923C; color:#231002; font-size:14px; font-weight:700;">{dc['tabs'][2]}</span>
+        </div>
+        <div style="display:flex; gap:8px;">{"".join(bar_pills)}</div>
+      </div>
+
+      <div style="display:grid; grid-template-columns:0.95fr 1.15fr; gap:16px; flex:1; min-height:0;">
+        <!-- Tabata + Countdown Presets -->
+        <div style="background:#1B1815; border:1px solid rgba(251,146,60,0.34); border-radius:22px; padding:22px; display:flex; flex-direction:column; align-items:center; justify-content:space-between;">
+          <div style="font-size:12.5px; font-weight:700; letter-spacing:0.10em; color:#FB923C;">{t['tabata_badge']}</div>
+          <div style="position:relative; width:200px; height:200px; display:flex; align-items:center; justify-content:center;">
+            <svg viewBox="0 0 180 180" style="width:190px; height:190px; transform:rotate(-90deg);">
+              <circle cx="90" cy="90" r="76" stroke="#28221D" stroke-width="14" fill="none"/>
+              <circle cx="90" cy="90" r="76" stroke="#FB923C" stroke-width="14" fill="none" stroke-linecap="round" stroke-dasharray="477" stroke-dashoffset="110"/>
+            </svg>
+            <div style="position:absolute; text-align:center;">
+              <div class="display tnum" style="font-size:44px; font-weight:700; color:#F5F4F0; line-height:1;">00:18</div>
+              <div class="tnum" style="font-size:15px; font-weight:600; color:#FDBA74; margin-top:4px;">6 / 8</div>
+            </div>
+          </div>
+          <div style="font-size:14px; font-weight:650; color:#D1CFC9;">{t['tabata_phase']}</div>
+          <div style="display:flex; flex-wrap:wrap; justify-content:center; gap:7px;">{presets_html}</div>
+        </div>
+
+        <!-- Plate Calculator Panel -->
+        <div style="background:#1B1815; border:1px solid #2A2520; border-radius:22px; padding:22px 24px; display:flex; flex-direction:column; justify-content:space-between;">
+          <div style="display:flex; justify-content:space-between; align-items:flex-end;">
+            <div>
+              <div style="font-size:11.5px; font-weight:700; letter-spacing:0.10em; color:#78736C;">{t['achieved_hdr']}</div>
+              <div class="display tnum" style="font-size:44px; font-weight:700; color:#F5F4F0; line-height:1; margin-top:3px;">{"125,0 kg" if lang == "es" else "125.0 kg"}</div>
+            </div>
+            <div style="background:#14110F; border:1px solid #2A2520; border-radius:99px; padding:6px 14px; display:flex; align-items:center; gap:12px;">
+              <span style="font-size:20px; color:#93908A;">−</span>
+              <span class="tnum" style="font-size:14px; font-weight:650; color:#F5F4F0;">{"2,5 kg" if lang == "es" else "2.5 kg"}</span>
+              <span style="font-size:20px; color:#93908A;">+</span>
+            </div>
+          </div>
+
+          <div style="display:flex; align-items:center; justify-content:center; padding:8px 0;">
+            <div style="width:52px; height:16px; border-radius:4px 0 0 4px; background:#6E6B66;"></div>
+            <div style="width:12px; height:38px; border-radius:3px; background:#8A8680;"></div>
+            <div style="display:flex; align-items:center; gap:4px; margin:0 4px;">{plate_shapes}</div>
+            <div style="flex:1; height:14px; background:linear-gradient(180deg,#6E6B66,#3E3B37); border-radius:0 4px 4px 0;"></div>
+          </div>
+
+          <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:10px;">{plate_tiles}</div>
+          <div style="height:44px; border-radius:99px; background:#F5F4F0; color:#181412; display:flex; align-items:center; justify-content:center; font-size:16px; font-weight:700;">{t['use_cta']}</div>
+        </div>
+      </div>
+    </div>
+    """
+
+    win = desktop_window_html(
+        main_html,
+        icon_dark,
+        icon_chalk,
+        active_nav="timer",
+        lang=lang,
+        url_path="/timer",
+    )
+    return wrap_desktop_html(dc["eyebrow"], dc["headline"], dc["sub"], left_cards, laptop_mockup_html(win), variant=5)
+
+
+def d_slide_06_ai_assistant(lang: str, icon_chalk: str, icon_dark: str) -> str:
+    dc = DESKTOP_COPY[lang]["s6"]
+    t = COPY[lang]["s6"]
+
+    left_cards = f"""
+    <div class="t-glass" style="padding:14px 18px; display:flex; align-items:center; gap:12px;">
+      <div style="width:38px; height:38px; border-radius:11px; background:#FB923C; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
+        {svg_icon("spark", 20, "#231002", 2.2)}
+      </div>
+      <span style="font-size:16px; font-weight:650; color:#F5F4F0;">{t['f_tools']}</span>
+    </div>
+    <div class="t-glass-subtle" style="padding:14px 18px; display:flex; align-items:center; gap:12px;">
+      <div style="width:38px; height:38px; border-radius:11px; background:#351D0E; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
+        {svg_icon("lock", 19, "#FB923C", 2.1)}
+      </div>
+      <span style="font-size:15px; font-weight:600; color:#D1CFC9;">{t['f_byok']}</span>
+    </div>
+    """
+
+    top_right = f"""
+    <span style="padding:6px 13px; border-radius:99px; background:#231E1A; border:1px solid #352D26; font-size:12.5px; font-weight:650; color:#F5F4F0;">{dc['new_chat']}</span>
+    <span style="padding:6px 13px; border-radius:99px; background:#1B1815; border:1px solid #2A2520; font-size:12.5px; font-weight:600; color:#93908A;">{dc['chat_hist']}</span>
+    """
+
+    ex_cards = "".join(
+        f'<div style="background:#14110F; border:1px solid #2A2520; border-radius:14px; padding:12px 14px; display:flex; flex-direction:column; gap:5px;"><span style="font-size:14.5px; font-weight:700; color:#F5F4F0;">{ex_n}</span><span class="tnum" style="font-size:13px; font-weight:650; color:#FB923C;">{meta}</span></div>'
+        for ex_n, meta in t["ai_rows"]
+    )
+    quick_chips = "".join(
+        f'<span style="padding:6px 12px; border-radius:99px; background:#1B1815; border:1px solid #2E2823; font-size:12.5px; color:#D1CFC9;">{c}</span>'
+        for c in dc["chips"]
+    )
+
+    main_html = f"""
+    <div style="padding:14px 32px 20px 32px; display:flex; flex-direction:column; gap:14px; flex:1; min-height:0;">
+      <div style="display:flex; justify-content:flex-end;">
+        <div style="background:#351D0E; border:1px solid rgba(251,146,60,0.40); border-radius:18px 18px 4px 18px; padding:12px 18px; max-width:660px; font-size:15.5px; line-height:1.42; color:#F5F4F0;">
+          {t['user_msg']}
+        </div>
+      </div>
+
+      <div style="display:flex; flex-wrap:wrap; gap:10px;">
+        <div style="background:#1B1815; border:1px solid rgba(52,211,153,0.34); border-radius:10px; padding:7px 12px; display:inline-flex; align-items:center; gap:7px; font-size:12.5px; color:#34D399;">
+          {svg_icon("check", 13, "#34D399", 2.5)}<span>{t['tool_1']}</span>
+        </div>
+        <div style="background:#1B1815; border:1px solid rgba(52,211,153,0.34); border-radius:10px; padding:7px 12px; display:inline-flex; align-items:center; gap:7px; font-size:12.5px; color:#34D399;">
+          {svg_icon("check", 13, "#34D399", 2.5)}<span>{t['tool_2']}</span>
+        </div>
+      </div>
+
+      <div style="background:#1B1815; border:1px solid #2A2520; border-radius:20px; padding:18px 22px; display:flex; flex-direction:column; gap:12px;">
+        <div style="display:flex; align-items:center; gap:9px;">
+          <div style="width:26px; height:26px; border-radius:8px; background:#351D0E; display:flex; align-items:center; justify-content:center;">
+            {svg_icon("spark", 14, "#FB923C", 2.1)}
+          </div>
+          <span style="font-size:14.5px; font-weight:700; color:#FDBA74;">{t['coach_role']}</span>
+        </div>
+        <p style="font-size:15.5px; line-height:1.45; color:#D1CFC9;">{t['ai_p1']}</p>
+        <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px;">{ex_cards}</div>
+      </div>
+
+      <div style="margin-top:auto; display:flex; flex-direction:column; gap:10px;">
+        <div style="display:flex; gap:8px;">{quick_chips}</div>
+        <div style="background:#14110F; border:1.5px solid #FB923C; border-radius:99px; padding:9px 10px 9px 20px; display:flex; align-items:center; justify-content:space-between; box-shadow:0 0 22px rgba(251,146,60,0.14);">
+          <span style="font-size:15px; color:#78736C;">{t['input_ph']}</span>
+          <div style="width:38px; height:38px; border-radius:50%; background:#FB923C; display:flex; align-items:center; justify-content:center;">
+            {svg_icon("send", 17, "#231002", 2.2)}
+          </div>
+        </div>
+      </div>
+    </div>
+    """
+
+    win = desktop_window_html(
+        main_html,
+        icon_dark,
+        icon_chalk,
+        active_nav="assistant",
+        lang=lang,
+        url_path="/assistant",
+        topbar_right_html=top_right,
+        breadcrumb=dc["breadcrumb"],
+    )
+    return wrap_desktop_html(dc["eyebrow"], dc["headline"], dc["sub"], left_cards, laptop_mockup_html(win), variant=6)
+
+
+def d_slide_07_coaching_sync(lang: str, icon_chalk: str, icon_dark: str) -> str:
+    dc = DESKTOP_COPY[lang]["s7"]
+    t = COPY[lang]["s7"]
+
+    left_cards = f"""
+    <div class="t-glass" style="padding:15px 19px; display:flex; align-items:center; gap:13px;">
+      <div style="width:42px; height:42px; border-radius:12px; background:#351D0E; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
+        {svg_icon("cloud_sync", 21, "#FB923C", 2.1)}
+      </div>
+      <div>
+        <div style="display:flex; align-items:center; gap:7px;">
+          <span style="width:8px; height:8px; border-radius:50%; background:#34D399;"></span>
+          <span style="font-size:12px; font-weight:700; letter-spacing:0.10em; color:#34D399;">{t['sync_badge']}</span>
+        </div>
+        <div style="font-size:15px; font-weight:650; color:#F5F4F0; margin-top:2px;">{t['sync_sub']}</div>
+      </div>
+    </div>
+    """
+
+    top_right = f"""
+    <span style="padding:5px 12px; border-radius:99px; background:#1B1815; border:1px solid #2E2823; font-size:12.5px; font-weight:650; color:#F5F4F0;">{t['c_nav'][0]}</span>
+    <span style="padding:5px 12px; border-radius:99px; background:#1B1815; border:1px solid #2A2520; font-size:12.5px; color:#93908A;">{t['c_nav'][1]}</span>
+    <span style="padding:5px 12px; border-radius:99px; background:#351D0E; font-size:12.5px; font-weight:700; color:#FDBA74;">{t['athlete_chip']}</span>
+    """
+
+    client_rows = []
+    for init, name, meta, active in t["clients"]:
+        bg = "#201914" if active else "#1B1815"
+        bd = "border:1.5px solid rgba(251,146,60,0.45);" if active else "border:1px solid #2A2520;"
+        dot = '<span style="width:8px;height:8px;border-radius:50%;background:#34D399;"></span>' if active else ""
+        client_rows.append(f"""
+        <div style="background:{bg}; {bd} border-radius:16px; padding:13px 16px; display:flex; align-items:center; gap:12px;">
+          <div style="width:40px; height:40px; border-radius:50%; background:#351D0E; color:#FDBA74; display:flex; align-items:center; justify-content:center; font-size:17px; font-weight:700;">{init}</div>
+          <div style="flex:1; min-width:0;">
+            <div style="display:flex; align-items:center; gap:7px;">
+              <span style="font-size:16px; font-weight:700; color:#F5F4F0;">{name}</span>{dot}
+            </div>
+            <div style="font-size:12.5px; color:#93908A; margin-top:2px;">{meta}</div>
+          </div>
+          {svg_icon("chevron_right", 17, "#78736C")}
+        </div>
+        """)
+
+    stat_boxes = "".join(
+        f'<div style="background:#14110F; border:1px solid #28231E; border-radius:12px; padding:10px 12px;"><div class="display tnum" style="font-size:19px; font-weight:700; color:#F5F4F0;">{v}</div><div style="font-size:10.5px; color:#78736C; font-weight:700; margin-top:2px;">{lbl}</div></div>'
+        for v, lbl in t["report_stats"]
+    )
+
+    main_html = f"""
+    <div style="padding:14px 26px 22px 26px; display:grid; grid-template-columns:1fr 1fr; gap:18px; flex:1; min-height:0;">
+      <div style="display:flex; flex-direction:column; gap:11px;">
+        <div class="display" style="font-size:24px; font-weight:700; color:#F5F4F0;">{t['title']}</div>
+        {"".join(client_rows)}
+      </div>
+
+      <div style="display:flex; flex-direction:column; gap:14px;">
+        <div style="background:#1B1815; border:1px solid rgba(251,146,60,0.28); border-radius:18px; padding:16px 18px;">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <span style="font-size:11.5px; font-weight:700; letter-spacing:0.08em; color:#FB923C;">{t['note_hdr']}</span>
+            <span style="font-size:11.5px; color:#78736C;">{t['note_sub']}</span>
+          </div>
+          <p style="font-size:14.5px; line-height:1.42; color:#D1CFC9; margin-top:8px;">{t['note_body']}</p>
+        </div>
+
+        <div style="background:#1B1815; border:1px solid #2A2520; border-radius:18px; padding:18px; flex:1; display:flex; flex-direction:column; justify-content:space-between;">
+          <div>
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <span style="font-size:11.5px; font-weight:700; letter-spacing:0.10em; color:#FDBA74;">{t['report_tag']}</span>
+              {svg_icon("pdf", 18, "#FB923C", 2.0)}
+            </div>
+            <div class="display" style="font-size:23px; font-weight:700; color:#F5F4F0; margin-top:8px;">{t['report_title']}</div>
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; margin:12px 0;">{stat_boxes}</div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+            <span style="padding:10px; border-radius:99px; background:#FB923C; color:#231002; font-size:13.5px; font-weight:700; text-align:center;">{dc['export_pdf']}</span>
+            <span style="padding:10px; border-radius:99px; background:#231E1A; border:1px solid #383029; color:#F5F4F0; font-size:13.5px; font-weight:650; text-align:center;">{dc['export_png']}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    """
+
+    win = desktop_window_html(
+        main_html,
+        icon_dark,
+        icon_chalk,
+        active_nav="dashboard",
+        lang=lang,
+        url_path="/coach",
+        topbar_right_html=top_right,
+        breadcrumb=dc["breadcrumb"],
+    )
+    return wrap_desktop_html(dc["eyebrow"], dc["headline"], dc["sub"], left_cards, laptop_mockup_html(win), variant=7)
+
+
+def d_slide_08_themes_pwa(lang: str, icon_chalk: str, icon_dark: str) -> str:
+    dc = DESKTOP_COPY[lang]["s8"]
+    t = COPY[lang]["s8"]
+    sd = DESKTOP_COPY[lang]["s1"]
+
+    swatches_left = "".join(
+        f'<div style="display:flex; flex-direction:column; align-items:center; gap:5px;"><div style="width:36px; height:36px; border-radius:50%; background:{hex_col}; {"box-shadow:0 0 0 3px #14110F, 0 0 0 5px #FB923C;" if act else ""}"></div><span style="font-size:11.5px; font-weight:{"700" if act else "500"}; color:{"#F5F4F0" if act else "#93908A"};">{name}</span></div>'
+        for name, hex_col, act in t["palettes"]
+    )
+    trust_chips = "".join(
+        f'<div style="padding:7px 13px; border-radius:99px; background:#1B1815; border:1px solid rgba(251,146,60,0.28); font-size:13px; font-weight:600; color:#F5F4F0;">{tr}</div>'
+        for tr in t["trust"]
+    )
+    left_cards = f"""
+    <div class="t-glass" style="padding:16px 20px; display:flex; flex-direction:column; gap:14px;">
+      <div style="display:flex; justify-content:space-between; align-items:center;">{swatches_left}</div>
+      <div style="display:flex; flex-wrap:wrap; gap:8px;">{trust_chips}</div>
+    </div>
+    """
+
+    # Light mode background window (SetCounter warm-ivory dashboard)
+    light_content = f"""
+    <div style="padding:20px 26px; display:flex; flex-direction:column; gap:14px;">
+      <div class="web-hero-banner">
+        <div style="font-size:12px; font-weight:650; color:rgba(255,235,220,0.85);">{sd['date']}</div>
+        <div class="display" style="font-size:32px; font-weight:700; color:#FFF7F2; margin-top:4px;">{dc['light_greet']}</div>
+        <div style="font-size:14px; color:rgba(255,225,210,0.9); margin-top:4px;">{dc['light_sub']}</div>
+      </div>
+      <div style="background:#FFFFFF; border:1px solid #E5DFD5; border-radius:18px; padding:18px 20px;">
+        <div style="font-size:12px; font-weight:700; color:#C2410C;">{t['light_badge']}</div>
+        <div class="display" style="font-size:24px; font-weight:700; color:#1A1614; margin-top:4px;">{COPY[lang]['s2']['hero_title']}</div>
+      </div>
+    </div>
+    """
+    light_win_inner = desktop_window_html(
+        light_content,
+        icon_dark,
+        icon_chalk,
+        active_nav="dashboard",
+        lang=lang,
+        url_path="/dashboard",
+        light=True,
+    )
+
+    # Dark mode foreground window (/settings -> Apariencia)
+    mode_btns = "".join(
+        f'<div style="flex:1; padding:11px; border-radius:12px; background:{"#FB923C" if act else "#14110F"}; border:1px solid {"#FB923C" if act else "#2A2520"}; color:{"#231002" if act else "#D1CFC9"}; font-size:14.5px; font-weight:700; text-align:center;">{lbl}</div>'
+        for lbl, act in dc["modes"]
+    )
+    theme_tiles = []
+    for name, c1, c2, act in dc["themes"]:
+        bd = "border:1.5px solid #FB923C; background:#241B14;" if act else "border:1px solid #2A2520; background:#1B1815;"
+        theme_tiles.append(f"""
+        <div style="{bd} border-radius:16px; padding:13px 12px; display:flex; flex-direction:column; align-items:center; gap:9px;">
+          <div style="width:42px; height:42px; border-radius:50%; background:linear-gradient(135deg, {c1} 50%, {c2} 50%); border:2px solid #F5F4F0;"></div>
+          <span style="font-size:12.5px; font-weight:{"700" if act else "600"}; color:{"#FDBA74" if act else "#D1CFC9"}; text-align:center;">{name}</span>
+        </div>
+        """)
+
+    dark_content = f"""
+    <div style="padding:16px 28px 22px 28px; display:flex; flex-direction:column; gap:16px; flex:1;">
+      <div style="background:#1B1815; border:1px solid #2A2520; border-radius:18px; padding:16px 20px;">
+        <div style="font-size:11.5px; font-weight:700; letter-spacing:0.10em; color:#93908A; margin-bottom:10px;">{dc['mode_hdr']}</div>
+        <div style="display:flex; gap:10px;">{mode_btns}</div>
+      </div>
+
+      <div style="background:#1B1815; border:1px solid rgba(251,146,60,0.34); border-radius:18px; padding:16px 20px;">
+        <div style="font-size:11.5px; font-weight:700; letter-spacing:0.10em; color:#FDBA74; margin-bottom:12px;">{dc['themes_hdr']}</div>
+        <div style="display:grid; grid-template-columns:repeat(5, 1fr); gap:10px;">{"".join(theme_tiles)}</div>
+      </div>
+
+      <div style="background:#1B1815; border:1px solid #2A2520; border-radius:16px; padding:14px 20px; display:flex; align-items:center; justify-content:space-between;">
+        <span style="font-size:15px; font-weight:600; color:#F5F4F0;">{dc['oled_lbl']}</span>
+        <div style="width:48px; height:26px; border-radius:99px; background:#FB923C; padding:3px; display:flex; justify-content:flex-end;">
+          <div style="width:20px; height:20px; border-radius:50%; background:#231002;"></div>
+        </div>
+      </div>
+
+      <div style="background:#1B1815; border:1px solid rgba(52,211,153,0.30); border-radius:16px; padding:14px 20px; display:flex; align-items:center; gap:11px; color:#34D399; font-size:14.5px; font-weight:650;">
+        {svg_icon("package", 19, "#34D399", 2.0)}<span>{dc['export_lbl']}</span>
+      </div>
+    </div>
+    """
+    dark_win_inner = desktop_window_html(
+        dark_content,
+        icon_dark,
+        icon_chalk,
+        active_nav="settings",
+        lang=lang,
+        url_path="/settings",
+        breadcrumb=dc["breadcrumb"],
+    )
+
+    right_stage = f"""
+    <div style="position:relative; width:100%; height:100%; display:flex; align-items:center; justify-content:center;">
+      <div class="desktop-win light" style="position:absolute; right:-54px; top:38px; transform:rotate(4.5deg) scale(0.72); transform-origin:center; opacity:0.95;">
+        {light_win_inner}
+      </div>
+      <div class="desktop-win" style="position:relative; left:-46px; top:34px; transform:rotate(-1.4deg) scale(0.84); transform-origin:center; z-index:25;">
+        {dark_win_inner}
+      </div>
+    </div>
+    """
+    return wrap_desktop_html(dc["eyebrow"], dc["headline"], dc["sub"], left_cards, right_stage, variant=8)
+
+
+DESKTOP_SLIDES: list[tuple[str, Callable[[str, str, str], str], int, int]] = [
+    ("desktop/01_dashboard_web.png", d_slide_01_dashboard_web, 1920, 1080),
+    ("desktop/02_active_workout.png", d_slide_02_active_workout, 1920, 1080),
+    ("desktop/03_routines_templates.png", d_slide_03_routines_templates, 1920, 1080),
+    ("desktop/04_progress_analytics.png", d_slide_04_progress_analytics, 1920, 1080),
+    ("desktop/05_timer_tools.png", d_slide_05_timer_tools, 1920, 1080),
+    ("desktop/06_ai_assistant.png", d_slide_06_ai_assistant, 1920, 1080),
+    ("desktop/07_coaching_sync.png", d_slide_07_coaching_sync, 1920, 1080),
+    ("desktop/08_themes_pwa.png", d_slide_08_themes_pwa, 1920, 1080),
+]
+
+
 def main() -> None:
+    parser = argparse.ArgumentParser(description="Generate Routine Manager Play Store & Web Desktop graphics")
+    parser.add_argument(
+        "--only",
+        choices=["all", "phone", "tablet", "desktop"],
+        default="all",
+        help="Subset of assets to generate (default: all)",
+    )
+    args = parser.parse_args()
+
     icon_chalk = build_icon_data_uri((245, 244, 240))
+    icon_dark = build_icon_data_uri((18, 18, 18))
     generated: list[tuple[Path, int, int]] = []
     chrome_path = resolve_chrome_path()
 
@@ -3387,10 +5022,26 @@ def main() -> None:
             }
             for lang in ("es", "en"):
                 lang_dir = OUT_ROOT / lang
-                (lang_dir / "tablet").mkdir(parents=True, exist_ok=True)
-                for filename, builder, width, height in [*SLIDES, *TABLET_SLIDES]:
+                lang_dir.mkdir(parents=True, exist_ok=True)
+                tasks: list[tuple[str, str, int, int]] = []
+
+                if args.only in ("all", "phone"):
+                    for filename, builder, width, height in SLIDES:
+                        tasks.append((filename, builder(lang, icon_chalk), width, height))
+
+                if args.only in ("all", "tablet"):
+                    (lang_dir / "tablet").mkdir(parents=True, exist_ok=True)
+                    for filename, builder, width, height in TABLET_SLIDES:
+                        tasks.append((filename, builder(lang, icon_chalk), width, height))
+
+                if args.only in ("all", "desktop"):
+                    (lang_dir / "desktop").mkdir(parents=True, exist_ok=True)
+                    for filename, builder, width, height in DESKTOP_SLIDES:
+                        tasks.append((filename, builder(lang, icon_chalk, icon_dark), width, height))
+
+                for filename, html_doc, width, height in tasks:
                     page = pages[(width, height)]
-                    page.set_content(builder(lang, icon_chalk), wait_until="load")
+                    page.set_content(html_doc, wait_until="load")
                     page.evaluate("() => document.fonts.ready")
                     raw_png = page.screenshot(type="png")
 
