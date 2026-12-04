@@ -147,4 +147,21 @@ class LegacyMigrationTest {
             ),
         )
     }
+
+    @Test
+    fun `buildBridgeUrl appends ngsw-bypass query parameter cleanly`() {
+        val expected = "https://gym-setcounter.netlify.app/migrate-to-native?ngsw-bypass=true"
+        assertEquals(expected, LegacyMigrationCodec.buildBridgeUrl("https://gym-setcounter.netlify.app"))
+        assertEquals(expected, LegacyMigrationCodec.buildBridgeUrl("https://gym-setcounter.netlify.app/"))
+        assertEquals(expected, LegacyMigrationCodec.buildBridgeUrl("https://gym-setcounter.netlify.app///"))
+    }
+
+    @Test
+    fun `isLegacyTwaPrefFileName matches TWA preferences files including TrustedWebActivityLauncherPrefs`() {
+        assertTrue(LegacyTwaDetector.isLegacyTwaPrefFileName("TrustedWebActivityLauncherPrefs.xml"))
+        assertTrue(LegacyTwaDetector.isLegacyTwaPrefFileName("com.google.androidbrowserhelper.prefs.xml"))
+        assertTrue(LegacyTwaDetector.isLegacyTwaPrefFileName("twa_state.xml"))
+        assertFalse(LegacyTwaDetector.isLegacyTwaPrefFileName("forge_auth_secure.xml"))
+        assertFalse(LegacyTwaDetector.isLegacyTwaPrefFileName("WebViewChromiumPrefs.xml"))
+    }
 }

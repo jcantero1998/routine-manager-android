@@ -21,6 +21,7 @@ import com.forge.workout.domain.model.WorkoutSessionWithDetails
 import com.forge.workout.ui.account.toUiText
 import com.forge.workout.ui.i18n.UiText
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -74,6 +75,8 @@ class MainViewModel(
     private var bootCheckCompleted = false
     private var hasObservedDbSession = false
     private var legacyMigrationChecked = false
+    private var legacyMigrationCheckJob: Job? = null
+    private var legacyMigrationResolved = false
 
     init {
         checkUnfinishedSessionOnBoot()
@@ -172,12 +175,12 @@ class MainViewModel(
     }
 
     fun checkLegacyMigrationOnBoot(context: Context) {
-        if (legacyMigrationChecked) return
+        if (legacyMigrationChecked || legacyMigrationResolved) return
         legacyMigrationChecked = true
         val appContext = context.applicationContext
-        viewModelScope.launch {
+        legacyMigrationCheckJob = viewModelScope.launch {
             val handled = container.settingsRepository.isLegacyMigrationHandled()
-            if (handled) return@launch
+            if (handled || legacyMigrationResolved) return@launch
 
             val isDbEmpty = withContext(Dispatchers.IO) {
                 container.exerciseRepository.getAll().isEmpty() &&
@@ -197,6 +200,7 @@ class MainViewModel(
                 alreadyHandled = handled,
                 isSignedIn = isSignedIn,
             )
+            if (legacyMigrationResolved) return@launch
             if (shouldPrompt) {
                 _showLegacyMigrationPrompt.value = true
             } else {
@@ -206,6 +210,8 @@ class MainViewModel(
     }
 
     fun dismissLegacyMigrationPrompt() {
+        legacyMigrationResolved = true
+        legacyMigrationCheckJob?.cancel()
         _showLegacyMigrationPrompt.value = false
         viewModelScope.launch {
             container.settingsRepository.setLegacyMigrationHandled(true)
@@ -213,6 +219,8 @@ class MainViewModel(
     }
 
     fun openLoginFromLegacyMigration() {
+        legacyMigrationResolved = true
+        legacyMigrationCheckJob?.cancel()
         _showLegacyMigrationPrompt.value = false
         _pendingLegacyImport.value = null
         _pendingOpenLogin.value = true
@@ -230,6 +238,8 @@ class MainViewModel(
             is LegacyMigrationUriResult.Data -> {
                 SetCounterBackupImporter.parseSetCounterSnapshot(decoded.rawSnapshotJson)
                     .onSuccess { preview ->
+                        legacyMigrationResolved = true
+                        legacyMigrationCheckJob?.cancel()
                         _showLegacyMigrationPrompt.value = false
                         _pendingLegacyImport.value = preview
                     }
@@ -238,6 +248,8 @@ class MainViewModel(
                     }
             }
             LegacyMigrationUriResult.Empty -> {
+                legacyMigrationResolved = true
+                legacyMigrationCheckJob?.cancel()
                 _showLegacyMigrationPrompt.value = false
                 _authFeedback.value = UiText.Res(R.string.legacy_migration_no_data_found)
                 viewModelScope.launch {
@@ -262,6 +274,8 @@ class MainViewModel(
                 }
                 SetCounterBackupImporter.parseSetCounterSnapshot(raw).getOrThrow()
             }.onSuccess { preview ->
+                legacyMigrationResolved = true
+                legacyMigrationCheckJob?.cancel()
                 _showLegacyMigrationPrompt.value = false
                 _pendingLegacyImport.value = preview
             }.onFailure {
@@ -272,6 +286,8 @@ class MainViewModel(
 
     fun confirmLegacyImport() {
         val preview = _pendingLegacyImport.value ?: return
+        legacyMigrationResolved = true
+        legacyMigrationCheckJob?.cancel()
         _pendingLegacyImport.value = null
         _showLegacyMigrationPrompt.value = false
         viewModelScope.launch {
@@ -295,6 +311,7 @@ class MainViewModel(
 
     fun cancelLegacyImport() {
         _pendingLegacyImport.value = null
+        _showLegacyMigrationPrompt.value = true
     }
 
     companion object {

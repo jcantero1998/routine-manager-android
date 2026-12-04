@@ -35,6 +35,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.forge.workout.data.backup.LegacyMigrationCodec
+import com.forge.workout.data.backup.LegacyTwaDetector
 import com.forge.workout.data.coaching.InviteTokenParser
 import com.forge.workout.domain.model.AppLanguage
 import com.forge.workout.domain.util.UnitConverter
@@ -328,7 +330,7 @@ class MainActivity : ComponentActivity() {
                         )
                     } else if (showLegacyMigrationPrompt && recovery == null) {
                         val c = ForgeThemeTokens.colors
-                        val bridgeUrl = "${BuildConfig.AI_CHAT_BASE_URL.trimEnd('/')}/migrate-to-native"
+                        val bridgeUrl = LegacyMigrationCodec.buildBridgeUrl(BuildConfig.AI_CHAT_BASE_URL)
                         AlertDialog(
                             onDismissRequest = {},
                             containerColor = c.surfaceSheet,
@@ -348,7 +350,14 @@ class MainActivity : ComponentActivity() {
                                         color = c.inkSecondary,
                                     )
                                     Button(
-                                        onClick = { launchWebBridgeCustomTab(this@MainActivity, bridgeUrl) },
+                                        onClick = {
+                                            val preferredBrowser = LegacyTwaDetector.readLastTwaProviderPackage(this@MainActivity)
+                                            launchWebBridgeCustomTab(
+                                                context = this@MainActivity,
+                                                url = bridgeUrl,
+                                                preferredPackage = preferredBrowser,
+                                            )
+                                        },
                                         modifier = Modifier.fillMaxWidth(),
                                         shape = RoundedCornerShape(percent = 50),
                                         colors = ButtonDefaults.buttonColors(
