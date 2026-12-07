@@ -133,17 +133,23 @@ fun AssistantScreen(
                 title = stringResource(R.string.assistant_title),
                 onBack = onBack,
                 actions = {
-                    IconButton(onClick = {
-                        draft = ""
-                        vm.startNewConversation()
-                    }) {
+                    com.forge.workout.ui.components.ForgeTooltipIconButton(
+                        tooltip = stringResource(R.string.tooltip_assistant_new_chat),
+                        onClick = {
+                            draft = ""
+                            vm.startNewConversation()
+                        },
+                    ) {
                         Icon(
                             imageVector = Icons.Outlined.Add,
                             contentDescription = stringResource(R.string.assistant_new_chat),
                             tint = c.inkPrimary,
                         )
                     }
-                    IconButton(onClick = onOpenHistory) {
+                    com.forge.workout.ui.components.ForgeTooltipIconButton(
+                        tooltip = stringResource(R.string.tooltip_assistant_history),
+                        onClick = onOpenHistory,
+                    ) {
                         Icon(
                             imageVector = Icons.Outlined.History,
                             contentDescription = stringResource(R.string.assistant_show_history),
@@ -151,7 +157,10 @@ fun AssistantScreen(
                         )
                     }
                     if (messages.isNotEmpty()) {
-                        IconButton(onClick = { showDeleteConfirm = true }) {
+                        com.forge.workout.ui.components.ForgeTooltipIconButton(
+                            tooltip = stringResource(R.string.tooltip_assistant_delete_chat),
+                            onClick = { showDeleteConfirm = true },
+                        ) {
                             Icon(
                                 imageVector = Icons.Outlined.DeleteOutline,
                                 contentDescription = stringResource(R.string.assistant_delete_active),
@@ -275,7 +284,8 @@ fun AssistantScreen(
                             modifier = Modifier.weight(1f),
                         )
                         if (error != null && isOnline && status == AssistantStatus.IDLE && !lastUserPrompt.isNullOrBlank()) {
-                            IconButton(
+                            com.forge.workout.ui.components.ForgeTooltipIconButton(
+                                tooltip = stringResource(R.string.common_retry),
                                 onClick = {
                                     vm.dismissError()
                                     vm.send(lastUserPrompt)
@@ -290,7 +300,8 @@ fun AssistantScreen(
                                 )
                             }
                         }
-                        IconButton(
+                        com.forge.workout.ui.components.ForgeTooltipIconButton(
+                            tooltip = stringResource(R.string.assistant_error_dismiss),
                             onClick = vm::dismissError,
                             modifier = Modifier.size(36.dp),
                         ) {
@@ -340,28 +351,34 @@ fun AssistantScreen(
                     colors = forgeFieldColors(),
                     modifier = Modifier.weight(1f),
                 )
-                Surface(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(CircleShape)
-                        .clickable(enabled = canSend, role = Role.Button, onClick = submitDraft),
-                    color = if (canSend) c.inkPrimary else c.surfaceSubtle,
-                    shape = CircleShape,
+                com.forge.workout.ui.components.ForgeTooltipBox(
+                    tooltip = stringResource(
+                        if (status != AssistantStatus.IDLE) R.string.tooltip_assistant_stop else R.string.tooltip_assistant_send,
+                    ),
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        if (status != AssistantStatus.IDLE) {
-                            CircularProgressIndicator(
-                                color = c.accent,
-                                strokeWidth = 2.dp,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        } else {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.Send,
-                                contentDescription = stringResource(R.string.assistant_send_aria),
-                                tint = if (canSend) c.canvas else c.inkMuted,
-                                modifier = Modifier.size(20.dp),
-                            )
+                    Surface(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(CircleShape)
+                            .clickable(enabled = canSend, role = Role.Button, onClick = submitDraft),
+                        color = if (canSend) c.inkPrimary else c.surfaceSubtle,
+                        shape = CircleShape,
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            if (status != AssistantStatus.IDLE) {
+                                CircularProgressIndicator(
+                                    color = c.accent,
+                                    strokeWidth = 2.dp,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.Send,
+                                    contentDescription = stringResource(R.string.assistant_send_aria),
+                                    tint = if (canSend) c.canvas else c.inkMuted,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
                         }
                     }
                 }
@@ -440,6 +457,7 @@ private fun AssistantEmptyState(
                     containerColor = c.surfaceSubtle,
                     cornerRadius = 16.dp,
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+                    tooltip = stringResource(R.string.tooltip_assistant_suggestion),
                     onClick = { onPickSuggestion(text) },
                 ) {
                     Row(
@@ -527,7 +545,8 @@ private fun AssistantBubble(text: String) {
                         color = c.accent,
                     )
                 }
-                IconButton(
+                com.forge.workout.ui.components.ForgeTooltipIconButton(
+                    tooltip = stringResource(R.string.common_copy),
                     onClick = {
                         clipboard.setText(AnnotatedString(text))
                         copied = true

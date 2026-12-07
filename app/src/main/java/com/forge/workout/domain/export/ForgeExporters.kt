@@ -225,6 +225,13 @@ object ForgeExporters {
         ExerciseKind.DISTANCE -> "distance"
         ExerciseKind.BODYWEIGHT_REPS -> "bodyweight_reps"
         ExerciseKind.BODYWEIGHT_TIME -> "bodyweight_time"
+        ExerciseKind.ASSISTED_REPS -> "assisted_reps"
+        ExerciseKind.TABATA -> "tabata"
+        ExerciseKind.EMOM -> "emom"
+        ExerciseKind.AMRAP -> "amrap"
+        ExerciseKind.ISOMETRIC_HOLD -> "isometric_hold"
+        ExerciseKind.REST_PAUSE -> "rest_pause"
+        ExerciseKind.TEMPO -> "tempo"
     }
 
     private fun pwaSetKind(type: SetType): String = when (type) {

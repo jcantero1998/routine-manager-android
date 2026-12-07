@@ -49,6 +49,9 @@ import com.forge.workout.R
 import com.forge.workout.domain.model.Equipment
 import com.forge.workout.domain.model.Exercise
 import com.forge.workout.domain.model.ExerciseKind
+import com.forge.workout.domain.model.ModalityConfig
+import com.forge.workout.ui.exercises.ExerciseKindSelector
+import com.forge.workout.ui.exercises.ModalityConfigSection
 import com.forge.workout.domain.model.MesoProgression
 import com.forge.workout.domain.model.MesoProgressionMode
 import com.forge.workout.domain.model.Mesocycle
@@ -57,6 +60,7 @@ import com.forge.workout.domain.model.Routine
 import com.forge.workout.domain.model.RoutineExercise
 import com.forge.workout.domain.model.RoutineExerciseDetail
 import com.forge.workout.domain.model.RoutineWithExercises
+import com.forge.workout.domain.model.WeightCountMode
 import com.forge.workout.domain.model.WeightUnit
 import com.forge.workout.domain.model.emptyBaseWeek
 import com.forge.workout.domain.model.formatRange
@@ -163,26 +167,37 @@ fun CoachRoutineDetailDialog(
         },
         confirmButton = {
             if (canEdit) {
-                Button(
-                    onClick = onEdit,
-                    shape = RoundedCornerShape(percent = 50),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = c.inkPrimary,
-                        contentColor = c.canvas,
-                    ),
-                ) {
-                    Text(stringResource(R.string.common_edit))
+                val editLabel = stringResource(R.string.common_edit)
+                com.forge.workout.ui.components.ForgeTooltipBox(tooltip = editLabel) {
+                    Button(
+                        onClick = onEdit,
+                        shape = RoundedCornerShape(percent = 50),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = c.inkPrimary,
+                            contentColor = c.canvas,
+                        ),
+                    ) {
+                        Text(editLabel)
+                    }
                 }
             } else {
-                TextButton(onClick = onDismiss) {
-                    Text(stringResource(R.string.common_close), color = c.inkPrimary)
+                val closeLabel = stringResource(R.string.common_close)
+                com.forge.workout.ui.components.ForgeTooltipTextButton(
+                    tooltip = closeLabel,
+                    onClick = onDismiss,
+                ) {
+                    Text(closeLabel, color = c.inkPrimary)
                 }
             }
         },
         dismissButton = {
             if (canEdit) {
-                TextButton(onClick = onDismiss) {
-                    Text(stringResource(R.string.common_close), color = c.inkSecondary)
+                val closeLabel = stringResource(R.string.common_close)
+                com.forge.workout.ui.components.ForgeTooltipTextButton(
+                    tooltip = closeLabel,
+                    onClick = onDismiss,
+                ) {
+                    Text(closeLabel, color = c.inkSecondary)
                 }
             }
         },
@@ -318,13 +333,17 @@ fun CoachRoutineEditorDialog(
                                 color = c.inkMuted,
                             )
                         }
-                        TextButton(onClick = {
-                            val nextSets = (setsVal % 8) + 1
-                            items[idx] = detail.copy(prescription = rx.copy(targetSets = nextSets))
-                        }) {
+                        com.forge.workout.ui.components.ForgeTooltipTextButton(
+                            tooltip = stringResource(R.string.tooltip_coach_add_set_inline),
+                            onClick = {
+                                val nextSets = (setsVal % 8) + 1
+                                items[idx] = detail.copy(prescription = rx.copy(targetSets = nextSets))
+                            },
+                        ) {
                             Text("+1", color = c.accent)
                         }
-                        IconButton(
+                        com.forge.workout.ui.components.ForgeTooltipIconButton(
+                            tooltip = stringResource(R.string.rt_builder_remove_exercise),
                             onClick = { items.removeAt(idx) },
                             modifier = Modifier.size(32.dp),
                         ) {
@@ -396,42 +415,50 @@ fun CoachRoutineEditorDialog(
         },
         confirmButton = {
             val trimmedName = name.trim()
-            Button(
-                enabled = !isSaving && trimmedName.isNotEmpty(),
-                onClick = {
-                    val now = System.currentTimeMillis()
-                    val indexed = items.mapIndexed { idx, d ->
-                        d.copy(prescription = d.prescription.copy(routineId = routineId, position = idx))
-                    }
-                    val built = RoutineWithExercises(
-                        routine = Routine(
-                            id = routineId,
-                            name = trimmedName,
-                            description = description.trim(),
-                            folderGroup = normalizeFolderGroup(folderGroup),
-                            scheduledDays = scheduledDays.sorted().distinct(),
-                            isArchived = existing?.routine?.isArchived ?: false,
-                            automatic = existing?.routine?.automatic ?: false,
-                            sortOrder = existing?.routine?.sortOrder ?: nextOrder,
-                            createdAt = existing?.routine?.createdAt ?: now,
-                            updatedAt = now,
-                        ),
-                        items = indexed,
-                    )
-                    onSave(built, isNew)
-                },
-                shape = RoundedCornerShape(percent = 50),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = c.inkPrimary,
-                    contentColor = c.canvas,
-                ),
-            ) {
-                Text(stringResource(R.string.common_save))
+            val saveLabel = stringResource(R.string.common_save)
+            com.forge.workout.ui.components.ForgeTooltipBox(tooltip = saveLabel) {
+                Button(
+                    enabled = !isSaving && trimmedName.isNotEmpty(),
+                    onClick = {
+                        val now = System.currentTimeMillis()
+                        val indexed = items.mapIndexed { idx, d ->
+                            d.copy(prescription = d.prescription.copy(routineId = routineId, position = idx))
+                        }
+                        val built = RoutineWithExercises(
+                            routine = Routine(
+                                id = routineId,
+                                name = trimmedName,
+                                description = description.trim(),
+                                folderGroup = normalizeFolderGroup(folderGroup),
+                                scheduledDays = scheduledDays.sorted().distinct(),
+                                isArchived = existing?.routine?.isArchived ?: false,
+                                automatic = existing?.routine?.automatic ?: false,
+                                sortOrder = existing?.routine?.sortOrder ?: nextOrder,
+                                createdAt = existing?.routine?.createdAt ?: now,
+                                updatedAt = now,
+                            ),
+                            items = indexed,
+                        )
+                        onSave(built, isNew)
+                    },
+                    shape = RoundedCornerShape(percent = 50),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = c.inkPrimary,
+                        contentColor = c.canvas,
+                    ),
+                ) {
+                    Text(saveLabel)
+                }
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !isSaving) {
-                Text(stringResource(R.string.common_cancel), color = c.inkSecondary)
+            val cancelLabel = stringResource(R.string.common_cancel)
+            com.forge.workout.ui.components.ForgeTooltipTextButton(
+                tooltip = cancelLabel,
+                onClick = onDismiss,
+                enabled = !isSaving,
+            ) {
+                Text(cancelLabel, color = c.inkSecondary)
             }
         },
     )
@@ -449,6 +476,9 @@ fun CoachExerciseEditorDialog(
     val isNew = existing == null
     var name by rememberSaveable { mutableStateOf(existing?.name.orEmpty()) }
     var kind by remember { mutableStateOf(existing?.kind ?: ExerciseKind.WEIGHT_REPS) }
+    var modalityConfig by remember {
+        mutableStateOf(existing?.modalityConfig ?: ModalityConfig.defaultFor(kind) ?: ModalityConfig())
+    }
     val selectedMuscles = remember {
         mutableStateListOf<MuscleGroup>().apply {
             addAll(existing?.muscleGroups ?: listOf(MuscleGroup.CHEST))
@@ -460,6 +490,7 @@ fun CoachExerciseEditorDialog(
         }
     }
     var unilateral by rememberSaveable { mutableStateOf(existing?.unilateral ?: false) }
+    var weightCountMode by remember { mutableStateOf(existing?.weightCountMode ?: WeightCountMode.TOTAL) }
     var setsText by rememberSaveable { mutableStateOf((existing?.defaultSets ?: 3).toString()) }
     var repsText by rememberSaveable { mutableStateOf((existing?.defaultReps ?: 10).toString()) }
     var restText by rememberSaveable { mutableStateOf((existing?.defaultRestSeconds ?: 90).toString()) }
@@ -499,18 +530,51 @@ fun CoachExerciseEditorDialog(
                     style = MaterialTheme.typography.labelMedium,
                     color = c.inkSecondary,
                 )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    ExerciseKind.entries.forEach { k ->
-                        ForgeTonalChip(
-                            label = k.localizedShortLabel(),
-                            selected = kind == k,
-                            onClick = { kind = k },
-                        )
-                    }
-                }
+                ExerciseKindSelector(
+                    selected = kind,
+                    onSelect = { next ->
+                        kind = next
+                        val def = ModalityConfig.defaultFor(next)
+                        if (def != null) {
+                            modalityConfig = when (next) {
+                                ExerciseKind.TABATA -> modalityConfig.copy(
+                                    tabataWorkSeconds = modalityConfig.tabataWorkSeconds ?: def.tabataWorkSeconds,
+                                    tabataRestSeconds = modalityConfig.tabataRestSeconds ?: def.tabataRestSeconds,
+                                    tabataRounds = modalityConfig.tabataRounds ?: def.tabataRounds,
+                                )
+                                ExerciseKind.EMOM -> modalityConfig.copy(
+                                    emomIntervalSeconds = modalityConfig.emomIntervalSeconds ?: def.emomIntervalSeconds,
+                                    emomRounds = modalityConfig.emomRounds ?: def.emomRounds,
+                                    emomTargetReps = modalityConfig.emomTargetReps ?: def.emomTargetReps,
+                                )
+                                ExerciseKind.AMRAP -> modalityConfig.copy(
+                                    amrapDurationSeconds = modalityConfig.amrapDurationSeconds ?: def.amrapDurationSeconds,
+                                )
+                                ExerciseKind.ISOMETRIC_HOLD -> modalityConfig.copy(
+                                    holdTargetSeconds = modalityConfig.holdTargetSeconds ?: def.holdTargetSeconds,
+                                    holdPrepSeconds = modalityConfig.holdPrepSeconds ?: def.holdPrepSeconds,
+                                )
+                                ExerciseKind.REST_PAUSE -> modalityConfig.copy(
+                                    restPauseMiniRestSeconds = modalityConfig.restPauseMiniRestSeconds ?: def.restPauseMiniRestSeconds,
+                                    restPauseTargetMiniSets = modalityConfig.restPauseTargetMiniSets ?: def.restPauseTargetMiniSets,
+                                    restPauseRepThreshold = modalityConfig.restPauseRepThreshold ?: def.restPauseRepThreshold,
+                                )
+                                ExerciseKind.TEMPO -> modalityConfig.copy(
+                                    tempoEccentricSec = modalityConfig.tempoEccentricSec ?: def.tempoEccentricSec,
+                                    tempoBottomPauseSec = modalityConfig.tempoBottomPauseSec ?: def.tempoBottomPauseSec,
+                                    tempoConcentricSec = modalityConfig.tempoConcentricSec ?: def.tempoConcentricSec,
+                                    tempoTopPauseSec = modalityConfig.tempoTopPauseSec ?: def.tempoTopPauseSec,
+                                )
+                                else -> modalityConfig
+                            }
+                        }
+                    },
+                )
+                ModalityConfigSection(
+                    kind = kind,
+                    config = modalityConfig,
+                    onConfigChange = { modalityConfig = it },
+                )
                 Text(
                     text = stringResource(R.string.exercise_edit_muscles_label),
                     style = MaterialTheme.typography.labelMedium,
@@ -558,6 +622,25 @@ fun CoachExerciseEditorDialog(
                         onCheckedChange = { unilateral = it },
                     )
                 }
+                if (kind.allowsOptionalWeight) {
+                    Text(
+                        text = stringResource(R.string.ex_edit_weight_mode_label),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = c.inkPrimary,
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        WeightCountMode.entries.forEach { mode ->
+                            ForgeTonalChip(
+                                label = mode.localizedLabel(),
+                                selected = weightCountMode == mode,
+                                onClick = { weightCountMode = mode },
+                            )
+                        }
+                    }
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = setsText,
@@ -603,37 +686,47 @@ fun CoachExerciseEditorDialog(
         },
         confirmButton = {
             val trimmed = name.trim()
-            Button(
-                enabled = !isSaving && trimmed.isNotEmpty(),
-                onClick = {
-                    val now = System.currentTimeMillis()
-                    val built = (existing ?: Exercise(id = UUID.randomUUID().toString(), name = trimmed)).copy(
-                        name = trimmed,
-                        kind = kind,
-                        muscleGroups = selectedMuscles.toList(),
-                        equipment = selectedEquipment.toList(),
-                        unilateral = unilateral,
-                        defaultSets = setsText.toIntOrNull()?.coerceIn(1, 20),
-                        defaultReps = repsText.toIntOrNull()?.coerceIn(1, 200),
-                        defaultRestSeconds = restText.toIntOrNull()?.coerceIn(0, 900),
-                        notes = notes.trim(),
-                        createdAt = existing?.createdAt ?: now,
-                        updatedAt = now,
-                    )
-                    onSave(built, isNew)
-                },
-                shape = RoundedCornerShape(percent = 50),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = c.inkPrimary,
-                    contentColor = c.canvas,
-                ),
-            ) {
-                Text(stringResource(R.string.common_save))
+            val saveLabel = stringResource(R.string.common_save)
+            com.forge.workout.ui.components.ForgeTooltipBox(tooltip = saveLabel) {
+                Button(
+                    enabled = !isSaving && trimmed.isNotEmpty(),
+                    onClick = {
+                        val now = System.currentTimeMillis()
+                        val built = (existing ?: Exercise(id = UUID.randomUUID().toString(), name = trimmed)).copy(
+                            name = trimmed,
+                            kind = kind,
+                            modalityConfig = if (kind.hasModalityConfig) modalityConfig.takeUnless { it.isEmpty() } else null,
+                            muscleGroups = selectedMuscles.toList(),
+                            equipment = selectedEquipment.toList(),
+                            unilateral = unilateral,
+                            weightCountMode = weightCountMode,
+                            defaultSets = setsText.toIntOrNull()?.coerceIn(1, 20),
+                            defaultReps = repsText.toIntOrNull()?.coerceIn(1, 200),
+                            defaultRestSeconds = restText.toIntOrNull()?.coerceIn(0, 900),
+                            notes = notes.trim(),
+                            createdAt = existing?.createdAt ?: now,
+                            updatedAt = now,
+                        )
+                        onSave(built, isNew)
+                    },
+                    shape = RoundedCornerShape(percent = 50),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = c.inkPrimary,
+                        contentColor = c.canvas,
+                    ),
+                ) {
+                    Text(saveLabel)
+                }
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !isSaving) {
-                Text(stringResource(R.string.common_cancel), color = c.inkSecondary)
+            val cancelLabel = stringResource(R.string.common_cancel)
+            com.forge.workout.ui.components.ForgeTooltipTextButton(
+                tooltip = cancelLabel,
+                onClick = onDismiss,
+                enabled = !isSaving,
+            ) {
+                Text(cancelLabel, color = c.inkSecondary)
             }
         },
     )
@@ -768,31 +861,36 @@ fun CoachMesocycleEditorDialog(
                         val currentId = baseWeek[dayIdx]
                         val currentName = activeRoutines.firstOrNull { it.routine.id == currentId }?.routine?.name
                             ?: stringResource(R.string.coach_meso_rest_day)
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    val cycle = listOf<String?>(null) + activeRoutines.map { it.routine.id }
-                                    val curPos = cycle.indexOf(currentId).coerceAtLeast(0)
-                                    baseWeek[dayIdx] = cycle[(curPos + 1) % cycle.size]
-                                }
-                                .padding(vertical = 6.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
+                        com.forge.workout.ui.components.ForgeTooltipBox(
+                            tooltip = stringResource(R.string.tooltip_meso_day_slot),
+                            modifier = Modifier.fillMaxWidth(),
                         ) {
-                            Text(
-                                text = localizedWeekdayShort(isoDay),
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.Medium,
-                                color = c.inkPrimary,
-                            )
-                            Text(
-                                text = currentName,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = if (currentId != null) c.accent else c.inkMuted,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        val cycle = listOf<String?>(null) + activeRoutines.map { it.routine.id }
+                                        val curPos = cycle.indexOf(currentId).coerceAtLeast(0)
+                                        baseWeek[dayIdx] = cycle[(curPos + 1) % cycle.size]
+                                    }
+                                    .padding(vertical = 6.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = localizedWeekdayShort(isoDay),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Medium,
+                                    color = c.inkPrimary,
+                                )
+                                Text(
+                                    text = currentName,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (currentId != null) c.accent else c.inkMuted,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
                         }
                     }
                 }
@@ -800,44 +898,52 @@ fun CoachMesocycleEditorDialog(
         },
         confirmButton = {
             val trimmed = name.trim()
-            Button(
-                enabled = !isSaving && trimmed.isNotEmpty(),
-                onClick = {
-                    val now = System.currentTimeMillis()
-                    val step = perWeekText.trim().replace(',', '.').toDoubleOrNull() ?: 0.0
-                    val built = Mesocycle(
-                        id = existing?.id ?: UUID.randomUUID().toString(),
-                        name = trimmed,
-                        notes = notes.trim(),
-                        startDate = existing?.startDate ?: now,
-                        weekCount = weekCount,
-                        baseWeek = baseWeek.toList(),
-                        weekOverrides = existing?.weekOverrides ?: emptyList(),
-                        progression = MesoProgression(
-                            mode = progMode,
-                            perWeek = if (progMode == MesoProgressionMode.NONE) 0.0 else step,
-                            deloadWeeks = existing?.progression?.deloadWeeks ?: emptyList(),
-                            deloadFactorPct = existing?.progression?.deloadFactorPct ?: 60,
-                        ),
-                        isArchived = existing?.isArchived ?: false,
-                        sortOrder = existing?.sortOrder ?: nextOrder,
-                        createdAt = existing?.createdAt ?: now,
-                        updatedAt = now,
-                    )
-                    onSave(built, isNew)
-                },
-                shape = RoundedCornerShape(percent = 50),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = c.inkPrimary,
-                    contentColor = c.canvas,
-                ),
-            ) {
-                Text(stringResource(R.string.common_save))
+            val saveLabel = stringResource(R.string.common_save)
+            com.forge.workout.ui.components.ForgeTooltipBox(tooltip = saveLabel) {
+                Button(
+                    enabled = !isSaving && trimmed.isNotEmpty(),
+                    onClick = {
+                        val now = System.currentTimeMillis()
+                        val step = perWeekText.trim().replace(',', '.').toDoubleOrNull() ?: 0.0
+                        val built = Mesocycle(
+                            id = existing?.id ?: UUID.randomUUID().toString(),
+                            name = trimmed,
+                            notes = notes.trim(),
+                            startDate = existing?.startDate ?: now,
+                            weekCount = weekCount,
+                            baseWeek = baseWeek.toList(),
+                            weekOverrides = existing?.weekOverrides ?: emptyList(),
+                            progression = MesoProgression(
+                                mode = progMode,
+                                perWeek = if (progMode == MesoProgressionMode.NONE) 0.0 else step,
+                                deloadWeeks = existing?.progression?.deloadWeeks ?: emptyList(),
+                                deloadFactorPct = existing?.progression?.deloadFactorPct ?: 60,
+                            ),
+                            isArchived = existing?.isArchived ?: false,
+                            sortOrder = existing?.sortOrder ?: nextOrder,
+                            createdAt = existing?.createdAt ?: now,
+                            updatedAt = now,
+                        )
+                        onSave(built, isNew)
+                    },
+                    shape = RoundedCornerShape(percent = 50),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = c.inkPrimary,
+                        contentColor = c.canvas,
+                    ),
+                ) {
+                    Text(saveLabel)
+                }
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !isSaving) {
-                Text(stringResource(R.string.common_cancel), color = c.inkSecondary)
+            val cancelLabel = stringResource(R.string.common_cancel)
+            com.forge.workout.ui.components.ForgeTooltipTextButton(
+                tooltip = cancelLabel,
+                onClick = onDismiss,
+                enabled = !isSaving,
+            ) {
+                Text(cancelLabel, color = c.inkSecondary)
             }
         },
     )

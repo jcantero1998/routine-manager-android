@@ -58,6 +58,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.forge.workout.ui.components.ForgeTooltipIconButton
 import com.forge.workout.R
 import com.forge.workout.di.AppContainer
 import com.forge.workout.domain.model.RoutineExerciseDetail
@@ -114,7 +115,10 @@ fun RoutineDetailScreen(
                 onBack = onBack,
                 actions = {
                     if (routine != null) {
-                        IconButton(onClick = { onEdit(routine.id) }) {
+                        ForgeTooltipIconButton(
+                            tooltip = stringResource(R.string.rt_detail_edit_desc),
+                            onClick = { onEdit(routine.id) },
+                        ) {
                             Icon(
                                 imageVector = Icons.Default.Edit,
                                 contentDescription = stringResource(R.string.rt_detail_edit_desc),
@@ -122,7 +126,10 @@ fun RoutineDetailScreen(
                             )
                         }
                         Box {
-                            IconButton(onClick = { showMenu = true }) {
+                            ForgeTooltipIconButton(
+                                tooltip = stringResource(R.string.common_more_options),
+                                onClick = { showMenu = true },
+                            ) {
                                 Icon(
                                     imageVector = Icons.Default.MoreVert,
                                     contentDescription = stringResource(R.string.common_more_options),
@@ -226,6 +233,7 @@ fun RoutineDetailScreen(
                             icon = Icons.Default.PlayArrow,
                             onClick = { vm.startWorkout(forceWarmup = null, onStarted = onStartWorkout) },
                             modifier = Modifier.fillMaxWidth(),
+                            tooltip = stringResource(R.string.tooltip_routines_start),
                         )
                     }
                 }
@@ -322,13 +330,17 @@ fun RoutineDetailScreen(
                 val supersetLabels = SupersetLayout.computeLabels(detail.items.map { it.prescription.supersetGroup })
                 detail.items.forEachIndexed { idx, item ->
                     val ssLabel = supersetLabels.getOrNull(idx)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { editingItem = item }
-                            .padding(vertical = 16.dp),
-                        verticalAlignment = Alignment.Top,
+                    com.forge.workout.ui.components.ForgeTooltipBox(
+                        tooltip = stringResource(R.string.tooltip_routine_prescription_row),
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { editingItem = item }
+                                .padding(vertical = 16.dp),
+                            verticalAlignment = Alignment.Top,
+                        ) {
                         Box(
                             modifier = Modifier.width(38.dp),
                             contentAlignment = Alignment.CenterStart,
@@ -407,6 +419,7 @@ fun RoutineDetailScreen(
                             }
                         }
                     }
+                    }
                     if (idx < detail.items.lastIndex) ForgeHairline()
                 }
             }
@@ -452,21 +465,28 @@ fun RoutineDetailScreen(
                 )
             },
             confirmButton = {
-                Button(
-                    onClick = {
-                        showDuplicateDialog = false
-                        vm.duplicate(duplicateName) { newId -> onDuplicated(newId) }
-                    },
-                    enabled = duplicateName.trim().isNotEmpty(),
-                    shape = RoundedCornerShape(percent = 50),
-                    colors = ButtonDefaults.buttonColors(containerColor = c.inkPrimary, contentColor = c.canvas),
-                ) {
-                    Text(stringResource(R.string.common_duplicate))
+                val dupLabel = stringResource(R.string.common_duplicate)
+                com.forge.workout.ui.components.ForgeTooltipBox(tooltip = dupLabel) {
+                    Button(
+                        onClick = {
+                            showDuplicateDialog = false
+                            vm.duplicate(duplicateName) { newId -> onDuplicated(newId) }
+                        },
+                        enabled = duplicateName.trim().isNotEmpty(),
+                        shape = RoundedCornerShape(percent = 50),
+                        colors = ButtonDefaults.buttonColors(containerColor = c.inkPrimary, contentColor = c.canvas),
+                    ) {
+                        Text(dupLabel)
+                    }
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showDuplicateDialog = false }) {
-                    Text(stringResource(R.string.common_cancel), color = c.inkSecondary)
+                val cancelLabel = stringResource(R.string.common_cancel)
+                com.forge.workout.ui.components.ForgeTooltipTextButton(
+                    tooltip = cancelLabel,
+                    onClick = { showDuplicateDialog = false },
+                ) {
+                    Text(cancelLabel, color = c.inkSecondary)
                 }
             },
         )

@@ -43,7 +43,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -141,14 +140,20 @@ fun SessionDetailScreen(
                 onBack = onBack,
                 actions = {
                     if (details != null) {
-                        IconButton(onClick = { showShareSheet = true }) {
+                        com.forge.workout.ui.components.ForgeTooltipIconButton(
+                            tooltip = stringResource(R.string.tooltip_summary_share),
+                            onClick = { showShareSheet = true },
+                        ) {
                             Icon(
                                 imageVector = Icons.Default.Share,
                                 contentDescription = stringResource(R.string.summary_share_desc),
                                 tint = c.inkPrimary,
                             )
                         }
-                        IconButton(onClick = { showEditInfoDialog = true }) {
+                        com.forge.workout.ui.components.ForgeTooltipIconButton(
+                            tooltip = stringResource(R.string.tooltip_session_edit_info),
+                            onClick = { showEditInfoDialog = true },
+                        ) {
                             Icon(
                                 imageVector = Icons.Default.Edit,
                                 contentDescription = stringResource(R.string.ses_detail_edit_info_desc),
@@ -156,7 +161,10 @@ fun SessionDetailScreen(
                             )
                         }
                         Box {
-                            IconButton(onClick = { showTopMenu = true }) {
+                            com.forge.workout.ui.components.ForgeTooltipIconButton(
+                                tooltip = stringResource(R.string.common_more_options),
+                                onClick = { showTopMenu = true },
+                            ) {
                                 Icon(
                                     imageVector = Icons.Default.MoreVert,
                                     contentDescription = stringResource(R.string.common_more_options),
@@ -215,6 +223,7 @@ fun SessionDetailScreen(
                         ForgePrimaryButton(
                             text = stringResource(R.string.ses_detail_repeat_workout),
                             icon = Icons.Default.Replay,
+                            tooltip = stringResource(R.string.tooltip_session_repeat),
                             onClick = {
                                 if (state.hasActiveWorkout) {
                                     showRepeatActiveConfirm = true
@@ -331,50 +340,61 @@ fun SessionDetailScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.End,
                     ) {
-                        TextButton(onClick = { editingSessionNotes = false }) {
-                            Text(stringResource(R.string.common_cancel), color = c.inkSecondary)
+                        val cancelText = stringResource(R.string.common_cancel)
+                        com.forge.workout.ui.components.ForgeTooltipTextButton(
+                            tooltip = cancelText,
+                            onClick = { editingSessionNotes = false },
+                        ) {
+                            Text(cancelText, color = c.inkSecondary)
                         }
-                        TextButton(
+                        val saveText = stringResource(R.string.common_save)
+                        com.forge.workout.ui.components.ForgeTooltipTextButton(
+                            tooltip = saveText,
                             onClick = {
                                 vm.updateSessionNotes(sessionNotesDraft)
                                 editingSessionNotes = false
                             },
                         ) {
-                            Text(stringResource(R.string.common_save), color = c.accent)
+                            Text(saveText, color = c.accent)
                         }
                     }
                 } else {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable {
-                                sessionNotesDraft = session.notes
-                                editingSessionNotes = true
-                            }
-                            .padding(vertical = 6.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
+                    com.forge.workout.ui.components.ForgeTooltipBox(
+                        tooltip = stringResource(R.string.ses_detail_edit_notes_desc),
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = stringResource(R.string.ses_detail_notes_header),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = c.inkMuted,
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                text = session.notes.ifBlank { stringResource(R.string.ses_detail_notes_tap) },
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = if (session.notes.isBlank()) c.inkMuted else c.inkSecondary,
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable {
+                                    sessionNotesDraft = session.notes
+                                    editingSessionNotes = true
+                                }
+                                .padding(vertical = 6.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(R.string.ses_detail_notes_header),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = c.inkMuted,
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    text = session.notes.ifBlank { stringResource(R.string.ses_detail_notes_tap) },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = if (session.notes.isBlank()) c.inkMuted else c.inkSecondary,
+                                )
+                            }
+                            Icon(
+                                imageVector = Icons.Default.Edit,
+                                contentDescription = stringResource(R.string.ses_detail_edit_notes_desc),
+                                tint = c.inkMuted,
+                                modifier = Modifier.size(16.dp),
                             )
                         }
-                        Icon(
-                            imageVector = Icons.Default.Edit,
-                            contentDescription = stringResource(R.string.ses_detail_edit_notes_desc),
-                            tint = c.inkMuted,
-                            modifier = Modifier.size(16.dp),
-                        )
                     }
                 }
                 Spacer(Modifier.height(22.dp))
@@ -476,7 +496,9 @@ fun SessionDetailScreen(
                             )
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            TextButton(
+                            val noteLabel = if (entry.notes.isBlank()) stringResource(R.string.common_note) else stringResource(R.string.common_edit_note)
+                            com.forge.workout.ui.components.ForgeTooltipTextButton(
+                                tooltip = noteLabel,
                                 onClick = {
                                     if (editingEntryNotesId == entry.id) {
                                         editingEntryNotesId = null
@@ -487,14 +509,18 @@ fun SessionDetailScreen(
                                 },
                             ) {
                                 Text(
-                                    text = if (entry.notes.isBlank()) stringResource(R.string.common_note) else stringResource(R.string.common_edit_note),
+                                    text = noteLabel,
                                     color = c.accent,
                                     style = MaterialTheme.typography.labelMedium,
                                 )
                             }
-                            TextButton(onClick = { removingEntryId = entry.id }) {
+                            val removeLabel = stringResource(R.string.common_remove)
+                            com.forge.workout.ui.components.ForgeTooltipTextButton(
+                                tooltip = removeLabel,
+                                onClick = { removingEntryId = entry.id },
+                            ) {
                                 Text(
-                                    text = stringResource(R.string.common_remove),
+                                    text = removeLabel,
                                     color = c.destructive,
                                     style = MaterialTheme.typography.labelMedium,
                                 )
@@ -518,16 +544,22 @@ fun SessionDetailScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.End,
                         ) {
-                            TextButton(onClick = { editingEntryNotesId = null }) {
-                                Text(stringResource(R.string.common_cancel), color = c.inkSecondary)
+                            val cancelText = stringResource(R.string.common_cancel)
+                            com.forge.workout.ui.components.ForgeTooltipTextButton(
+                                tooltip = cancelText,
+                                onClick = { editingEntryNotesId = null },
+                            ) {
+                                Text(cancelText, color = c.inkSecondary)
                             }
-                            TextButton(
+                            val saveText = stringResource(R.string.common_save)
+                            com.forge.workout.ui.components.ForgeTooltipTextButton(
+                                tooltip = saveText,
                                 onClick = {
                                     vm.updateEntryNotes(entry.id, entryNotesDraft)
                                     editingEntryNotesId = null
                                 },
                             ) {
-                                Text(stringResource(R.string.common_save), color = c.accent)
+                                Text(saveText, color = c.accent)
                             }
                         }
                     } else if (entry.notes.isNotBlank()) {
@@ -547,13 +579,17 @@ fun SessionDetailScreen(
                         val sideLabel = set.side.localizedLabel()
                         val rpeLabel = set.rpe?.let { stringResource(R.string.common_rpe_value, it.toString()) }
                         val rirLabel = set.rir?.let { stringResource(R.string.common_rir_value, it.toString()) }
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { editingPair = entryWithSets to set }
-                                .padding(vertical = 13.dp),
-                            verticalAlignment = Alignment.CenterVertically,
+                        com.forge.workout.ui.components.ForgeTooltipBox(
+                            tooltip = stringResource(R.string.tooltip_session_set_row),
+                            modifier = Modifier.fillMaxWidth(),
                         ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { editingPair = entryWithSets to set }
+                                    .padding(vertical = 13.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
                             val badge = when (set.setType) {
                                 SetType.WORKING -> "${idx + 1}"
                                 SetType.WARMUP -> "W"
@@ -570,13 +606,19 @@ fun SessionDetailScreen(
                             Column(modifier = Modifier.weight(1f)) {
                                 val leftCode = stringResource(R.string.workout_side_left_short)
                                 val rightCode = stringResource(R.string.workout_side_right_short)
+                                val repsUnit = stringResource(R.string.common_reps_short)
+                                val roundsUnit = stringResource(R.string.workout_amrap_rounds_unit)
+                                val assistSuffix = stringResource(R.string.modality_assistance_short)
                                 Text(
                                     text = formatHistoricalSetMetrics(
                                         set = set,
-                                        kind = entry.exerciseKindSnapshot,
+                                        kind = entry.effectiveKind,
                                         settings = state.settings,
                                         leftCode = leftCode,
                                         rightCode = rightCode,
+                                        repsUnit = repsUnit,
+                                        roundsUnit = roundsUnit,
+                                        assistSuffix = assistSuffix,
                                     ).ifBlank { stringResource(R.string.ses_detail_logged_set) },
                                     style = ForgeNumericStyles.metricMedium,
                                     color = c.inkPrimary,
@@ -625,6 +667,7 @@ fun SessionDetailScreen(
                                 color = if (set.isCompleted) c.inkMuted else c.destructive,
                             )
                         }
+                        }
 
                         if (idx < entryWithSets.sets.lastIndex) {
                             ForgeHairline()
@@ -633,7 +676,8 @@ fun SessionDetailScreen(
                 }
 
                 item(key = "add_set_${entry.id}") {
-                    TextButton(
+                    com.forge.workout.ui.components.ForgeTooltipTextButton(
+                        tooltip = stringResource(R.string.tooltip_add_set),
                         onClick = { vm.addSet(entry.id) },
                         modifier = Modifier.padding(top = 4.dp),
                     ) {
@@ -841,10 +885,16 @@ private fun EditHistoricalSetSheet(
                     modifier = Modifier.weight(1f),
                 )
                 Row {
-                    IconButton(onClick = onDelete) {
+                    com.forge.workout.ui.components.ForgeTooltipIconButton(
+                        tooltip = stringResource(R.string.tooltip_delete_set),
+                        onClick = onDelete,
+                    ) {
                         Icon(Icons.Default.Delete, stringResource(R.string.set_details_delete_desc), tint = c.destructive)
                     }
-                    IconButton(onClick = onDismiss) {
+                    com.forge.workout.ui.components.ForgeTooltipIconButton(
+                        tooltip = stringResource(R.string.common_close),
+                        onClick = onDismiss,
+                    ) {
                         Icon(Icons.Default.Close, stringResource(R.string.common_close), tint = c.inkSecondary)
                     }
                 }
@@ -891,11 +941,17 @@ private fun EditHistoricalSetSheet(
                                 modifier = Modifier.weight(1f),
                             )
                         }
-                        if (kind.requiresReps) {
+                        if (kind.tracksRepsOrRounds) {
                             OutlinedTextField(
                                 value = repsText,
                                 onValueChange = { repsText = it },
-                                label = { Text(stringResource(R.string.ses_detail_left_reps)) },
+                                label = {
+                                    Text(
+                                        stringResource(
+                                            if (kind == ExerciseKind.AMRAP) R.string.metric_rounds else R.string.ses_detail_left_reps,
+                                        ),
+                                    )
+                                },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                 singleLine = true,
                                 shape = RoundedCornerShape(14.dp),
@@ -917,7 +973,7 @@ private fun EditHistoricalSetSheet(
                                 modifier = Modifier.weight(1f),
                             )
                         }
-                        if (kind.requiresReps) {
+                        if (kind.tracksRepsOrRounds) {
                             OutlinedTextField(
                                 value = rightRepsText,
                                 onValueChange = { rightRepsText = it },
@@ -930,9 +986,9 @@ private fun EditHistoricalSetSheet(
                             )
                         }
                     }
-                    if (kind.requiresTime || kind.requiresDistance) {
+                    if (kind.tracksDuration || kind.requiresDistance) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (kind.requiresTime) {
+                            if (kind.tracksDuration) {
                                 OutlinedTextField(
                                     value = timeText,
                                     onValueChange = { timeText = it },
@@ -965,7 +1021,18 @@ private fun EditHistoricalSetSheet(
                         OutlinedTextField(
                             value = weightText,
                             onValueChange = { weightText = it },
-                            label = { Text(stringResource(R.string.ex_edit_weight_unit, unit.symbol)) },
+                            label = {
+                                Text(
+                                    stringResource(
+                                        when {
+                                            kind.isAssisted -> R.string.modality_assistance_label
+                                            kind.usesBodyweight -> R.string.ex_edit_added_weight
+                                            else -> R.string.ex_edit_weight_unit
+                                        },
+                                        unit.symbol,
+                                    ),
+                                )
+                            },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             singleLine = true,
                             shape = RoundedCornerShape(14.dp),
@@ -1012,7 +1079,18 @@ private fun EditHistoricalSetSheet(
                         OutlinedTextField(
                             value = weightText,
                             onValueChange = { weightText = it },
-                            label = { Text(stringResource(R.string.ex_edit_weight_unit, unit.symbol)) },
+                            label = {
+                                Text(
+                                    stringResource(
+                                        when {
+                                            kind.isAssisted -> R.string.modality_assistance_label
+                                            kind.usesBodyweight -> R.string.ex_edit_added_weight
+                                            else -> R.string.ex_edit_weight_unit
+                                        },
+                                        unit.symbol,
+                                    ),
+                                )
+                            },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             singleLine = true,
                             shape = RoundedCornerShape(14.dp),
@@ -1020,11 +1098,17 @@ private fun EditHistoricalSetSheet(
                             modifier = Modifier.weight(1f),
                         )
                     }
-                    if (kind.requiresReps) {
+                    if (kind.tracksRepsOrRounds) {
                         OutlinedTextField(
                             value = repsText,
                             onValueChange = { repsText = it },
-                            label = { Text(stringResource(R.string.ex_edit_col_reps)) },
+                            label = {
+                                Text(
+                                    stringResource(
+                                        if (kind == ExerciseKind.AMRAP) R.string.metric_rounds else R.string.ex_edit_col_reps,
+                                    ),
+                                )
+                            },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             singleLine = true,
                             shape = RoundedCornerShape(14.dp),
@@ -1032,7 +1116,7 @@ private fun EditHistoricalSetSheet(
                             modifier = Modifier.weight(1f),
                         )
                     }
-                    if (kind.requiresTime) {
+                    if (kind.tracksDuration) {
                         OutlinedTextField(
                             value = timeText,
                             onValueChange = { timeText = it },
@@ -1162,13 +1246,13 @@ private fun EditHistoricalSetSheet(
                             ?.let { w -> if (kind.usesBodyweight) w else w.coerceAtLeast(0.0) }
                             ?.let { UnitConverter.displayToKg(it, unit) }
                     } else null
-                    val r = if (kind.requiresReps) repsText.trim().toIntOrNull()?.coerceAtLeast(0) else null
+                    val r = if (kind.tracksRepsOrRounds) repsText.trim().toIntOrNull()?.coerceAtLeast(0) else null
                     val rwKg = if (splitSides && canSplitSides && kind.allowsOptionalWeight) {
                         rightWeightText.trim().replace(',', '.').toDoubleOrNull()
                             ?.let { w -> if (kind.usesBodyweight) w else w.coerceAtLeast(0.0) }
                             ?.let { UnitConverter.displayToKg(it, unit) }
                     } else null
-                    val rrParsed = if (splitSides && canSplitSides && kind.requiresReps) {
+                    val rrParsed = if (splitSides && canSplitSides && kind.tracksRepsOrRounds) {
                         rightRepsText.trim().toIntOrNull()?.coerceAtLeast(0)
                     } else null
                     val finalRightReps = if (splitSides && canSplitSides && rwKg == null && rrParsed == null) {
@@ -1176,7 +1260,7 @@ private fun EditHistoricalSetSheet(
                     } else {
                         rrParsed
                     }
-                    val t = if (kind.requiresTime) timeText.trim().toIntOrNull() else null
+                    val t = if (kind.tracksDuration) timeText.trim().toIntOrNull()?.coerceAtLeast(0) else null
                     val d = if (kind.requiresDistance) {
                         distanceText.trim().replace(',', '.').toDoubleOrNull()
                     } else null
@@ -1248,25 +1332,30 @@ private fun EditSessionInfoDialog(
                 )
 
                 val selectedEpochMs = selectedDate.atTime(timeOfDay).atZone(zone).toInstant().toEpochMilli()
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable { showDatePicker = true }
-                        .padding(vertical = 8.dp, horizontal = 4.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+                com.forge.workout.ui.components.ForgeTooltipBox(
+                    tooltip = stringResource(R.string.tooltip_log_past_date_time),
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Column {
-                        Text(stringResource(R.string.ses_detail_date_label), style = MaterialTheme.typography.labelSmall, color = c.inkMuted)
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            text = dateFormatter.format(Date(selectedEpochMs)),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = c.inkPrimary,
-                        )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { showDatePicker = true }
+                            .padding(vertical = 8.dp, horizontal = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column {
+                            Text(stringResource(R.string.ses_detail_date_label), style = MaterialTheme.typography.labelSmall, color = c.inkMuted)
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = dateFormatter.format(Date(selectedEpochMs)),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = c.inkPrimary,
+                            )
+                        }
+                        Icon(Icons.Default.CalendarMonth, null, tint = c.accent)
                     }
-                    Icon(Icons.Default.CalendarMonth, null, tint = c.accent)
                 }
 
                 OutlinedTextField(
@@ -1282,19 +1371,25 @@ private fun EditSessionInfoDialog(
             }
         },
         confirmButton = {
-            TextButton(
+            val saveText = stringResource(R.string.common_save)
+            com.forge.workout.ui.components.ForgeTooltipTextButton(
+                tooltip = saveText,
                 onClick = {
                     val mins = durationText.toIntOrNull()?.coerceIn(1, 1440) ?: initialDurationMinutes
                     val newStartedAt = selectedDate.atTime(timeOfDay).atZone(zone).toInstant().toEpochMilli()
                     onSave(title, newStartedAt, mins)
                 },
             ) {
-                Text(stringResource(R.string.common_save), color = c.accent, fontWeight = FontWeight.SemiBold)
+                Text(saveText, color = c.accent, fontWeight = FontWeight.SemiBold)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.common_cancel), color = c.inkSecondary)
+            val cancelText = stringResource(R.string.common_cancel)
+            com.forge.workout.ui.components.ForgeTooltipTextButton(
+                tooltip = cancelText,
+                onClick = onDismiss,
+            ) {
+                Text(cancelText, color = c.inkSecondary)
             }
         },
     )
@@ -1306,7 +1401,9 @@ private fun EditSessionInfoDialog(
         DatePickerDialog(
             onDismissRequest = { showDatePicker = false },
             confirmButton = {
-                TextButton(
+                val okText = stringResource(R.string.common_ok)
+                com.forge.workout.ui.components.ForgeTooltipTextButton(
+                    tooltip = okText,
                     onClick = {
                         pickerState.selectedDateMillis?.let { millis ->
                             selectedDate = Instant.ofEpochMilli(millis).atZone(java.time.ZoneOffset.UTC).toLocalDate()
@@ -1314,12 +1411,16 @@ private fun EditSessionInfoDialog(
                         showDatePicker = false
                     },
                 ) {
-                    Text(stringResource(R.string.common_ok), color = c.accent)
+                    Text(okText, color = c.accent)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showDatePicker = false }) {
-                    Text(stringResource(R.string.common_cancel), color = c.inkSecondary)
+                val cancelText = stringResource(R.string.common_cancel)
+                com.forge.workout.ui.components.ForgeTooltipTextButton(
+                    tooltip = cancelText,
+                    onClick = { showDatePicker = false },
+                ) {
+                    Text(cancelText, color = c.inkSecondary)
                 }
             },
         ) {
@@ -1346,8 +1447,10 @@ fun formatHistoricalSetMetrics(
     rightCode: String = "R",
     repsUnit: String = "reps",
     secSuffix: String = "s",
+    roundsUnit: String = "rounds",
+    assistSuffix: String = "assist",
 ): String {
-    if (set.hasSplitSides) {
+    if (set.hasSplitSides || kind == ExerciseKind.AMRAP || kind == ExerciseKind.EMOM || kind == ExerciseKind.TABATA) {
         return formatLoggedSetSummary(
             set = set,
             unit = settings.weightUnit,
@@ -1355,11 +1458,17 @@ fun formatHistoricalSetMetrics(
             rightCode = rightCode,
             repsUnit = repsUnit,
             secSuffix = secSuffix,
+            kind = kind,
+            roundsUnit = roundsUnit,
+            assistSuffix = assistSuffix,
         ).takeIf { it != "—" }.orEmpty()
     }
     val parts = mutableListOf<String>()
     if (kind.requiresWeight || (kind.allowsOptionalWeight && set.weightKg != null)) {
-        set.weightKg?.let { parts += UnitConverter.formatWeight(it, settings.weightUnit) }
+        set.weightKg?.let { kg ->
+            val base = UnitConverter.formatWeight(kg, settings.weightUnit)
+            parts += if (kind.isAssisted) "$base $assistSuffix" else base
+        }
     }
     if (kind.requiresReps) {
         set.reps?.let { parts += "$it $repsUnit" }

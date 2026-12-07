@@ -34,8 +34,49 @@ data class RoutineExercise(
     val restSeconds: Int? = null,
     val setTargets: List<SetTarget> = emptyList(),
     val supersetGroup: String? = null,
+    val tabataWorkSeconds: Int? = null,
+    val tabataRestSeconds: Int? = null,
+    val tabataRounds: Int? = null,
     val notes: String = "",
-)
+    val kindOverride: ExerciseKind? = null,
+    val modalityConfig: ModalityConfig? = null,
+) {
+    val isTabata: Boolean
+        get() = kindOverride == ExerciseKind.TABATA ||
+            (kindOverride == null && (tabataWorkSeconds ?: 0) > 0 && (tabataRounds ?: 0) > 0)
+
+    val isCircuitStation: Boolean
+        get() = SupersetLayout.isCircuitGroup(supersetGroup)
+
+    fun effectiveKind(exercise: Exercise): ExerciseKind = when {
+        kindOverride != null -> kindOverride
+        (tabataWorkSeconds ?: 0) > 0 && (tabataRounds ?: 0) > 0 -> ExerciseKind.TABATA
+        else -> exercise.kind
+    }
+
+    fun resolvedModalityConfig(exercise: Exercise): ModalityConfig? {
+        val kind = effectiveKind(exercise)
+        val merged = modalityConfig ?: exercise.modalityConfig
+        return when (kind) {
+            ExerciseKind.TABATA -> {
+                val base = merged ?: ModalityConfig()
+                val w = tabataWorkSeconds ?: base.tabataWorkSeconds ?: 20
+                val r = tabataRestSeconds ?: base.tabataRestSeconds ?: 10
+                val rounds = tabataRounds ?: base.tabataRounds ?: 8
+                base.copy(tabataWorkSeconds = w, tabataRestSeconds = r, tabataRounds = rounds)
+            }
+            else -> merged ?: ModalityConfig.defaultFor(kind)
+        }?.let { cfg ->
+            if (isCircuitStation && cfg.circuitTransitionSeconds == null && modalityConfig?.circuitTransitionSeconds != null) {
+                cfg.copy(
+                    circuitTransitionSeconds = modalityConfig.circuitTransitionSeconds,
+                    circuitRoundRestSeconds = modalityConfig.circuitRoundRestSeconds,
+                    circuitStationWorkSeconds = modalityConfig.circuitStationWorkSeconds,
+                )
+            } else cfg
+        }
+    }
+}
 
 data class RoutineExerciseDetail(
     val prescription: RoutineExercise,

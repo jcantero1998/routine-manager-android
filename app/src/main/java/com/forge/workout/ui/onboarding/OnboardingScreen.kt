@@ -26,7 +26,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CloudSync
-import androidx.compose.material.icons.outlined.HelpOutline
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.ViewModule
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
@@ -139,7 +139,10 @@ fun OnboardingScreen(
                     { step -= 1 }
                 } else null,
                 actions = {
-                    IconButton(onClick = { dismissWizard(onBack) }) {
+                    com.forge.workout.ui.components.ForgeTooltipIconButton(
+                        tooltip = stringResource(R.string.common_close),
+                        onClick = { dismissWizard(onBack) },
+                    ) {
                         Icon(
                             imageVector = Icons.Default.Close,
                             contentDescription = stringResource(R.string.common_close),
@@ -219,15 +222,17 @@ fun OnboardingScreen(
                     )
                     ForgeTonalButton(
                         text = stringResource(R.string.onboarding_help_cta),
-                        icon = Icons.Outlined.HelpOutline,
+                        icon = Icons.AutoMirrored.Outlined.HelpOutline,
                         onClick = onOpenHelp,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    TextButton(
+                    val skipLabel = stringResource(R.string.onboarding_skip)
+                    com.forge.workout.ui.components.ForgeTooltipTextButton(
+                        tooltip = skipLabel,
                         onClick = { dismissWizard(onCompletedDashboard) },
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text(stringResource(R.string.onboarding_skip), color = c.inkSecondary)
+                        Text(skipLabel, color = c.inkSecondary)
                     }
                 }
 
@@ -245,41 +250,46 @@ fun OnboardingScreen(
                     ForgeSurface(modifier = Modifier.fillMaxWidth()) {
                         starterExercises.forEachIndexed { idx, ex ->
                             val checked = ex.id in selectedStarterIds
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .toggleable(
-                                        value = checked,
-                                        role = Role.Checkbox,
-                                        onValueChange = { nowChecked ->
-                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                            selectedStarterIds = if (nowChecked) {
-                                                (selectedStarterIds + ex.id).distinct()
-                                            } else {
-                                                selectedStarterIds - ex.id
-                                            }
-                                        },
-                                    )
-                                    .padding(vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            com.forge.workout.ui.components.ForgeTooltipBox(
+                                tooltip = stringResource(R.string.tooltip_exercise_picker_row),
+                                modifier = Modifier.fillMaxWidth(),
                             ) {
-                                Checkbox(
-                                    checked = checked,
-                                    onCheckedChange = null,
-                                )
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = ex.name,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        color = c.inkPrimary,
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .toggleable(
+                                            value = checked,
+                                            role = Role.Checkbox,
+                                            onValueChange = { nowChecked ->
+                                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                selectedStarterIds = if (nowChecked) {
+                                                    (selectedStarterIds + ex.id).distinct()
+                                                } else {
+                                                    selectedStarterIds - ex.id
+                                                }
+                                            },
+                                        )
+                                        .padding(vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    Checkbox(
+                                        checked = checked,
+                                        onCheckedChange = null,
                                     )
-                                    Text(
-                                        text = ex.muscleGroups.take(2).map { it.localizedLabel() }.joinToString(", "),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = c.inkSecondary,
-                                    )
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = ex.name,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = c.inkPrimary,
+                                        )
+                                        Text(
+                                            text = ex.muscleGroups.take(2).map { it.localizedLabel() }.joinToString(", "),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = c.inkSecondary,
+                                        )
+                                    }
                                 }
                             }
                             if (idx < starterExercises.lastIndex) ForgeHairline()
@@ -435,11 +445,13 @@ fun OnboardingScreen(
                         },
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    TextButton(
+                    val skipLabel = stringResource(R.string.onboarding_skip)
+                    com.forge.workout.ui.components.ForgeTooltipTextButton(
+                        tooltip = skipLabel,
                         onClick = { dismissWizard(onCompletedDashboard) },
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text(stringResource(R.string.onboarding_skip), color = c.inkSecondary)
+                        Text(skipLabel, color = c.inkSecondary)
                     }
                 }
             }

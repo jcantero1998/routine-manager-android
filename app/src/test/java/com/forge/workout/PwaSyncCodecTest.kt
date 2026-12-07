@@ -409,6 +409,175 @@ class PwaSyncCodecTest {
         assertEquals(listOf(MuscleGroup.BACK), decodedEdited.muscleGroups)
     }
 
+    @Test
+    fun tabataPrescriptionAndSessionRoundTrip_preservesWorkRestAndRounds() {
+        val ex = Exercise(
+            id = "ex-burpee",
+            name = "Burpees",
+            kind = ExerciseKind.TIME,
+        )
+        val rx = RoutineExercise(
+            id = "rx-tabata",
+            routineId = "rt-hiit",
+            exerciseId = ex.id,
+            position = 0,
+            targetSets = 1,
+            targetTimeSeconds = 20,
+            restSeconds = 10,
+            tabataWorkSeconds = 20,
+            tabataRestSeconds = 10,
+            tabataRounds = 8,
+        )
+        val routine = Routine(
+            id = "rt-hiit",
+            name = "HIIT Tabata",
+            createdAt = 100L,
+            updatedAt = 200L,
+        )
+        val routineWire = PwaSyncCodec.encodeRoutine(
+            RoutineWithExercises(routine, listOf(RoutineExerciseDetail(rx, ex))),
+        )
+        val decodedRoutine = PwaSyncCodec.decodeRoutine(routineWire, mapOf(ex.id to ex))!!
+        val decRx = decodedRoutine.prescriptions.single()
+        assertTrue(decRx.isTabata)
+        assertEquals(20, decRx.tabataWorkSeconds)
+        assertEquals(10, decRx.tabataRestSeconds)
+        assertEquals(8, decRx.tabataRounds)
+
+        val session = WorkoutSession(
+            id = "ses-tabata",
+            routineId = routine.id,
+            routineNameSnapshot = routine.name,
+            status = SessionStatus.COMPLETED,
+            startedAt = 1_000L,
+            endedAt = 241_000L,
+        )
+        val entry = SessionEntry(
+            id = "entry-tabata",
+            sessionId = session.id,
+            exerciseId = ex.id,
+            position = 0,
+            exerciseNameSnapshot = ex.name,
+            exerciseKindSnapshot = ExerciseKind.TIME,
+            tabataWorkSeconds = 20,
+            tabataRestSeconds = 10,
+            tabataRounds = 8,
+        )
+        val set = LoggedSet("set-t1", entry.id, 0, timeSeconds = 240, completedAt = 241_000L)
+        val sessionWire = PwaSyncCodec.encodeSession(
+            WorkoutSessionWithDetails(session, listOf(SessionEntryWithSets(entry, listOf(set)))),
+        )
+        val decodedSession = PwaSyncCodec.decodeSession(
+            obj = sessionWire,
+            exercisesById = mapOf(ex.id to ex),
+        )!!
+        val decEntry = decodedSession.entries.single().entry
+        assertTrue(decEntry.isTabata)
+        assertEquals(20, decEntry.tabataWorkSeconds)
+        assertEquals(10, decEntry.tabataRestSeconds)
+        assertEquals(8, decEntry.tabataRounds)
+    }
+
+    @Test
+    fun exerciseRoundTrip_encodesAndDecodesForgeImagesUrlsAndDataUrls() {
+        val sampleDataUrl = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD="
+        val remoteUrl = "https://cdn.example.com/squat.jpg"
+        val ex = Exercise(
+            id = "ex-photos",
+            name = "Back Squat",
+            imagePaths = listOf(remoteUrl),
+        )
+        val wire = PwaSyncCodec.encodeExercise(
+            ex = ex,
+            encodedImages = listOf(remoteUrl, sampleDataUrl),
+            preservedImageIds = listOf("blob-1"),
+        )
+        val forgeImages = wire["forgeImages"]!!.jsonArray.map { (it as JsonPrimitive).content }
+        assertTrue(remoteUrl in forgeImages)
+        assertTrue(sampleDataUrl in forgeImages)
+        assertEquals(listOf("blob-1"), wire["imageIds"]!!.jsonArray.map { (it as JsonPrimitive).content })
+
+        val extracted = PwaSyncCodec.extractRemoteImages(wire)
+        assertEquals(listOf(remoteUrl, sampleDataUrl), extracted)
+
+        val decoded = PwaSyncCodec.decodeExercise(obj = wire)!!
+        assertEquals("Back Squat", decoded.name)
+    }
+
+    @Test
+    fun extendedModalities_roundTripWithPwaCompatibleWireAndForgeExtensions() {
+        val kindsWithConfigs = listOf(
+            ExerciseKind.ASSISTED_REPS to null,
+            ExerciseKind.EMOM to com.forge.workout.domain.model.ModalityConfig(
+                emomIntervalSeconds = 60,
+                emomRounds = 12,
+                emomTargetReps = 8,
+            ),
+            ExerciseKind.AMRAP to com.forge.workout.domain.model.ModalityConfig(amrapDurationSeconds = 480),
+            ExerciseKind.ISOMETRIC_HOLD to com.forge.workout.domain.model.ModalityConfig(holdTargetSeconds = 45, holdPrepSeconds = 5),
+            ExerciseKind.REST_PAUSE to com.forge.workout.domain.model.ModalityConfig(
+                restPauseMiniRestSeconds = 20,
+                restPauseTargetMiniSets = 3,
+                restPauseRepThreshold = 4,
+            ),
+            ExerciseKind.TEMPO to com.forge.workout.domain.model.ModalityConfig(
+                tempoEccentricSec = 4,
+                tempoBottomPauseSec = 1,
+                tempoConcentricSec = 1,
+                tempoTopPauseSec = 0,
+            ),
+            ExerciseKind.TABATA to com.forge.workout.domain.model.ModalityConfig(
+                tabataWorkSeconds = 30,
+                tabataRestSeconds = 15,
+                tabataRounds = 10,
+            ),
+        )
+        for ((kind, cfg) in kindsWithConfigs) {
+            val ex = Exercise(
+                id = "ex-${kind.name}",
+                name = "Test ${kind.displayName}",
+                kind = kind,
+                modalityConfig = cfg,
+            )
+            val wire = PwaSyncCodec.encodeExercise(ex)
+            // PWA-safe fallback string sits in "kind", full modality in "forgeExerciseKind"
+            val pwaKindWire = (wire["kind"] as JsonPrimitive).content
+            assertTrue(
+                "PWA kind wire must stay within classic PWA wire set, was $pwaKindWire",
+                pwaKindWire in setOf(
+                    "weight_reps",
+                    "weight_time",
+                    "weight_reps_time_distance",
+                    "time",
+                    "distance",
+                    "bodyweight_reps",
+                    "bodyweight_time",
+                ),
+            )
+            val decoded = PwaSyncCodec.decodeExercise(wire)!!
+            assertEquals(kind, decoded.kind)
+            assertEquals(cfg, decoded.modalityConfig)
+
+            val session = WorkoutSession("ses-${kind.name}", null, "Modality", SessionStatus.COMPLETED, 1_000L, 2_000L)
+            val entry = SessionEntry(
+                id = "ent-${kind.name}",
+                sessionId = session.id,
+                exerciseId = ex.id,
+                position = 0,
+                exerciseNameSnapshot = ex.name,
+                exerciseKindSnapshot = kind,
+                modalityConfig = cfg,
+            )
+            val sesWire = PwaSyncCodec.encodeSession(
+                WorkoutSessionWithDetails(session, listOf(SessionEntryWithSets(entry, emptyList()))),
+            )
+            val decSes = PwaSyncCodec.decodeSession(sesWire, exercisesById = mapOf(ex.id to ex))!!
+            val decEntry = decSes.entries.single().entry
+            assertEquals(kind, decEntry.effectiveKind)
+            assertEquals(cfg, decEntry.modalityConfig)
+        }
+    }
+
     private fun kotlinx.serialization.json.JsonElement.jsonPrimitiveOrInt(): Int? =
         (this as? JsonPrimitive)?.intOrNull
 }

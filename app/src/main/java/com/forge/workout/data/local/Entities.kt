@@ -15,6 +15,7 @@ import com.forge.workout.domain.model.LoggedSet
 import com.forge.workout.domain.model.MesoProgression
 import com.forge.workout.domain.model.MesoWeekOverride
 import com.forge.workout.domain.model.Mesocycle
+import com.forge.workout.domain.model.ModalityConfig
 import com.forge.workout.domain.model.MuscleGroup
 import com.forge.workout.domain.model.Routine
 import com.forge.workout.domain.model.RoutineExercise
@@ -57,6 +58,7 @@ data class ExerciseEntity(
     val isArchived: Boolean,
     val createdAt: Long,
     val updatedAt: Long,
+    val modalityConfig: ModalityConfig? = null,
 )
 
 @Entity(tableName = "routines")
@@ -110,7 +112,12 @@ data class RoutineExerciseEntity(
     val restSeconds: Int?,
     val setTargets: List<SetTarget>,
     val supersetGroup: String? = null,
+    val tabataWorkSeconds: Int? = null,
+    val tabataRestSeconds: Int? = null,
+    val tabataRounds: Int? = null,
     val notes: String,
+    val kindOverride: ExerciseKind? = null,
+    val modalityConfig: ModalityConfig? = null,
 )
 
 @Entity(
@@ -172,7 +179,11 @@ data class SessionEntryEntity(
     val defaultRestSecondsSnapshot: Int?,
     val targetSummarySnapshot: String,
     val supersetGroup: String? = null,
+    val tabataWorkSeconds: Int? = null,
+    val tabataRestSeconds: Int? = null,
+    val tabataRounds: Int? = null,
     val notes: String,
+    val modalityConfig: ModalityConfig? = null,
 )
 
 @Entity(
@@ -335,6 +346,7 @@ fun ExerciseEntity.toDomain() = Exercise(
     isArchived = isArchived,
     createdAt = createdAt,
     updatedAt = updatedAt,
+    modalityConfig = modalityConfig,
 )
 
 fun Exercise.toEntity() = ExerciseEntity(
@@ -363,6 +375,7 @@ fun Exercise.toEntity() = ExerciseEntity(
     isArchived = isArchived,
     createdAt = createdAt,
     updatedAt = updatedAt,
+    modalityConfig = modalityConfig,
 )
 
 fun RoutineEntity.toDomain() = Routine(
@@ -407,7 +420,12 @@ fun RoutineExerciseEntity.toDomain() = RoutineExercise(
     restSeconds = restSeconds,
     setTargets = setTargets,
     supersetGroup = supersetGroup,
+    tabataWorkSeconds = tabataWorkSeconds,
+    tabataRestSeconds = tabataRestSeconds,
+    tabataRounds = tabataRounds,
     notes = notes,
+    kindOverride = kindOverride,
+    modalityConfig = modalityConfig,
 )
 
 fun RoutineExercise.toEntity() = RoutineExerciseEntity(
@@ -426,7 +444,12 @@ fun RoutineExercise.toEntity() = RoutineExerciseEntity(
     restSeconds = restSeconds,
     setTargets = setTargets,
     supersetGroup = supersetGroup,
+    tabataWorkSeconds = tabataWorkSeconds,
+    tabataRestSeconds = tabataRestSeconds,
+    tabataRounds = tabataRounds,
     notes = notes,
+    kindOverride = kindOverride,
+    modalityConfig = modalityConfig,
 )
 
 fun RoutineWithExercisesRow.toDomain(): RoutineWithExercises {
@@ -502,7 +525,11 @@ fun SessionEntryEntity.toDomain() = SessionEntry(
     defaultRestSecondsSnapshot = defaultRestSecondsSnapshot,
     targetSummarySnapshot = targetSummarySnapshot,
     supersetGroup = supersetGroup,
+    tabataWorkSeconds = tabataWorkSeconds,
+    tabataRestSeconds = tabataRestSeconds,
+    tabataRounds = tabataRounds,
     notes = notes,
+    modalityConfig = modalityConfig,
 )
 
 fun SessionEntry.toEntity() = SessionEntryEntity(
@@ -519,7 +546,11 @@ fun SessionEntry.toEntity() = SessionEntryEntity(
     defaultRestSecondsSnapshot = defaultRestSecondsSnapshot,
     targetSummarySnapshot = targetSummarySnapshot,
     supersetGroup = supersetGroup,
+    tabataWorkSeconds = tabataWorkSeconds,
+    tabataRestSeconds = tabataRestSeconds,
+    tabataRounds = tabataRounds,
     notes = notes,
+    modalityConfig = modalityConfig,
 )
 
 fun LoggedSetEntity.toDomain() = LoggedSet(

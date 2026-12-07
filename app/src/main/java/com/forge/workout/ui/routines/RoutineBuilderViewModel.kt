@@ -136,12 +136,13 @@ class RoutineBuilderViewModel(
         _uiState.update { s ->
             var pos = s.items.size
             val added = selected.map { ex ->
+                val fallbackSets = if (ex.kind.isTimedBlock || ex.kind == com.forge.workout.domain.model.ExerciseKind.REST_PAUSE) 1 else 3
                 val prescription = RoutineExercise(
                     id = UUID.randomUUID().toString(),
                     routineId = targetRoutineId,
                     exerciseId = ex.id,
                     position = pos++,
-                    targetSets = (ex.defaultSets ?: 3).coerceAtLeast(1),
+                    targetSets = (ex.defaultSets ?: fallbackSets).coerceAtLeast(1),
                     targetWeightKg = ex.defaultWeightKg,
                     targetReps = ex.defaultReps,
                     targetRepsMax = ex.defaultRepsMax,
@@ -151,6 +152,7 @@ class RoutineBuilderViewModel(
                     targetRirMax = ex.defaultRirMax,
                     restSeconds = ex.defaultRestSeconds,
                     setTargets = ex.defaultSetTargets,
+                    modalityConfig = ex.modalityConfig,
                     notes = "",
                 )
                 RoutineExerciseDetail(prescription = prescription, exercise = ex)
@@ -226,6 +228,25 @@ class RoutineBuilderViewModel(
                 restSeconds = oldRx.restSeconds ?: replacement.defaultRestSeconds,
                 setTargets = nextSetTargets,
                 supersetGroup = oldRx.supersetGroup,
+                modalityConfig = replacement.modalityConfig?.let { repCfg ->
+                    // Preserve any circuit metadata on oldRx if present
+                    val oldCfg = oldRx.modalityConfig
+                    if (oldCfg != null && (oldCfg.circuitTransitionSeconds != null || oldCfg.circuitRoundRestSeconds != null || oldCfg.circuitStationWorkSeconds != null)) {
+                        repCfg.copy(
+                            circuitTransitionSeconds = oldCfg.circuitTransitionSeconds,
+                            circuitRoundRestSeconds = oldCfg.circuitRoundRestSeconds,
+                            circuitStationWorkSeconds = oldCfg.circuitStationWorkSeconds,
+                        )
+                    } else repCfg
+                } ?: oldRx.modalityConfig?.let { oldCfg ->
+                    if (oldCfg.circuitTransitionSeconds != null || oldCfg.circuitRoundRestSeconds != null || oldCfg.circuitStationWorkSeconds != null) {
+                        com.forge.workout.domain.model.ModalityConfig(
+                            circuitTransitionSeconds = oldCfg.circuitTransitionSeconds,
+                            circuitRoundRestSeconds = oldCfg.circuitRoundRestSeconds,
+                            circuitStationWorkSeconds = oldCfg.circuitStationWorkSeconds,
+                        )
+                    } else null
+                },
                 notes = oldRx.notes,
             )
             mutable[index] = RoutineExerciseDetail(prescription = updatedRx, exercise = replacement)
@@ -264,6 +285,85 @@ class RoutineBuilderViewModel(
             val cleaned = SupersetLayout.cleanupSingletonGroups(rawGroups)
             val updated = s.items.mapIndexed { idx, detail ->
                 detail.copy(prescription = detail.prescription.copy(supersetGroup = cleaned[idx]))
+            }
+            s.copy(items = updated)
+        }
+    }
+
+    fun applyCircuit(
+        stationIds: List<String>,
+        transitionSeconds: Int,
+        roundRestSeconds: Int,
+        stationWorkSeconds: Int?,
+        rounds: Int? = null,
+    ) {
+        _uiState.update { s ->
+            val selectedSet = stationIds.toSet()
+            if (selectedSet.size < 2) return@update s
+            val groupId = s.items.firstOrNull { it.prescription.id in selectedSet && it.prescription.isCircuitStation }
+                ?.prescription?.supersetGroup
+                ?: "${SupersetLayout.CIRCUIT_PREFIX}${UUID.randomUUID().toString().take(8)}"
+            val safeTransition = transitionSeconds.coerceIn(0, 120)
+            val safeRoundRest = roundRestSeconds.coerceIn(0, 600)
+            val safeStationWork = stationWorkSeconds?.coerceIn(5, 600)
+            val targetRounds = rounds?.coerceIn(1, 20)
+            val updated = s.items.map { detail ->
+                val rx = detail.prescription
+                if (rx.id in selectedSet) {
+                    val baseCfg = rx.modalityConfig ?: detail.exercise.modalityConfig ?: com.forge.workout.domain.model.ModalityConfig()
+                    detail.copy(
+                        prescription = rx.copy(
+                            targetSets = targetRounds ?: rx.targetSets,
+                            supersetGroup = groupId,
+                            modalityConfig = baseCfg.copy(
+                                circuitTransitionSeconds = safeTransition,
+                                circuitRoundRestSeconds = safeRoundRest,
+                                circuitStationWorkSeconds = safeStationWork,
+                            ),
+                        ),
+                    )
+                } else if (rx.isCircuitStation) {
+                    detail.copy(
+                        prescription = rx.copy(
+                            supersetGroup = null,
+                            modalityConfig = rx.modalityConfig?.copy(
+                                circuitTransitionSeconds = null,
+                                circuitRoundRestSeconds = null,
+                                circuitStationWorkSeconds = null,
+                            )?.takeUnless { it.isEmpty() },
+                        ),
+                    )
+                } else {
+                    detail
+                }
+            }
+            val cleaned = SupersetLayout.cleanupSingletonGroups(updated.map { it.prescription.supersetGroup })
+            s.copy(
+                items = updated.mapIndexed { idx, d ->
+                    d.copy(prescription = d.prescription.copy(supersetGroup = cleaned[idx]))
+                },
+            )
+        }
+    }
+
+    fun clearCircuit() {
+        _uiState.update { s ->
+            val updated = s.items.map { detail ->
+                val rx = detail.prescription
+                if (rx.isCircuitStation) {
+                    detail.copy(
+                        prescription = rx.copy(
+                            supersetGroup = null,
+                            modalityConfig = rx.modalityConfig?.copy(
+                                circuitTransitionSeconds = null,
+                                circuitRoundRestSeconds = null,
+                                circuitStationWorkSeconds = null,
+                            )?.takeUnless { it.isEmpty() },
+                        ),
+                    )
+                } else {
+                    detail
+                }
             }
             s.copy(items = updated)
         }

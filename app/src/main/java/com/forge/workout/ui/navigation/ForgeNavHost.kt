@@ -1,6 +1,16 @@
 package com.forge.workout.ui.navigation
 
 import android.net.Uri
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -44,6 +54,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -74,8 +85,10 @@ import com.forge.workout.ui.coaching.CoachClientsScreen
 import com.forge.workout.ui.coaching.CoachInvitationsScreen
 import com.forge.workout.ui.coaching.CoachSessionDetailScreen
 import com.forge.workout.ui.coaching.MyTrainersScreen
+import com.forge.workout.R
 import com.forge.workout.ui.components.ActiveWorkoutMiniBar
 import com.forge.workout.ui.components.ForgeHairline
+import com.forge.workout.ui.components.ForgeTooltipBox
 import com.forge.workout.ui.i18n.localizedLabel
 import com.forge.workout.ui.exercises.ExerciseDetailScreen
 import com.forge.workout.ui.exercises.ExerciseEditScreen
@@ -211,6 +224,7 @@ fun ForgeAppShell(
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
     var progressSelectedSegment by rememberSaveable { mutableIntStateOf(0) }
+    var isHomeHeroVisible by remember { mutableStateOf(false) }
     val appView by container.appModeManager.appView.collectAsStateWithLifecycle()
     val canSwitchToTrainer by container.appModeManager.canSwitchToTrainer.collectAsStateWithLifecycle()
     val haptics = LocalHapticFeedback.current
@@ -411,16 +425,42 @@ fun ForgeAppShell(
                         .background(c.canvas)
                         .navigationBarsPadding(),
                 ) {
-                    if (activeSession != null && currentRoute != ForgeRoutes.HOME) {
-                        ActiveWorkoutMiniBar(
-                            sessionDetails = activeSession,
-                            restState = restTimerState,
-                            onResumeClick = {
-                                navController.navigate(ForgeRoutes.WORKOUT_ACTIVE) {
-                                    launchSingleTop = true
-                                }
-                            },
-                        )
+                    val showMiniBar = activeSession != null && (currentRoute != ForgeRoutes.HOME || !isHomeHeroVisible)
+                    AnimatedVisibility(
+                        visible = showMiniBar,
+                        enter = expandVertically(
+                            expandFrom = Alignment.Bottom,
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioNoBouncy,
+                                stiffness = Spring.StiffnessMediumLow,
+                            ),
+                        ) + slideInVertically(
+                            initialOffsetY = { -it / 2 },
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioNoBouncy,
+                                stiffness = Spring.StiffnessMediumLow,
+                            ),
+                        ) + fadeIn(animationSpec = tween(200)),
+                        exit = shrinkVertically(
+                            shrinkTowards = Alignment.Bottom,
+                            animationSpec = tween(180),
+                        ) + slideOutVertically(
+                            targetOffsetY = { -it / 2 },
+                            animationSpec = tween(180),
+                        ) + fadeOut(animationSpec = tween(150)),
+                    ) {
+                        val sessionForBar = activeSession
+                        if (sessionForBar != null) {
+                            ActiveWorkoutMiniBar(
+                                sessionDetails = sessionForBar,
+                                restState = restTimerState,
+                                onResumeClick = {
+                                    navController.navigate(ForgeRoutes.WORKOUT_ACTIVE) {
+                                        launchSingleTop = true
+                                    }
+                                },
+                            )
+                        }
                     }
                     ForgeHairline(color = c.hairline)
                     Row(
@@ -435,48 +475,59 @@ fun ForgeAppShell(
                                 val selected = navBackStackEntry?.destination?.hierarchy?.any {
                                     it.route == tab.route
                                 } == true
-                                Column(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .selectable(
-                                            selected = selected,
-                                            role = Role.Tab,
-                                            interactionSource = remember { MutableInteractionSource() },
-                                            indication = ripple(bounded = true, color = c.accent),
-                                            onClick = {
-                                                if (!selected) {
-                                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                }
-                                                navController.navigate(tab.route) {
-                                                    popUpTo(ForgeRoutes.COACH_CLIENTS) {
-                                                        saveState = true
-                                                    }
-                                                    launchSingleTop = true
-                                                    restoreState = tab.route != ForgeRoutes.COACH_CLIENTS
-                                                }
-                                            },
-                                        )
-                                        .padding(vertical = 8.dp, horizontal = 4.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.Center,
+                                val trainerTabTooltip = stringResource(
+                                    when (tab) {
+                                        TrainerBottomTab.CLIENTS -> R.string.tooltip_nav_coach_clients
+                                        TrainerBottomTab.INVITATIONS -> R.string.tooltip_nav_coach_invitations
+                                    },
+                                )
+                                ForgeTooltipBox(
+                                    tooltip = trainerTabTooltip,
+                                    modifier = Modifier.weight(1f),
                                 ) {
-                                    val tabLabel = tab.localizedLabel()
-                                    Icon(
-                                        imageVector = tab.icon,
-                                        contentDescription = null,
-                                        tint = if (selected) c.accent else c.inkMuted,
-                                        modifier = Modifier.size(22.dp),
-                                    )
-                                    Spacer(Modifier.height(3.dp))
-                                    Text(
-                                        text = tabLabel,
-                                        fontSize = 11.sp,
-                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                                        color = if (selected) c.accent else c.inkMuted,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .selectable(
+                                                selected = selected,
+                                                role = Role.Tab,
+                                                interactionSource = remember { MutableInteractionSource() },
+                                                indication = ripple(bounded = true, color = c.accent),
+                                                onClick = {
+                                                    if (!selected) {
+                                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                    }
+                                                    navController.navigate(tab.route) {
+                                                        popUpTo(ForgeRoutes.COACH_CLIENTS) {
+                                                            saveState = true
+                                                        }
+                                                        launchSingleTop = true
+                                                        restoreState = tab.route != ForgeRoutes.COACH_CLIENTS
+                                                    }
+                                                },
+                                            )
+                                            .padding(vertical = 8.dp, horizontal = 4.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.Center,
+                                    ) {
+                                        val tabLabel = tab.localizedLabel()
+                                        Icon(
+                                            imageVector = tab.icon,
+                                            contentDescription = null,
+                                            tint = if (selected) c.accent else c.inkMuted,
+                                            modifier = Modifier.size(22.dp),
+                                        )
+                                        Spacer(Modifier.height(3.dp))
+                                        Text(
+                                            text = tabLabel,
+                                            fontSize = 11.sp,
+                                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                            color = if (selected) c.accent else c.inkMuted,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
                                 }
                             }
                         } else {
@@ -484,48 +535,61 @@ fun ForgeAppShell(
                                 val selected = navBackStackEntry?.destination?.hierarchy?.any {
                                     it.route == tab.route
                                 } == true
-                                Column(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .selectable(
-                                            selected = selected,
-                                            role = Role.Tab,
-                                            interactionSource = remember { MutableInteractionSource() },
-                                            indication = ripple(bounded = true, color = c.accent),
-                                            onClick = {
-                                                if (!selected) {
-                                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                }
-                                                navController.navigate(tab.route) {
-                                                    popUpTo(navController.graph.findStartDestination().id) {
-                                                        saveState = true
-                                                    }
-                                                    launchSingleTop = true
-                                                    restoreState = !selected && tab.route != ForgeRoutes.HOME
-                                                }
-                                            },
-                                        )
-                                        .padding(vertical = 8.dp, horizontal = 4.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.Center,
+                                val tabTooltip = stringResource(
+                                    when (tab) {
+                                        BottomTab.HOME -> R.string.tooltip_nav_home
+                                        BottomTab.ROUTINES -> R.string.tooltip_nav_routines
+                                        BottomTab.EXERCISES -> R.string.tooltip_nav_exercises
+                                        BottomTab.PROGRESS -> R.string.tooltip_nav_progress
+                                    },
+                                )
+                                ForgeTooltipBox(
+                                    tooltip = tabTooltip,
+                                    modifier = Modifier.weight(1f),
                                 ) {
-                                    val tabLabel = tab.localizedLabel()
-                                    Icon(
-                                        imageVector = tab.icon,
-                                        contentDescription = null,
-                                        tint = if (selected) c.accent else c.inkMuted,
-                                        modifier = Modifier.size(22.dp),
-                                    )
-                                    Spacer(Modifier.height(3.dp))
-                                    Text(
-                                        text = tabLabel,
-                                        fontSize = 11.sp,
-                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                                        color = if (selected) c.accent else c.inkMuted,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .selectable(
+                                                selected = selected,
+                                                role = Role.Tab,
+                                                interactionSource = remember { MutableInteractionSource() },
+                                                indication = ripple(bounded = true, color = c.accent),
+                                                onClick = {
+                                                    if (!selected) {
+                                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                    }
+                                                    navController.navigate(tab.route) {
+                                                        popUpTo(navController.graph.findStartDestination().id) {
+                                                            saveState = true
+                                                        }
+                                                        launchSingleTop = true
+                                                        restoreState = !selected && tab.route != ForgeRoutes.HOME
+                                                    }
+                                                },
+                                            )
+                                            .padding(vertical = 8.dp, horizontal = 4.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.Center,
+                                    ) {
+                                        val tabLabel = tab.localizedLabel()
+                                        Icon(
+                                            imageVector = tab.icon,
+                                            contentDescription = null,
+                                            tint = if (selected) c.accent else c.inkMuted,
+                                            modifier = Modifier.size(22.dp),
+                                        )
+                                        Spacer(Modifier.height(3.dp))
+                                        Text(
+                                            text = tabLabel,
+                                            fontSize = 11.sp,
+                                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                            color = if (selected) c.accent else c.inkMuted,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -568,6 +632,8 @@ fun ForgeAppShell(
                         val dest = if (withWarmup) ForgeRoutes.WORKOUT_WARMUP else ForgeRoutes.WORKOUT_ACTIVE
                         navController.navigate(dest) { launchSingleTop = true }
                     },
+                    restState = restTimerState,
+                    onActiveHeroVisibleChanged = { isHomeHeroVisible = it },
                 )
             }
 

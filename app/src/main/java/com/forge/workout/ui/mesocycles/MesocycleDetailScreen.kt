@@ -10,9 +10,12 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -31,10 +34,10 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
@@ -63,6 +66,7 @@ import com.forge.workout.domain.model.AppSettings
 import com.forge.workout.domain.model.MesoWeekOverride
 import com.forge.workout.domain.model.Mesocycle
 import com.forge.workout.domain.model.Routine
+import com.forge.workout.ui.components.ForgeImeBackHandler
 import com.forge.workout.domain.model.normalizeWeekDays
 import com.forge.workout.domain.model.resolveMesoWeek
 import com.forge.workout.ui.components.ForgeConfirmDialog
@@ -156,11 +160,17 @@ fun MesocycleDetailScreen(
                 onBack = onBack,
                 actions = {
                     meso?.let { m ->
-                        IconButton(onClick = { onEdit(m.id) }) {
+                        com.forge.workout.ui.components.ForgeTooltipIconButton(
+                            tooltip = stringResource(R.string.meso_detail_edit_desc),
+                            onClick = { onEdit(m.id) },
+                        ) {
                             Icon(Icons.Default.Edit, stringResource(R.string.meso_detail_edit_desc), tint = c.inkPrimary)
                         }
                         Box {
-                            IconButton(onClick = { showMenu = true }) {
+                            com.forge.workout.ui.components.ForgeTooltipIconButton(
+                                tooltip = stringResource(R.string.common_more_options),
+                                onClick = { showMenu = true },
+                            ) {
                                 Icon(Icons.Default.MoreVert, stringResource(R.string.common_more_options), tint = c.inkPrimary)
                             }
                             DropdownMenu(
@@ -258,6 +268,7 @@ fun MesocycleDetailScreen(
                     ForgePrimaryButton(
                         text = stringResource(R.string.meso_detail_start_today, todayName),
                         icon = Icons.Default.PlayArrow,
+                        tooltip = stringResource(R.string.tooltip_home_start_meso_today),
                         onClick = { launchBlockWorkout(block, curWeekIdx, todayDayIdx, todayRoutineId) },
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -355,7 +366,10 @@ fun MesocycleDetailScreen(
                                         .padding(horizontal = 7.dp, vertical = 3.dp),
                                 )
                             }
-                            TextButton(onClick = { editingWeekIndex = wkIdx }) {
+                            com.forge.workout.ui.components.ForgeTooltipTextButton(
+                                tooltip = stringResource(R.string.tooltip_meso_week_override),
+                                onClick = { editingWeekIndex = wkIdx },
+                            ) {
                                 Text(stringResource(R.string.common_edit), color = c.accent)
                             }
                         }
@@ -376,24 +390,36 @@ fun MesocycleDetailScreen(
                                 val rId = resolvedDays.getOrNull(dayIdx)
                                 val rName = rId?.let { routinesById[it]?.name }
                                 val dayLabel = localizedWeekdayShort(dayIdx + 1)
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(if (rName != null) c.canvas else c.surfaceSubtle)
-                                        .then(
-                                            if (rId != null && rName != null && activeSession == null) {
-                                                Modifier.clickable { launchBlockWorkout(block, wkIdx, dayIdx, rId) }
-                                            } else Modifier,
+                                val isClickableDay = rId != null && rName != null && activeSession == null
+                                val dayChip: @Composable () -> Unit = {
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(if (rName != null) c.canvas else c.surfaceSubtle)
+                                            .then(
+                                                if (isClickableDay) {
+                                                    Modifier.clickable { launchBlockWorkout(block, wkIdx, dayIdx, rId!!) }
+                                                } else Modifier,
+                                            )
+                                            .padding(horizontal = 9.dp, vertical = 6.dp),
+                                    ) {
+                                        Text(
+                                            text = if (rName != null) "$dayLabel · $rName" else "$dayLabel · $restLabel",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = if (rName != null) c.inkPrimary else c.inkMuted,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
                                         )
-                                        .padding(horizontal = 9.dp, vertical = 6.dp),
-                                ) {
-                                    Text(
-                                        text = if (rName != null) "$dayLabel · $rName" else "$dayLabel · $restLabel",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = if (rName != null) c.inkPrimary else c.inkMuted,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
+                                    }
+                                }
+                                if (isClickableDay) {
+                                    com.forge.workout.ui.components.ForgeTooltipBox(
+                                        tooltip = stringResource(R.string.tooltip_home_start_routine),
+                                    ) {
+                                        dayChip()
+                                    }
+                                } else {
+                                    dayChip()
                                 }
                             }
                         }
@@ -454,7 +480,7 @@ fun MesocycleDetailScreen(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun WeekOverrideSheet(
     block: Mesocycle,
@@ -474,16 +500,20 @@ private fun WeekOverrideSheet(
     var pickingDayIdx by remember { mutableStateOf<Int?>(null) }
 
     val routinesById = remember(routines) { routines.associateBy { it.id } }
+    val isImeVisible = WindowInsets.isImeVisible
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = c.surfaceSheet,
+        properties = ModalBottomSheetProperties(shouldDismissOnBackPress = !isImeVisible),
     ) {
+        ForgeImeBackHandler()
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
+                .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 24.dp),
@@ -543,15 +573,20 @@ private fun WeekOverrideSheet(
                 (0 until 7).forEach { dayIdx ->
                     val rId = days.getOrNull(dayIdx)
                     val rName = rId?.let { routinesById[it]?.name } ?: stringResource(R.string.common_rest_day)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { pickingDayIdx = dayIdx }
-                            .padding(vertical = 8.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                    com.forge.workout.ui.components.ForgeTooltipBox(
+                        tooltip = stringResource(R.string.tooltip_meso_day_slot),
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text(localizedWeekdayShort(dayIdx + 1), color = c.inkPrimary)
-                        Text(rName, color = if (rId != null) c.accent else c.inkMuted)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { pickingDayIdx = dayIdx }
+                                .padding(vertical = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(localizedWeekdayShort(dayIdx + 1), color = c.inkPrimary)
+                            Text(rName, color = if (rId != null) c.accent else c.inkMuted)
+                        }
                     }
                     if (dayIdx < 6) ForgeHairline()
                 }
@@ -591,29 +626,39 @@ private fun WeekOverrideSheet(
                     .padding(bottom = 24.dp),
             ) {
                 Text(localizedWeekdayShort(dIdx + 1), style = MaterialTheme.typography.titleMedium, color = c.inkPrimary)
-                Text(
-                    text = stringResource(R.string.common_rest_day),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable {
-                            days = days.mapIndexed { i, v -> if (i == dIdx) null else v }
-                            pickingDayIdx = null
-                        }
-                        .padding(vertical = 12.dp),
-                )
-                ForgeHairline()
-                routines.forEachIndexed { idx, rt ->
+                com.forge.workout.ui.components.ForgeTooltipBox(
+                    tooltip = stringResource(R.string.tooltip_meso_day_slot),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
                     Text(
-                        text = rt.name,
-                        color = if (days.getOrNull(dIdx) == rt.id) c.accent else c.inkPrimary,
+                        text = stringResource(R.string.common_rest_day),
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable {
-                                days = days.mapIndexed { i, v -> if (i == dIdx) rt.id else v }
+                                days = days.mapIndexed { i, v -> if (i == dIdx) null else v }
                                 pickingDayIdx = null
                             }
                             .padding(vertical = 12.dp),
                     )
+                }
+                ForgeHairline()
+                routines.forEachIndexed { idx, rt ->
+                    com.forge.workout.ui.components.ForgeTooltipBox(
+                        tooltip = stringResource(R.string.tooltip_meso_day_slot),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            text = rt.name,
+                            color = if (days.getOrNull(dIdx) == rt.id) c.accent else c.inkPrimary,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    days = days.mapIndexed { i, v -> if (i == dIdx) rt.id else v }
+                                    pickingDayIdx = null
+                                }
+                                .padding(vertical = 12.dp),
+                        )
+                    }
                     if (idx < routines.lastIndex) ForgeHairline()
                 }
             }

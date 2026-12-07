@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Pause
@@ -34,6 +35,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -52,6 +56,9 @@ import androidx.compose.ui.unit.sp
 import com.forge.workout.R
 import com.forge.workout.domain.model.ActiveRestTimerState
 import com.forge.workout.domain.util.UnitConverter
+import com.forge.workout.ui.components.ForgeCustomNumberDialog
+import com.forge.workout.ui.components.ForgeTooltipBox
+import com.forge.workout.ui.components.ForgeTooltipIconButton
 import com.forge.workout.ui.theme.ForgeNumericStyles
 import com.forge.workout.ui.theme.ForgeThemeTokens
 import kotlin.math.ceil
@@ -71,6 +78,7 @@ fun DockedRestTimerPanel(
     onPause: () -> Unit,
     onResume: () -> Unit,
     onAdjustSeconds: (Int) -> Unit,
+    onSetRemainingSeconds: ((Int) -> Unit)? = null,
     onSkip: () -> Unit,
     modifier: Modifier = Modifier,
     imeVisible: Boolean = false,
@@ -81,6 +89,7 @@ fun DockedRestTimerPanel(
 
     val c = ForgeThemeTokens.colors
     val haptics = LocalHapticFeedback.current
+    var showCustomRestDialog by remember { mutableStateOf(false) }
     fun tapHaptic() {
         if (vibrationEnabled) {
             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -129,14 +138,18 @@ fun DockedRestTimerPanel(
                 .fillMaxWidth()
                 .animateContentSize(),
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(enabled = !imeVisible, role = Role.Button) {
-                        onToggleCollapsed(!isCollapsed)
-                    }
-                    .padding(horizontal = 16.dp, vertical = if (imeVisible) 8.dp else 12.dp),
+            ForgeTooltipBox(
+                tooltip = stringResource(R.string.tooltip_rest_bar),
+                modifier = Modifier.fillMaxWidth(),
             ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(enabled = !imeVisible, role = Role.Button) {
+                            onToggleCollapsed(!isCollapsed)
+                        }
+                        .padding(horizontal = 16.dp, vertical = if (imeVisible) 8.dp else 12.dp),
+                ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -164,17 +177,37 @@ fun DockedRestTimerPanel(
                         )
                     }
 
-                    Text(
-                        text = timeText,
-                        style = ForgeNumericStyles.countdownHero.copy(
-                            fontSize = if (imeVisible) 22.sp else 30.sp,
-                            lineHeight = if (imeVisible) 26.sp else 34.sp,
-                            letterSpacing = (-0.6).sp,
-                        ),
-                        color = if (expired) c.success else c.inkPrimary,
-                        maxLines = 1,
-                        softWrap = false,
-                    )
+                    if (showExpanded && onSetRemainingSeconds != null) {
+                        ForgeTooltipBox(tooltip = stringResource(R.string.rest_panel_edit_time_desc)) {
+                            Text(
+                                text = timeText,
+                                style = ForgeNumericStyles.countdownHero.copy(
+                                    fontSize = if (imeVisible) 22.sp else 30.sp,
+                                    lineHeight = if (imeVisible) 26.sp else 34.sp,
+                                    letterSpacing = (-0.6).sp,
+                                ),
+                                color = if (expired) c.success else c.inkPrimary,
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable { showCustomRestDialog = true }
+                                    .padding(horizontal = 4.dp),
+                            )
+                        }
+                    } else {
+                        Text(
+                            text = timeText,
+                            style = ForgeNumericStyles.countdownHero.copy(
+                                fontSize = if (imeVisible) 22.sp else 30.sp,
+                                lineHeight = if (imeVisible) 26.sp else 34.sp,
+                                letterSpacing = (-0.6).sp,
+                            ),
+                            color = if (expired) c.success else c.inkPrimary,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                    }
 
                     if (!imeVisible) {
                         Spacer(Modifier.width(8.dp))
@@ -209,6 +242,7 @@ fun DockedRestTimerPanel(
                             )
                         }
                     }
+                    }
                 }
             }
 
@@ -224,22 +258,25 @@ fun DockedRestTimerPanel(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceEvenly,
                 ) {
-                    RestMiniButton(
-                        label = "−15",
-                        description = stringResource(R.string.rest_panel_minus_desc),
-                        enabled = !expired,
-                        onClick = {
-                            tapHaptic()
-                            onAdjustSeconds(-15)
-                        },
-                    )
+                    ForgeTooltipBox(tooltip = stringResource(R.string.rest_panel_minus_desc)) {
+                        RestMiniButton(
+                            label = "−15",
+                            description = stringResource(R.string.rest_panel_minus_desc),
+                            enabled = !expired,
+                            onClick = {
+                                tapHaptic()
+                                onAdjustSeconds(-15)
+                            },
+                        )
+                    }
                     if (!expired) {
                         val pauseDesc = if (restState.isPaused) {
                             stringResource(R.string.common_resume)
                         } else {
                             stringResource(R.string.common_pause)
                         }
-                        IconButton(
+                        ForgeTooltipIconButton(
+                            tooltip = pauseDesc,
                             onClick = {
                                 tapHaptic()
                                 if (restState.isPaused) onResume() else onPause()
@@ -254,25 +291,68 @@ fun DockedRestTimerPanel(
                             )
                         }
                     }
-                    RestMiniButton(
-                        label = "+15",
-                        description = stringResource(R.string.rest_panel_plus_desc),
-                        enabled = true,
-                        onClick = {
-                            tapHaptic()
-                            onAdjustSeconds(15)
-                        },
-                    )
-                    SkipRestButton(
-                        expired = expired,
-                        onClick = {
-                            tapHaptic()
-                            onSkip()
-                        },
-                    )
+                    ForgeTooltipBox(tooltip = stringResource(R.string.rest_panel_plus_desc)) {
+                        RestMiniButton(
+                            label = "+15",
+                            description = stringResource(R.string.rest_panel_plus_desc),
+                            enabled = true,
+                            onClick = {
+                                tapHaptic()
+                                onAdjustSeconds(15)
+                            },
+                        )
+                    }
+                    if (onSetRemainingSeconds != null) {
+                        val editDesc = stringResource(R.string.rest_panel_edit_time_desc)
+                        ForgeTooltipIconButton(
+                            tooltip = editDesc,
+                            onClick = {
+                                tapHaptic()
+                                showCustomRestDialog = true
+                            },
+                            modifier = Modifier.size(44.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Edit,
+                                contentDescription = editDesc,
+                                tint = c.inkSecondary,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+                    ForgeTooltipBox(tooltip = stringResource(R.string.rest_panel_skip_desc)) {
+                        SkipRestButton(
+                            expired = expired,
+                            onClick = {
+                                tapHaptic()
+                                onSkip()
+                            },
+                        )
+                    }
                 }
             }
         }
+    }
+
+    if (showCustomRestDialog && onSetRemainingSeconds != null) {
+        val initialSec = if (expired) {
+            restState.totalDurationSeconds.coerceIn(5, 1800)
+        } else {
+            displaySec.coerceIn(5, 1800)
+        }
+        ForgeCustomNumberDialog(
+            title = stringResource(R.string.rest_panel_custom_title),
+            initialValue = initialSec.toString(),
+            unitSuffix = "s",
+            minValue = 5.0,
+            maxValue = 1800.0,
+            allowDecimal = false,
+            onConfirm = { v ->
+                showCustomRestDialog = false
+                onSetRemainingSeconds(v.toInt().coerceIn(5, 1800))
+            },
+            onDismiss = { showCustomRestDialog = false },
+        )
     }
 }
 

@@ -6,19 +6,23 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -30,10 +34,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,6 +48,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -52,15 +60,17 @@ import com.forge.workout.domain.model.MuscleGroup
 import com.forge.workout.domain.util.UnitConverter
 import com.forge.workout.ui.components.ForgeEmptyBlock
 import com.forge.workout.ui.components.ForgeHairline
+import com.forge.workout.ui.components.ForgeImeBackHandler
 import com.forge.workout.ui.components.ForgePrimaryButton
 import com.forge.workout.ui.components.ForgeSearchBar
 import com.forge.workout.ui.components.ForgeTonalChip
+import com.forge.workout.ui.components.ForgeTooltipIconButton
 import com.forge.workout.ui.i18n.LocalAppLocale
 import com.forge.workout.ui.i18n.labelResId
 import com.forge.workout.ui.i18n.localizedLabel
 import com.forge.workout.ui.theme.ForgeThemeTokens
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun ExercisePickerSheet(
     title: String,
@@ -73,9 +83,24 @@ fun ExercisePickerSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val c = ForgeThemeTokens.colors
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val isImeVisible = WindowInsets.isImeVisible
+    val listState = rememberLazyListState()
     var query by remember { mutableStateOf("") }
     var selectedMuscle by remember { mutableStateOf<MuscleGroup?>(null) }
     var selectedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+
+    fun hideIme() {
+        keyboardController?.hide()
+        focusManager.clearFocus(force = true)
+    }
+
+    LaunchedEffect(listState.isScrollInProgress) {
+        if (listState.isScrollInProgress && isImeVisible) {
+            hideIme()
+        }
+    }
 
     val context = LocalContext.current
     val locale = LocalAppLocale.current
@@ -105,11 +130,13 @@ fun ExercisePickerSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = c.surfaceSheet,
+        properties = ModalBottomSheetProperties(shouldDismissOnBackPress = !isImeVisible),
     ) {
+        ForgeImeBackHandler()
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .fillMaxHeight(0.86f)
+                .fillMaxHeight(0.92f)
                 .navigationBarsPadding()
                 .imePadding()
                 .padding(horizontal = 20.dp),
@@ -129,13 +156,20 @@ fun ExercisePickerSheet(
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (onCreateNewExercise != null) {
-                        TextButton(onClick = onCreateNewExercise) {
-                            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp), tint = c.accent)
-                            Spacer(Modifier.width(4.dp))
-                            Text(stringResource(R.string.common_create), color = c.accent)
+                        com.forge.workout.ui.components.ForgeTooltipBox(
+                            tooltip = stringResource(R.string.exercises_new_desc),
+                        ) {
+                            TextButton(onClick = onCreateNewExercise) {
+                                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp), tint = c.accent)
+                                Spacer(Modifier.width(4.dp))
+                                Text(stringResource(R.string.common_create), color = c.accent)
+                            }
                         }
                     }
-                    IconButton(onClick = onDismiss) {
+                    ForgeTooltipIconButton(
+                        tooltip = stringResource(R.string.common_close),
+                        onClick = onDismiss,
+                    ) {
                         Icon(Icons.Default.Close, contentDescription = stringResource(R.string.common_close), tint = c.inkSecondary)
                     }
                 }
@@ -161,13 +195,17 @@ fun ExercisePickerSheet(
                     ForgeTonalChip(
                         label = stringResource(R.string.common_all),
                         selected = selectedMuscle == null,
-                        onClick = { selectedMuscle = null },
+                        onClick = {
+                            hideIme()
+                            selectedMuscle = null
+                        },
                     )
                     availableMuscles.forEach { m ->
                         ForgeTonalChip(
                             label = m.localizedLabel(),
                             selected = selectedMuscle == m,
                             onClick = {
+                                hideIme()
                                 selectedMuscle = if (selectedMuscle == m) null else m
                             },
                         )
@@ -200,6 +238,7 @@ fun ExercisePickerSheet(
                 }
             } else {
                 LazyColumn(
+                    state = listState,
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth(),
@@ -209,20 +248,25 @@ fun ExercisePickerSheet(
                         val isSelected = ex.id in selectedIds
                         val isSuggested = ex.id in suggestedIds
 
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    if (multiSelect) {
-                                        selectedIds = if (isSelected) selectedIds - ex.id else selectedIds + ex.id
-                                    } else {
-                                        onConfirmSelection(listOf(ex))
-                                    }
-                                }
-                                .padding(vertical = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                        com.forge.workout.ui.components.ForgeTooltipBox(
+                            tooltip = stringResource(R.string.tooltip_exercise_picker_row),
+                            modifier = Modifier.fillMaxWidth(),
                         ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        hideIme()
+                                        if (multiSelect) {
+                                            selectedIds = if (isSelected) selectedIds - ex.id else selectedIds + ex.id
+                                        } else {
+                                            onConfirmSelection(listOf(ex))
+                                        }
+                                    }
+                                    .padding(vertical = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
@@ -282,6 +326,7 @@ fun ExercisePickerSheet(
                                     }
                                 }
                             }
+                        }
                         }
                         if (idx < filtered.lastIndex) ForgeHairline()
                     }

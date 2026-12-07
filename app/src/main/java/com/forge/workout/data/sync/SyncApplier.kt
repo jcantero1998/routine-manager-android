@@ -85,6 +85,7 @@ interface SyncApplierBackend {
 
 class SyncApplier(
     private val backend: SyncApplierBackend,
+    private val imageImporter: ((String) -> String?)? = null,
 ) {
     suspend fun applyRow(table: SyncTable, row: RemoteRow): SyncApplyOutcome =
         applyBatch(table, listOf(row)).firstOrNull() ?: SyncApplyOutcome.SKIPPED_STALE
@@ -193,7 +194,24 @@ class SyncApplier(
             SyncTable.EXERCISES -> {
                 val decoded = PwaSyncCodec.decodeExercise(row.dataJson, fallbackUpdatedAt = remoteUpdatedAt)
                     ?: return false
+                val remoteImages = PwaSyncCodec.extractRemoteImages(row.dataJson)
+                val materializedImages = remoteImages.mapNotNull { item ->
+                    if (item.startsWith("http://", ignoreCase = true) ||
+                        item.startsWith("https://", ignoreCase = true)
+                    ) {
+                        item
+                    } else {
+                        imageImporter?.invoke(item)
+                    }
+                }.distinct()
+                val existing = backend.getExercise(decoded.id)
+                val mergedImagePaths = when {
+                    materializedImages.isNotEmpty() -> materializedImages
+                    existing != null && existing.imagePaths.isNotEmpty() -> existing.imagePaths
+                    else -> decoded.imagePaths
+                }
                 val normalized = decoded.copy(
+                    imagePaths = mergedImagePaths,
                     updatedAt = maxOf(decoded.updatedAt, remoteUpdatedAt),
                 )
                 backend.upsertExercise(normalized)

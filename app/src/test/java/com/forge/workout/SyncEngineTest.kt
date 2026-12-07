@@ -374,4 +374,30 @@ class SyncEngineTest {
             profiles[id] = profiles[id]?.copy(trainerUpdatedAt = null) ?: return
         }
     }
+
+    @Test
+    fun syncApplier_preservesExistingLocalImagePathsWhenRemoteHasNoImages() = runTest {
+        val outboxBackend = FakeOutboxBackend()
+        val applierBackend = FakeApplierBackend(outboxBackend)
+        val applier = SyncApplier(applierBackend)
+
+        val localEx = Exercise(
+            id = "ex-photo",
+            name = "Front Squat",
+            imagePaths = listOf("/data/user/0/com.routinemanager.app/files/exercise_images/ex1.jpg"),
+            updatedAt = 100L,
+        )
+        applierBackend.exercises["ex-photo"] = localEx
+
+        val pwaEditedWithoutImages = PwaSyncCodec.encodeExercise(
+            localEx.copy(name = "Front Squat (Paused)", imagePaths = emptyList(), updatedAt = 200L),
+        )
+        assertEquals(
+            SyncApplyOutcome.APPLIED,
+            applier.applyRow(SyncTable.EXERCISES, RemoteRow("ex-photo", pwaEditedWithoutImages, 200L, null)),
+        )
+        val updated = applierBackend.exercises["ex-photo"]!!
+        assertEquals("Front Squat (Paused)", updated.name)
+        assertEquals(localEx.imagePaths, updated.imagePaths)
+    }
 }

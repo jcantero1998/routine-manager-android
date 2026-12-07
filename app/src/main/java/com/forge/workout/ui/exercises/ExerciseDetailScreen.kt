@@ -58,6 +58,7 @@ import com.forge.workout.domain.util.UnitConverter
 import com.forge.workout.ui.components.ForgeConfirmDialog
 import com.forge.workout.ui.components.ForgeHairline
 import com.forge.workout.ui.components.ForgeSectionLabel
+import com.forge.workout.ui.components.ForgeTooltipIconButton
 import com.forge.workout.ui.components.ForgeSurface
 import com.forge.workout.ui.components.ForgeTopBar
 import com.forge.workout.ui.i18n.LocalAppLocale
@@ -91,7 +92,7 @@ fun ExerciseDetailScreen(
     val locale = LocalAppLocale.current
     var showMenu by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
-    var zoomedImageFile by remember { mutableStateOf<File?>(null) }
+    var zoomedImageFile by remember { mutableStateOf<Any?>(null) }
 
     val ex = state.exercise
 
@@ -103,11 +104,17 @@ fun ExerciseDetailScreen(
                 onBack = onBack,
                 actions = {
                     if (ex != null) {
-                        IconButton(onClick = { onEdit(ex.id) }) {
+                        ForgeTooltipIconButton(
+                            tooltip = stringResource(R.string.ex_detail_edit_desc),
+                            onClick = { onEdit(ex.id) },
+                        ) {
                             Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.ex_detail_edit_desc), tint = c.inkPrimary)
                         }
                         Box {
-                            IconButton(onClick = { showMenu = true }) {
+                            ForgeTooltipIconButton(
+                                tooltip = stringResource(R.string.common_more_options),
+                                onClick = { showMenu = true },
+                            ) {
                                 Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.common_more_options), tint = c.inkPrimary)
                             }
                             DropdownMenu(
@@ -203,7 +210,10 @@ fun ExerciseDetailScreen(
                 color = c.inkSecondary,
             )
 
-            if (ex.imagePaths.isNotEmpty()) {
+            val resolvedImages = remember(ex.imagePaths) {
+                ex.imagePaths.mapNotNull { relPath -> container.imageStorageManager.resolveModel(relPath) }
+            }
+            if (resolvedImages.isNotEmpty()) {
                 Spacer(Modifier.height(16.dp))
                 Row(
                     modifier = Modifier
@@ -211,29 +221,36 @@ fun ExerciseDetailScreen(
                         .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    ex.imagePaths.forEach { relPath ->
-                        val file = remember(relPath) { container.imageStorageManager.fileFor(relPath) }
-                        AsyncImage(
-                            model = file,
-                            contentDescription = stringResource(R.string.ex_detail_photo_desc),
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .size(116.dp)
-                                .clip(RoundedCornerShape(16.dp))
-                                .clickable { zoomedImageFile = file },
-                        )
+                    resolvedImages.forEach { model ->
+                        com.forge.workout.ui.components.ForgeTooltipBox(
+                            tooltip = stringResource(R.string.tooltip_workout_photo_zoom),
+                        ) {
+                            AsyncImage(
+                                model = model,
+                                contentDescription = stringResource(R.string.ex_detail_photo_desc),
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .size(116.dp)
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .clickable { zoomedImageFile = model },
+                            )
+                        }
                     }
                 }
+            }
             }
 
             Spacer(Modifier.height(22.dp))
 
             // Personal Best Highlight
-            ForgeSurface(
-                modifier = Modifier.fillMaxWidth(),
-                onClick = { onOpenProgress(ex.id) },
-                contentPadding = PaddingValues(20.dp),
+            com.forge.workout.ui.components.ForgeTooltipBox(
+                tooltip = stringResource(R.string.tooltip_exercise_view_progress),
             ) {
+                ForgeSurface(
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = { onOpenProgress(ex.id) },
+                    contentPadding = PaddingValues(20.dp),
+                ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -300,9 +317,9 @@ fun ExerciseDetailScreen(
             if (ex.kind.allowsOptionalWeight) {
                 val baseWeightMode = when {
                     ex.weightCountMode == WeightCountMode.PER_SIDE && ex.unilateral ->
-                        stringResource(R.string.ex_detail_per_side)
+                        stringResource(R.string.ex_detail_per_limb)
                     ex.weightCountMode == WeightCountMode.PER_SIDE ->
-                        stringResource(R.string.ex_detail_per_side_mult)
+                        stringResource(R.string.ex_detail_per_side)
                     else ->
                         stringResource(R.string.ex_detail_total_weight)
                 }
@@ -370,26 +387,31 @@ fun ExerciseDetailScreen(
                 ForgeSectionLabel(title = stringResource(R.string.ex_detail_alternatives))
                 Spacer(Modifier.height(4.dp))
                 state.alternatives.forEachIndexed { idx, alt ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onOpenAlternative(alt.id) }
-                            .padding(vertical = 14.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
+                    com.forge.workout.ui.components.ForgeTooltipBox(
+                        tooltip = stringResource(R.string.tooltip_exercise_row),
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text(
-                            text = alt.name,
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Medium,
-                            color = c.inkPrimary,
-                        )
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                            contentDescription = null,
-                            tint = c.inkMuted,
-                            modifier = Modifier.size(20.dp),
-                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onOpenAlternative(alt.id) }
+                                .padding(vertical = 14.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = alt.name,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Medium,
+                                color = c.inkPrimary,
+                            )
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                contentDescription = null,
+                                tint = c.inkMuted,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
                     }
                     if (idx < state.alternatives.lastIndex) ForgeHairline()
                 }
@@ -400,26 +422,31 @@ fun ExerciseDetailScreen(
                 ForgeSectionLabel(title = stringResource(R.string.ex_detail_used_in_routines))
                 Spacer(Modifier.height(4.dp))
                 state.usedInRoutines.forEachIndexed { idx, routine ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onOpenRoutine(routine.id) }
-                            .padding(vertical = 14.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
+                    com.forge.workout.ui.components.ForgeTooltipBox(
+                        tooltip = stringResource(R.string.tooltip_routine_row),
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text(
-                            text = routine.name,
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Medium,
-                            color = c.inkPrimary,
-                        )
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                            contentDescription = null,
-                            tint = c.inkMuted,
-                            modifier = Modifier.size(20.dp),
-                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onOpenRoutine(routine.id) }
+                                .padding(vertical = 14.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = routine.name,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Medium,
+                                color = c.inkPrimary,
+                            )
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                contentDescription = null,
+                                tint = c.inkMuted,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
                     }
                     if (idx < state.usedInRoutines.lastIndex) ForgeHairline()
                 }

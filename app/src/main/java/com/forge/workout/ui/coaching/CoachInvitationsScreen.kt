@@ -143,7 +143,8 @@ fun CoachInvitationsScreen(
                             onSwitchToAthlete()
                         },
                     )
-                    IconButton(
+                    com.forge.workout.ui.components.ForgeTooltipIconButton(
+                        tooltip = stringResource(R.string.tooltip_coach_refresh),
                         onClick = vm::refresh,
                         enabled = !state.isLoading && !state.isCreating,
                         modifier = Modifier.size(44.dp),
@@ -154,7 +155,11 @@ fun CoachInvitationsScreen(
                             tint = if (!state.isLoading && !state.isCreating) c.inkSecondary else c.inkMuted.copy(alpha = 0.4f),
                         )
                     }
-                    IconButton(onClick = onOpenSettings, modifier = Modifier.size(44.dp)) {
+                    com.forge.workout.ui.components.ForgeTooltipIconButton(
+                        tooltip = stringResource(R.string.home_settings_desc),
+                        onClick = onOpenSettings,
+                        modifier = Modifier.size(44.dp),
+                    ) {
                         Icon(
                             imageVector = Icons.Outlined.Settings,
                             contentDescription = stringResource(R.string.home_settings_desc),
@@ -222,6 +227,7 @@ fun CoachInvitationsScreen(
                     icon = Icons.Outlined.AddLink,
                     enabled = !state.isCreating,
                     loading = state.isCreating,
+                    tooltip = stringResource(R.string.tooltip_coach_create_invite),
                     modifier = Modifier.fillMaxWidth(),
                     onClick = vm::createInvitation,
                 )

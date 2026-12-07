@@ -7,13 +7,16 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -60,9 +63,15 @@ import com.forge.workout.di.AppContainer
 import com.forge.workout.domain.model.SupersetLayout
 import com.forge.workout.ui.components.ForgeConfirmDialog
 import com.forge.workout.ui.components.ForgeHairline
+import com.forge.workout.ui.components.ForgeTonalChip
+import com.forge.workout.ui.exercises.CircuitConfigSheet
+import com.forge.workout.ui.exercises.CircuitStationCandidate
+import com.forge.workout.ui.components.ForgeImeBackHandler
 import com.forge.workout.ui.components.ForgePrimaryButton
 import com.forge.workout.ui.components.ForgeSectionLabel
 import com.forge.workout.ui.components.ForgeTonalChip
+import com.forge.workout.ui.components.ForgeTooltipBox
+import com.forge.workout.ui.components.ForgeTooltipIconButton
 import com.forge.workout.ui.components.ForgeTopBar
 import com.forge.workout.ui.components.forgeFieldColors
 import com.forge.workout.ui.components.forgeSwitchColors
@@ -72,6 +81,7 @@ import com.forge.workout.ui.i18n.localizedWeekdaySingle
 import com.forge.workout.ui.theme.ForgeNumericStyles
 import com.forge.workout.ui.theme.ForgeThemeTokens
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun RoutineBuilderScreen(
     routineId: String?,
@@ -89,7 +99,9 @@ fun RoutineBuilderScreen(
     val state by vm.uiState.collectAsStateWithLifecycle()
 
     val c = ForgeThemeTokens.colors
+    val isImeVisible = WindowInsets.isImeVisible
     var showExercisePicker by remember { mutableStateOf(false) }
+    var showCircuitSheet by remember { mutableStateOf(false) }
     var editingPrescriptionIndex by remember { mutableStateOf<Int?>(null) }
     var replacingExerciseIndex by remember { mutableStateOf<Int?>(null) }
     var pendingReplaceIndex by rememberSaveable { mutableStateOf<Int?>(null) }
@@ -99,7 +111,8 @@ fun RoutineBuilderScreen(
         if (hasUnsaved) showDiscardConfirm = true else onBack()
     }
 
-    BackHandler(enabled = hasUnsaved) { showDiscardConfirm = true }
+    ForgeImeBackHandler()
+    BackHandler(enabled = hasUnsaved && !isImeVisible) { showDiscardConfirm = true }
 
     LaunchedEffect(newlyCreatedExerciseId) {
         if (newlyCreatedExerciseId != null) {
@@ -133,6 +146,7 @@ fun RoutineBuilderScreen(
                         loading = state.isSaving,
                         onClick = { vm.save(onSaved) },
                         modifier = Modifier.fillMaxWidth(),
+                        tooltip = stringResource(R.string.tooltip_routines_save),
                     )
                 }
             }
@@ -235,20 +249,22 @@ fun RoutineBuilderScreen(
             ) {
                 (1..7).forEach { isoDay ->
                     val selected = isoDay in state.scheduledDays
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .background(if (selected) c.accent else c.surfaceSubtle)
-                            .clickable { vm.toggleScheduledDay(isoDay) },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = localizedWeekdaySingle(isoDay),
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = if (selected) c.onAccent else c.inkSecondary,
-                        )
+                    ForgeTooltipBox(tooltip = stringResource(R.string.tooltip_routine_day_pill)) {
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .background(if (selected) c.accent else c.surfaceSubtle)
+                                .clickable { vm.toggleScheduledDay(isoDay) },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = localizedWeekdaySingle(isoDay),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (selected) c.onAccent else c.inkSecondary,
+                            )
+                        }
                     }
                 }
             }
@@ -283,7 +299,22 @@ fun RoutineBuilderScreen(
                 title = stringResource(R.string.rt_builder_exercises_header, state.items.size),
                 actionLabel = stringResource(R.string.common_add),
                 onActionClick = { showExercisePicker = true },
+                actionTooltip = stringResource(R.string.tooltip_workout_add_exercise),
             )
+            if (state.items.size >= 2) {
+                val hasCircuit = state.items.any { it.prescription.isCircuitStation }
+                Spacer(Modifier.height(6.dp))
+                ForgeTonalChip(
+                    label = if (hasCircuit) {
+                        stringResource(R.string.circuit_config_title)
+                    } else {
+                        stringResource(R.string.circuit_btn_label)
+                    },
+                    selected = hasCircuit,
+                    tooltip = stringResource(R.string.circuit_config_subtitle),
+                    onClick = { showCircuitSheet = true },
+                )
+            }
             Spacer(Modifier.height(6.dp))
 
             if (state.items.isEmpty()) {
@@ -300,12 +331,16 @@ fun RoutineBuilderScreen(
                     val linkedToPrev = idx > 0 &&
                         !detail.prescription.supersetGroup.isNullOrBlank() &&
                         detail.prescription.supersetGroup == state.items[idx - 1].prescription.supersetGroup
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { editingPrescriptionIndex = idx }
-                            .padding(top = 14.dp, bottom = 6.dp),
+                    ForgeTooltipBox(
+                        tooltip = stringResource(R.string.tooltip_routine_prescription_row),
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { editingPrescriptionIndex = idx }
+                                .padding(top = 14.dp, bottom = 6.dp),
+                        ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -348,37 +383,41 @@ fun RoutineBuilderScreen(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             if (idx > 0) {
-                                Row(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(percent = 50))
-                                        .background(if (linkedToPrev) c.accentTint else c.surfaceSubtle)
-                                        .clickable { vm.toggleSupersetWithPrevious(idx) }
-                                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                ) {
-                                    Icon(
-                                        imageVector = if (linkedToPrev) Icons.Default.LinkOff else Icons.Default.Link,
-                                        contentDescription = stringResource(
-                                            if (linkedToPrev) R.string.superset_unlink else R.string.superset_link_previous,
-                                        ),
-                                        tint = if (linkedToPrev) c.accent else c.inkSecondary,
-                                        modifier = Modifier.size(16.dp),
-                                    )
-                                    Text(
-                                        text = stringResource(
-                                            if (linkedToPrev) R.string.superset_linked_short else R.string.superset_link_short,
-                                        ),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = if (linkedToPrev) FontWeight.SemiBold else FontWeight.Medium,
-                                        color = if (linkedToPrev) c.onAccentTint else c.inkSecondary,
-                                    )
+                                val ssDesc = stringResource(
+                                    if (linkedToPrev) R.string.superset_unlink else R.string.superset_link_previous,
+                                )
+                                ForgeTooltipBox(tooltip = ssDesc) {
+                                    Row(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(percent = 50))
+                                            .background(if (linkedToPrev) c.accentTint else c.surfaceSubtle)
+                                            .clickable { vm.toggleSupersetWithPrevious(idx) }
+                                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        Icon(
+                                            imageVector = if (linkedToPrev) Icons.Default.LinkOff else Icons.Default.Link,
+                                            contentDescription = ssDesc,
+                                            tint = if (linkedToPrev) c.accent else c.inkSecondary,
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                        Text(
+                                            text = stringResource(
+                                                if (linkedToPrev) R.string.superset_linked_short else R.string.superset_link_short,
+                                            ),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = if (linkedToPrev) FontWeight.SemiBold else FontWeight.Medium,
+                                            color = if (linkedToPrev) c.onAccentTint else c.inkSecondary,
+                                        )
+                                    }
                                 }
                             } else {
                                 Spacer(Modifier.width(1.dp))
                             }
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                IconButton(
+                                ForgeTooltipIconButton(
+                                    tooltip = stringResource(R.string.rt_builder_move_up),
                                     onClick = { vm.moveExercise(idx, idx - 1) },
                                     enabled = idx > 0,
                                     modifier = Modifier.size(48.dp),
@@ -389,7 +428,8 @@ fun RoutineBuilderScreen(
                                         modifier = Modifier.size(20.dp),
                                     )
                                 }
-                                IconButton(
+                                ForgeTooltipIconButton(
+                                    tooltip = stringResource(R.string.rt_builder_move_down),
                                     onClick = { vm.moveExercise(idx, idx + 1) },
                                     enabled = idx < state.items.lastIndex,
                                     modifier = Modifier.size(48.dp),
@@ -400,7 +440,8 @@ fun RoutineBuilderScreen(
                                         modifier = Modifier.size(20.dp),
                                     )
                                 }
-                                IconButton(
+                                ForgeTooltipIconButton(
+                                    tooltip = stringResource(R.string.rt_builder_configure_targets),
                                     onClick = { editingPrescriptionIndex = idx },
                                     modifier = Modifier.size(48.dp),
                                 ) {
@@ -411,7 +452,8 @@ fun RoutineBuilderScreen(
                                         modifier = Modifier.size(20.dp),
                                     )
                                 }
-                                IconButton(
+                                ForgeTooltipIconButton(
+                                    tooltip = stringResource(R.string.rt_builder_remove_exercise),
                                     onClick = { vm.removeExercise(idx) },
                                     modifier = Modifier.size(48.dp),
                                 ) {
@@ -425,30 +467,33 @@ fun RoutineBuilderScreen(
                             }
                         }
                     }
+                    }
                     if (idx < state.items.lastIndex) ForgeHairline()
                 }
             }
 
             ForgeHairline()
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { showExercisePicker = true }
-                    .padding(vertical = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Add,
-                    contentDescription = null,
-                    tint = c.accent,
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = stringResource(R.string.rt_builder_add_exercises),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = c.accent,
-                )
+            ForgeTooltipBox(tooltip = stringResource(R.string.tooltip_workout_add_exercise)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { showExercisePicker = true }
+                        .padding(vertical = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = null,
+                        tint = c.accent,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(R.string.rt_builder_add_exercises),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = c.accent,
+                    )
+                }
             }
 
             Spacer(Modifier.height(24.dp))
@@ -510,6 +555,34 @@ fun RoutineBuilderScreen(
                 onCreateNewExercise()
             },
             onDismiss = { replacingExerciseIndex = null },
+        )
+    }
+
+    if (showCircuitSheet) {
+        val circuitItems = state.items.filter { it.prescription.isCircuitStation }
+        val firstCfg = circuitItems.firstOrNull()?.prescription?.modalityConfig
+        CircuitConfigSheet(
+            candidates = state.items.map { detail ->
+                CircuitStationCandidate(
+                    id = detail.prescription.id,
+                    name = detail.exercise.name,
+                    isInCircuit = detail.prescription.isCircuitStation,
+                )
+            },
+            initialTransitionSeconds = firstCfg?.circuitTransitionSeconds ?: 15,
+            initialRoundRestSeconds = firstCfg?.circuitRoundRestSeconds ?: 60,
+            initialStationWorkSeconds = firstCfg?.circuitStationWorkSeconds,
+            initialRounds = circuitItems.firstOrNull()?.prescription?.targetSets ?: 3,
+            hasExistingCircuit = circuitItems.isNotEmpty(),
+            onApply = { stationIds, transSec, roundRestSec, workSec, rounds ->
+                vm.applyCircuit(stationIds, transSec, roundRestSec, workSec, rounds)
+                showCircuitSheet = false
+            },
+            onClear = {
+                vm.clearCircuit()
+                showCircuitSheet = false
+            },
+            onDismiss = { showCircuitSheet = false },
         )
     }
 

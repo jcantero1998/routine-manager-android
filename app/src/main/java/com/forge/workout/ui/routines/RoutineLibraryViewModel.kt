@@ -10,11 +10,13 @@ import com.forge.workout.R
 import com.forge.workout.di.AppContainer
 import com.forge.workout.domain.model.AppSettings
 import com.forge.workout.domain.model.Exercise
+import com.forge.workout.domain.model.ExerciseKind
 import com.forge.workout.domain.model.RoutineExercise
 import com.forge.workout.domain.model.RoutineWithExercises
 import com.forge.workout.domain.model.WorkoutSessionWithDetails
 import com.forge.workout.domain.model.formatRange
 import com.forge.workout.domain.util.UnitConverter
+import com.forge.workout.ui.i18n.localizedShortLabel
 import kotlin.math.abs
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -222,27 +224,75 @@ fun formatPrescriptionSummary(
 ): String {
     val parts = mutableListOf<String>()
     val targets = prescription.setTargets
-    parts += pluralStringResource(R.plurals.plural_sets, prescription.targetSets, prescription.targetSets)
+    val kind = prescription.effectiveKind(exercise)
+    val modCfg = prescription.resolvedModalityConfig(exercise)
+
+    when (kind) {
+        ExerciseKind.TABATA -> {
+            val w = modCfg?.tabataWorkSeconds ?: 20
+            val r = modCfg?.tabataRestSeconds ?: 10
+            val rounds = modCfg?.tabataRounds ?: 8
+            parts += if (prescription.targetSets > 1) {
+                stringResource(R.string.tabata_summary_blocks, prescription.targetSets, rounds, w, r)
+            } else {
+                stringResource(R.string.tabata_summary_compact, rounds, w, r)
+            }
+        }
+        ExerciseKind.EMOM -> {
+            val interval = modCfg?.resolvedEmomInterval() ?: 60
+            val rounds = modCfg?.resolvedEmomRounds() ?: 10
+            val reps = modCfg?.resolvedEmomTargetReps() ?: prescription.targetReps ?: 10
+            parts += stringResource(R.string.modality_emom_summary, rounds, interval, reps)
+        }
+        ExerciseKind.AMRAP -> {
+            val durSec = modCfg?.resolvedAmrapDuration() ?: 600
+            parts += stringResource(R.string.modality_amrap_summary, (durSec / 60).coerceAtLeast(1))
+        }
+        ExerciseKind.ISOMETRIC_HOLD -> {
+            val hold = modCfg?.resolvedHoldTarget() ?: prescription.targetTimeSeconds ?: 30
+            parts += pluralStringResource(R.plurals.plural_sets, prescription.targetSets, prescription.targetSets)
+            parts += stringResource(R.string.modality_hold_summary, hold)
+        }
+        ExerciseKind.REST_PAUSE -> {
+            val mini = modCfg?.resolvedRestPauseMiniRest() ?: 15
+            parts += pluralStringResource(R.plurals.plural_sets, prescription.targetSets, prescription.targetSets)
+            parts += stringResource(R.string.modality_rp_summary, mini)
+        }
+        ExerciseKind.TEMPO -> {
+            val pattern = modCfg?.tempoNotation() ?: "3-1-1-0"
+            parts += pluralStringResource(R.plurals.plural_sets, prescription.targetSets, prescription.targetSets)
+            parts += stringResource(R.string.modality_tempo_summary, pattern)
+        }
+        ExerciseKind.ASSISTED_REPS -> {
+            parts += pluralStringResource(R.plurals.plural_sets, prescription.targetSets, prescription.targetSets)
+            parts += kind.localizedShortLabel()
+        }
+        else -> {
+            parts += pluralStringResource(R.plurals.plural_sets, prescription.targetSets, prescription.targetSets)
+        }
+    }
+
     if (targets.isNotEmpty()) {
-        if (exercise.kind.requiresReps) {
+        if (kind.requiresReps) {
             val minR = targets.mapNotNull { it.reps }.minOrNull()
             val maxR = targets.mapNotNull { it.repsMax ?: it.reps }.maxOrNull()
             val r = formatRange(minR, maxR)
             if (r.isNotEmpty()) parts += stringResource(R.string.common_reps_value, r)
         }
-        if (exercise.kind.allowsOptionalWeight) {
+        if (kind.allowsOptionalWeight) {
             val weights = targets.mapNotNull { it.weightKg }
             val minW = weights.minOrNull()
             val maxW = weights.maxOrNull()
             if (minW != null && maxW != null) {
-                parts += if (abs(maxW - minW) < 0.05) {
+                val formatted = if (abs(maxW - minW) < 0.05) {
                     UnitConverter.formatWeight(minW, settings.weightUnit)
                 } else {
                     "${UnitConverter.formatWeight(minW, settings.weightUnit, includeUnit = false)}–${UnitConverter.formatWeight(maxW, settings.weightUnit)}"
                 }
+                parts += if (kind.isAssisted) "-$formatted" else formatted
             }
         }
-        if (exercise.kind.requiresTime) {
+        if (kind.requiresTime && kind != ExerciseKind.ISOMETRIC_HOLD) {
             val times = targets.mapNotNull { it.timeSeconds }
             val minT = times.minOrNull()
             val maxT = times.maxOrNull()
@@ -254,7 +304,7 @@ fun formatPrescriptionSummary(
                 }
             }
         }
-        if (exercise.kind.requiresDistance) {
+        if (kind.requiresDistance) {
             val dists = targets.mapNotNull { it.distanceMeters }
             val minD = dists.minOrNull()
             val maxD = dists.maxOrNull()
@@ -271,19 +321,20 @@ fun formatPrescriptionSummary(
         val rir = formatRange(minRir, maxRir)
         if (rir.isNotEmpty()) parts += stringResource(R.string.common_rir_value, rir)
     } else {
-        if (exercise.kind.requiresReps) {
+        if (kind.requiresReps) {
             val r = formatRange(prescription.targetReps, prescription.targetRepsMax)
             if (r.isNotEmpty()) parts += stringResource(R.string.common_reps_value, r)
         }
-        if (exercise.kind.allowsOptionalWeight) {
+        if (kind.allowsOptionalWeight) {
             prescription.targetWeightKg?.let {
-                parts += UnitConverter.formatWeight(it, settings.weightUnit)
+                val formatted = UnitConverter.formatWeight(it, settings.weightUnit)
+                parts += if (kind.isAssisted) "-$formatted" else formatted
             }
         }
-        if (exercise.kind.requiresTime) {
+        if (kind.requiresTime && kind != ExerciseKind.ISOMETRIC_HOLD) {
             prescription.targetTimeSeconds?.let { parts += stringResource(R.string.common_seconds_short, it) }
         }
-        if (exercise.kind.requiresDistance) {
+        if (kind.requiresDistance) {
             prescription.targetDistanceMeters?.let { parts += UnitConverter.formatDistanceMeters(it) }
         }
         val rir = formatRange(prescription.targetRir, prescription.targetRirMax)

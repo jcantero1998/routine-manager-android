@@ -8,13 +8,16 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -22,6 +25,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -34,11 +38,11 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,6 +51,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -76,6 +82,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Date
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HistoryTabContent(
     container: AppContainer,
@@ -97,6 +104,16 @@ fun HistoryTabContent(
     val dayChipFormat = remember(locale) { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale) }
     val monthFilterFormat = remember(locale) { DateTimeFormatter.ofPattern("LLLL yyyy", locale) }
     val canCompare = state.items.size >= 2
+    val listState = rememberLazyListState()
+    val isImeVisible = WindowInsets.isImeVisible
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    LaunchedEffect(listState.isScrollInProgress) {
+        if (listState.isScrollInProgress && isImeVisible) {
+            keyboardController?.hide()
+            focusManager.clearFocus(force = true)
+        }
+    }
 
     BackHandler(enabled = compareMode) {
         compareMode = false
@@ -119,59 +136,71 @@ fun HistoryTabContent(
                 modifier = Modifier.weight(1f),
             )
 
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .background(if (showCalendar || state.selectedDay != null || state.filterMonth != null) c.accentTint else c.surfaceSubtle)
-                    .clickable { showCalendar = !showCalendar },
-                contentAlignment = Alignment.Center,
+            com.forge.workout.ui.components.ForgeTooltipBox(
+                tooltip = stringResource(R.string.history_toggle_calendar_desc),
             ) {
-                Icon(
-                    imageVector = Icons.Default.CalendarMonth,
-                    contentDescription = stringResource(R.string.history_toggle_calendar_desc),
-                    tint = if (showCalendar || state.selectedDay != null || state.filterMonth != null) c.accent else c.inkSecondary,
-                    modifier = Modifier.size(19.dp),
-                )
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(if (showCalendar || state.selectedDay != null || state.filterMonth != null) c.accentTint else c.surfaceSubtle)
+                        .clickable { showCalendar = !showCalendar },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.CalendarMonth,
+                        contentDescription = stringResource(R.string.history_toggle_calendar_desc),
+                        tint = if (showCalendar || state.selectedDay != null || state.filterMonth != null) c.accent else c.inkSecondary,
+                        modifier = Modifier.size(19.dp),
+                    )
+                }
             }
 
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .background(if (compareMode) c.accentTint else c.surfaceSubtle)
-                    .clickable(enabled = canCompare || compareMode) {
-                        compareMode = !compareMode
-                        if (!compareMode) compareIds = emptyList()
-                    },
-                contentAlignment = Alignment.Center,
+            com.forge.workout.ui.components.ForgeTooltipBox(
+                tooltip = stringResource(R.string.tooltip_history_compare),
             ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.CompareArrows,
-                    contentDescription = stringResource(R.string.history_compare_desc),
-                    tint = when {
-                        compareMode -> c.accent
-                        !canCompare -> c.inkMuted.copy(alpha = 0.4f)
-                        else -> c.inkSecondary
-                    },
-                    modifier = Modifier.size(19.dp),
-                )
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(if (compareMode) c.accentTint else c.surfaceSubtle)
+                        .clickable(enabled = canCompare || compareMode) {
+                            compareMode = !compareMode
+                            if (!compareMode) compareIds = emptyList()
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.CompareArrows,
+                        contentDescription = stringResource(R.string.history_compare_desc),
+                        tint = when {
+                            compareMode -> c.accent
+                            !canCompare -> c.inkMuted.copy(alpha = 0.4f)
+                            else -> c.inkSecondary
+                        },
+                        modifier = Modifier.size(19.dp),
+                    )
+                }
             }
 
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .background(c.accentTint)
-                    .clickable(onClick = onLogPastWorkout),
-                contentAlignment = Alignment.Center,
+            com.forge.workout.ui.components.ForgeTooltipBox(
+                tooltip = stringResource(R.string.tooltip_history_log_past),
             ) {
-                Icon(
-                    imageVector = Icons.Default.Add,
-                    contentDescription = stringResource(R.string.history_log_past_desc),
-                    tint = c.onAccentTint,
-                    modifier = Modifier.size(20.dp),
-                )
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(c.accentTint)
+                        .clickable(onClick = onLogPastWorkout),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = stringResource(R.string.history_log_past_desc),
+                        tint = c.onAccentTint,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
             }
         }
 
@@ -202,7 +231,9 @@ fun HistoryTabContent(
                         modifier = Modifier.weight(1f),
                     )
                     if (compareIds.size == 2) {
-                        TextButton(
+                        val cmpLabel = stringResource(R.string.history_compare_btn)
+                        com.forge.workout.ui.components.ForgeTooltipTextButton(
+                            tooltip = cmpLabel,
                             onClick = {
                                 val a = compareIds[0]
                                 val b = compareIds[1]
@@ -211,16 +242,18 @@ fun HistoryTabContent(
                                 onCompareSessions(a, b)
                             },
                         ) {
-                            Text(stringResource(R.string.history_compare_btn), color = c.accent, fontWeight = FontWeight.SemiBold)
+                            Text(cmpLabel, color = c.accent, fontWeight = FontWeight.SemiBold)
                         }
                     } else {
-                        TextButton(
+                        val cancelLabel = stringResource(R.string.common_cancel)
+                        com.forge.workout.ui.components.ForgeTooltipTextButton(
+                            tooltip = cancelLabel,
                             onClick = {
                                 compareMode = false
                                 compareIds = emptyList()
                             },
                         ) {
-                            Text(stringResource(R.string.common_cancel), color = c.onAccentTint)
+                            Text(cancelLabel, color = c.onAccentTint)
                         }
                     }
                 }
@@ -298,15 +331,18 @@ fun HistoryTabContent(
                     style = MaterialTheme.typography.labelMedium,
                     color = c.inkSecondary,
                 )
-                Text(
-                    text = stringResource(R.string.common_clear),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = c.accent,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable { vm.clearFilters() }
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
-                )
+                val clearLabel = stringResource(R.string.common_clear)
+                com.forge.workout.ui.components.ForgeTooltipBox(tooltip = stringResource(R.string.exercises_clear_filters)) {
+                    Text(
+                        text = clearLabel,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = c.accent,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { vm.clearFilters() }
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                    )
+                }
             }
         }
 
@@ -356,6 +392,7 @@ fun HistoryTabContent(
             else -> {
                 val freeWorkoutLabel = stringResource(R.string.common_free_workout)
                 LazyColumn(
+                    state = listState,
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp),
                 ) {
@@ -380,23 +417,27 @@ fun HistoryTabContent(
                             append(setsText)
                         }
 
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    if (compareMode) {
-                                        compareIds = when {
-                                            session.id in compareIds -> compareIds - session.id
-                                            compareIds.size < 2 -> compareIds + session.id
-                                            else -> listOf(compareIds[1], session.id)
-                                        }
-                                    } else {
-                                        onOpenSession(session.id)
-                                    }
-                                }
-                                .padding(vertical = 15.dp),
-                            verticalAlignment = Alignment.CenterVertically,
+                        com.forge.workout.ui.components.ForgeTooltipBox(
+                            tooltip = stringResource(R.string.tooltip_history_session_row),
+                            modifier = Modifier.fillMaxWidth(),
                         ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        if (compareMode) {
+                                            compareIds = when {
+                                                session.id in compareIds -> compareIds - session.id
+                                                compareIds.size < 2 -> compareIds + session.id
+                                                else -> listOf(compareIds[1], session.id)
+                                            }
+                                        } else {
+                                            onOpenSession(session.id)
+                                        }
+                                    }
+                                    .padding(vertical = 15.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
                             if (compareMode) {
                                 Box(
                                     modifier = Modifier
@@ -456,6 +497,7 @@ fun HistoryTabContent(
                                 )
                             }
                         }
+                        }
 
                         if (idx < state.items.lastIndex) {
                             ForgeHairline()
@@ -511,7 +553,8 @@ internal fun HistoryCalendarCard(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(
+            com.forge.workout.ui.components.ForgeTooltipIconButton(
+                tooltip = stringResource(R.string.history_prev_month_desc),
                 onClick = { onShiftMonth(-1L) },
                 modifier = Modifier.size(36.dp),
             ) {
@@ -531,19 +574,24 @@ internal fun HistoryCalendarCard(
                 )
                 if (onToggleMonthFilter != null) {
                     val isMonthFiltered = filterMonth == displayedMonth
-                    Text(
-                        text = if (isMonthFiltered) stringResource(R.string.history_showing_month) else stringResource(R.string.history_tap_filter_month),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (isMonthFiltered) c.accent else c.inkMuted,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .clickable { onToggleMonthFilter(!isMonthFiltered) }
-                            .padding(horizontal = 6.dp, vertical = 2.dp),
-                    )
+                    com.forge.workout.ui.components.ForgeTooltipBox(
+                        tooltip = stringResource(R.string.tooltip_history_month_filter),
+                    ) {
+                        Text(
+                            text = if (isMonthFiltered) stringResource(R.string.history_showing_month) else stringResource(R.string.history_tap_filter_month),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (isMonthFiltered) c.accent else c.inkMuted,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .clickable { onToggleMonthFilter(!isMonthFiltered) }
+                                .padding(horizontal = 6.dp, vertical = 2.dp),
+                        )
+                    }
                 }
             }
 
-            IconButton(
+            com.forge.workout.ui.components.ForgeTooltipIconButton(
+                tooltip = stringResource(R.string.history_next_month_desc),
                 onClick = { onShiftMonth(1L) },
                 modifier = Modifier.size(36.dp),
             ) {
@@ -600,30 +648,53 @@ internal fun HistoryCalendarCard(
                         else -> c.inkPrimary
                     }
 
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .aspectRatio(1f)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(cellBg)
-                            .then(
-                                if (isSelected) {
-                                    Modifier.border(1.5.dp, c.inkPrimary, RoundedCornerShape(8.dp))
-                                } else if (cell.isToday && cell.inMonth) {
-                                    Modifier.border(1.dp, c.accent, RoundedCornerShape(8.dp))
-                                } else {
-                                    Modifier
-                                },
+                    if (cell.inMonth) {
+                        com.forge.workout.ui.components.ForgeTooltipBox(
+                            tooltip = stringResource(R.string.tooltip_history_calendar_day),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .aspectRatio(1f)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(cellBg)
+                                    .then(
+                                        if (isSelected) {
+                                            Modifier.border(1.5.dp, c.inkPrimary, RoundedCornerShape(8.dp))
+                                        } else if (cell.isToday) {
+                                            Modifier.border(1.dp, c.accent, RoundedCornerShape(8.dp))
+                                        } else {
+                                            Modifier
+                                        },
+                                    )
+                                    .clickable { onSelectDay(cell.date) },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = cell.date.dayOfMonth.toString(),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = textColor,
+                                    fontWeight = if (bucket > 0 || cell.isToday) FontWeight.SemiBold else FontWeight.Normal,
+                                )
+                            }
+                        }
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .aspectRatio(1f)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(cellBg),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = cell.date.dayOfMonth.toString(),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = textColor,
+                                fontWeight = FontWeight.Normal,
                             )
-                            .clickable(enabled = cell.inMonth) { onSelectDay(cell.date) },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = cell.date.dayOfMonth.toString(),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = textColor,
-                            fontWeight = if (bucket > 0 || cell.isToday) FontWeight.SemiBold else FontWeight.Normal,
-                        )
+                        }
                     }
                 }
             }

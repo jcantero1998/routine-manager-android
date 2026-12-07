@@ -71,10 +71,13 @@ fun AssistantHistoryScreen(
                 title = stringResource(R.string.assistant_history_title),
                 onBack = onBack,
                 actions = {
-                    IconButton(onClick = {
-                        vm.startNewConversation()
-                        onConversationOpened()
-                    }) {
+                    com.forge.workout.ui.components.ForgeTooltipIconButton(
+                        tooltip = stringResource(R.string.tooltip_assistant_new_chat),
+                        onClick = {
+                            vm.startNewConversation()
+                            onConversationOpened()
+                        },
+                    ) {
                         Icon(
                             imageVector = Icons.Outlined.Add,
                             contentDescription = stringResource(R.string.assistant_new_chat),
@@ -121,6 +124,7 @@ fun AssistantHistoryScreen(
                     ForgeSurface(
                         modifier = Modifier.fillMaxWidth(),
                         contentPadding = PaddingValues(16.dp),
+                        tooltip = stringResource(R.string.tooltip_assistant_conversation_row),
                         onClick = {
                             vm.selectConversation(conv.id)
                             onConversationOpened()
@@ -163,7 +167,8 @@ fun AssistantHistoryScreen(
                                     color = c.inkSecondary,
                                 )
                             }
-                            IconButton(
+                            com.forge.workout.ui.components.ForgeTooltipIconButton(
+                                tooltip = stringResource(R.string.common_delete),
                                 onClick = { deleteCandidate = conv },
                                 modifier = Modifier.size(44.dp),
                             ) {

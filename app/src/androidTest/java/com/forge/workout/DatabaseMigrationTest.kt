@@ -357,6 +357,216 @@ class DatabaseMigrationTest {
     }
 
     @Test
+    fun migrate5To6_addsTabataColumns() {
+        helper.createDatabase(TEST_DB, 5).apply {
+            execSQL(
+                """
+                INSERT INTO exercises (
+                    id, name, kind, muscleGroups, equipment, unilateral, alternativeIds, notes, imagePaths,
+                    defaultSets, defaultWeightKg, defaultReps, defaultRepsMax, defaultTimeSeconds, defaultDistanceMeters,
+                    defaultRir, defaultRirMax, defaultRestSeconds, defaultSetTargets, weightCountMode, weightIncludesBar,
+                    customBarWeightKg, isArchived, createdAt, updatedAt
+                ) VALUES (
+                    'ex-tab', 'Battle Ropes', 'TIME_ONLY', '["CARDIO"]', '["OTHER"]', 0, '[]', '', '[]',
+                    1, NULL, NULL, NULL, 20, NULL,
+                    NULL, NULL, 10, '[]', 'TOTAL', 1,
+                    NULL, 0, 1000, 1000
+                )
+                """.trimIndent(),
+            )
+            execSQL(
+                """
+                INSERT INTO routines (
+                    id, name, description, folderGroup, scheduledDays, automatic, isArchived, sortOrder, createdAt, updatedAt
+                ) VALUES (
+                    'rt-tab', 'Conditioning', '', '', '[]', 0, 0, 0, 1000, 1000
+                )
+                """.trimIndent(),
+            )
+            execSQL(
+                """
+                INSERT INTO routine_exercises (
+                    id, routineId, exerciseId, position, targetSets, targetWeightKg, targetReps, targetRepsMax,
+                    targetTimeSeconds, targetDistanceMeters, targetRir, targetRirMax, restSeconds, setTargets,
+                    supersetGroup, notes
+                ) VALUES (
+                    'rx-tab', 'rt-tab', 'ex-tab', 0, 1, NULL, NULL, NULL,
+                    20, NULL, NULL, NULL, 10, '[]',
+                    NULL, ''
+                )
+                """.trimIndent(),
+            )
+            execSQL(
+                """
+                INSERT INTO workout_sessions (
+                    id, routineId, routineNameSnapshot, status, startedAt, endedAt, pausedAt, totalPausedMs,
+                    warmupDurationMs, warmupNotes, cooldownDurationMs, cooldownNotes, notes,
+                    mesocycleId, mesoWeekIndex, mesoDay, createdAt, updatedAt
+                ) VALUES (
+                    'ses-tab', 'rt-tab', 'Conditioning', 'COMPLETED', 1000, 2000, NULL, 0,
+                    NULL, '', NULL, '', '',
+                    NULL, NULL, NULL, 1000, 2000
+                )
+                """.trimIndent(),
+            )
+            execSQL(
+                """
+                INSERT INTO session_entries (
+                    id, sessionId, exerciseId, position, exerciseNameSnapshot, exerciseKindSnapshot,
+                    unilateralSnapshot, weightCountModeSnapshot, weightIncludesBarSnapshot,
+                    barWeightKgSnapshot, defaultRestSecondsSnapshot, targetSummarySnapshot, supersetGroup, notes
+                ) VALUES (
+                    'entry-tab', 'ses-tab', 'ex-tab', 0, 'Battle Ropes', 'TIME_ONLY',
+                    0, 'TOTAL', 1,
+                    NULL, 10, '', NULL, ''
+                )
+                """.trimIndent(),
+            )
+            close()
+        }
+
+        val migratedDb = helper.runMigrationsAndValidate(
+            TEST_DB,
+            6,
+            true,
+            ForgeDatabase.MIGRATION_5_6,
+        )
+
+        migratedDb.query("SELECT tabataWorkSeconds, tabataRestSeconds, tabataRounds FROM routine_exercises WHERE id = 'rx-tab'").use { c ->
+            assertTrue(c.moveToFirst())
+            assertTrue(c.isNull(0))
+            assertTrue(c.isNull(1))
+            assertTrue(c.isNull(2))
+        }
+        migratedDb.query("SELECT tabataWorkSeconds, tabataRestSeconds, tabataRounds FROM session_entries WHERE id = 'entry-tab'").use { c ->
+            assertTrue(c.moveToFirst())
+            assertTrue(c.isNull(0))
+            assertTrue(c.isNull(1))
+            assertTrue(c.isNull(2))
+        }
+
+        migratedDb.execSQL(
+            """
+            INSERT INTO routine_exercises (
+                id, routineId, exerciseId, position, targetSets, targetWeightKg, targetReps, targetRepsMax,
+                targetTimeSeconds, targetDistanceMeters, targetRir, targetRirMax, restSeconds, setTargets,
+                supersetGroup, tabataWorkSeconds, tabataRestSeconds, tabataRounds, notes
+            ) VALUES (
+                'rx-tab-2', 'rt-tab', 'ex-tab', 1, 1, NULL, NULL, NULL,
+                20, NULL, NULL, NULL, 10, '[]',
+                NULL, 20, 10, 8, ''
+            )
+            """.trimIndent(),
+        )
+        migratedDb.query("SELECT tabataWorkSeconds, tabataRestSeconds, tabataRounds FROM routine_exercises WHERE id = 'rx-tab-2'").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals(20, c.getInt(0))
+            assertEquals(10, c.getInt(1))
+            assertEquals(8, c.getInt(2))
+        }
+        migratedDb.close()
+    }
+
+    @Test
+    fun migrate6To7_addsModalityColumnsAndBackfillsTabata() {
+        helper.createDatabase(TEST_DB, 6).apply {
+            execSQL(
+                """
+                INSERT INTO exercises (
+                    id, name, kind, muscleGroups, equipment, unilateral, alternativeIds, notes, imagePaths,
+                    defaultSets, defaultWeightKg, defaultReps, defaultRepsMax, defaultTimeSeconds, defaultDistanceMeters,
+                    defaultRir, defaultRirMax, defaultRestSeconds, defaultSetTargets, weightCountMode, weightIncludesBar,
+                    customBarWeightKg, isArchived, createdAt, updatedAt
+                ) VALUES (
+                    'ex-v6-tab', 'Sled Sprint', 'TIME_ONLY', '["CARDIO"]', '["OTHER"]', 0, '[]', '', '[]',
+                    1, NULL, NULL, NULL, 20, NULL,
+                    NULL, NULL, 10, '[]', 'TOTAL', 1,
+                    NULL, 0, 1000, 1000
+                )
+                """.trimIndent(),
+            )
+            execSQL(
+                """
+                INSERT INTO routines (
+                    id, name, description, folderGroup, scheduledDays, automatic, isArchived, sortOrder, createdAt, updatedAt
+                ) VALUES (
+                    'rt-v6', 'HIIT', '', '', '[]', 0, 0, 0, 1000, 1000
+                )
+                """.trimIndent(),
+            )
+            execSQL(
+                """
+                INSERT INTO routine_exercises (
+                    id, routineId, exerciseId, position, targetSets, targetWeightKg, targetReps, targetRepsMax,
+                    targetTimeSeconds, targetDistanceMeters, targetRir, targetRirMax, restSeconds, setTargets,
+                    supersetGroup, tabataWorkSeconds, tabataRestSeconds, tabataRounds, notes
+                ) VALUES (
+                    'rx-v6-tab', 'rt-v6', 'ex-v6-tab', 0, 1, NULL, NULL, NULL,
+                    20, NULL, NULL, NULL, 10, '[]',
+                    NULL, 30, 15, 6, ''
+                )
+                """.trimIndent(),
+            )
+            execSQL(
+                """
+                INSERT INTO workout_sessions (
+                    id, routineId, routineNameSnapshot, status, startedAt, endedAt, pausedAt, totalPausedMs,
+                    warmupDurationMs, warmupNotes, cooldownDurationMs, cooldownNotes, notes,
+                    mesocycleId, mesoWeekIndex, mesoDay, createdAt, updatedAt
+                ) VALUES (
+                    'ses-v6', 'rt-v6', 'HIIT', 'COMPLETED', 1000, 2000, NULL, 0,
+                    NULL, '', NULL, '', '',
+                    NULL, NULL, NULL, 1000, 2000
+                )
+                """.trimIndent(),
+            )
+            execSQL(
+                """
+                INSERT INTO session_entries (
+                    id, sessionId, exerciseId, position, exerciseNameSnapshot, exerciseKindSnapshot,
+                    unilateralSnapshot, weightCountModeSnapshot, weightIncludesBarSnapshot,
+                    barWeightKgSnapshot, defaultRestSecondsSnapshot, targetSummarySnapshot, supersetGroup,
+                    tabataWorkSeconds, tabataRestSeconds, tabataRounds, notes
+                ) VALUES (
+                    'entry-v6-tab', 'ses-v6', 'ex-v6-tab', 0, 'Sled Sprint', 'TIME_ONLY',
+                    0, 'TOTAL', 1,
+                    NULL, 10, '', NULL,
+                    30, 15, 6, ''
+                )
+                """.trimIndent(),
+            )
+            close()
+        }
+
+        val migratedDb = helper.runMigrationsAndValidate(
+            TEST_DB,
+            7,
+            true,
+            ForgeDatabase.MIGRATION_6_7,
+        )
+
+        migratedDb.query("SELECT modalityConfig FROM exercises WHERE id = 'ex-v6-tab'").use { c ->
+            assertTrue(c.moveToFirst())
+            assertTrue(c.isNull(0))
+        }
+        migratedDb.query("SELECT kindOverride, modalityConfig FROM routine_exercises WHERE id = 'rx-v6-tab'").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals("TABATA", c.getString(0))
+            val json = c.getString(1)
+            assertTrue(json.contains("\"tabataWorkSeconds\":30"))
+            assertTrue(json.contains("\"tabataRestSeconds\":15"))
+            assertTrue(json.contains("\"tabataRounds\":6"))
+        }
+        migratedDb.query("SELECT exerciseKindSnapshot, modalityConfig FROM session_entries WHERE id = 'entry-v6-tab'").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals("TABATA", c.getString(0))
+            val json = c.getString(1)
+            assertTrue(json.contains("\"tabataWorkSeconds\":30"))
+        }
+        migratedDb.close()
+    }
+
+    @Test
     fun backupManager_mergeAddMissingPreservesExistingAndResetWipesAll() = runBlocking {
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         val db = Room.inMemoryDatabaseBuilder(ctx, ForgeDatabase::class.java).build()

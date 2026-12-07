@@ -64,6 +64,7 @@ object SetCounterBackupImporter {
         val live: List<Exercise>,
         val liveById: Map<String, Exercise>,
         val allById: Map<String, Exercise>,
+        val extractedImages: Map<String, String> = emptyMap(),
     )
 
     private data class ParsedRoutines(
@@ -79,7 +80,11 @@ object SetCounterBackupImporter {
         val hasAppKey = root.keys.any { it.startsWith("setCounter") }
         require(hasAppKey) { "File does not contain SetCounter snapshot keys." }
 
-        val parsedExercises = parseExercises(unwrapStoreData(root["setCounter:exercises"]))
+        val imageStore = parseImageStore(root)
+        val parsedExercises = parseExercises(
+            dataElement = unwrapStoreData(root["setCounter:exercises"]),
+            imageStore = imageStore,
+        )
         val parsedRoutines = parseRoutines(
             dataElement = unwrapStoreData(root["setCounter:routines"]),
             liveExercisesById = parsedExercises.liveById,
@@ -109,6 +114,7 @@ object SetCounterBackupImporter {
             bodyweight = bodyweight,
             measurements = measurements,
             mesocycles = mesocycles,
+            exerciseImages = parsedExercises.extractedImages,
         )
 
         SetCounterImportPreview(
@@ -136,17 +142,59 @@ object SetCounterBackupImporter {
         }
     }
 
-    private fun parseExercises(dataElement: JsonElement?): ParsedExercises {
+    private fun parseImageStore(root: JsonObject): Map<String, String> {
+        val out = linkedMapOf<String, String>()
+        listOf("setCounter:exerciseImages", "setCounter:images", "exerciseImages", "images").forEach { key ->
+            val data = unwrapStoreData(root[key]) ?: return@forEach
+            when (data) {
+                is JsonObject -> {
+                    data.forEach { (id, value) ->
+                        extractImageString(value)?.let { out[id] = it }
+                    }
+                }
+                is JsonArray -> {
+                    data.forEach { item ->
+                        val obj = item as? JsonObject ?: return@forEach
+                        val id = obj.str("id") ?: return@forEach
+                        val img = listOf("dataUrl", "data", "base64", "blob", "url", "image")
+                            .firstNotNullOfOrNull { field -> extractImageString(obj[field]) }
+                        if (img != null) out[id] = img
+                    }
+                }
+                else -> Unit
+            }
+        }
+        return out
+    }
+
+    private fun extractImageString(el: JsonElement?): String? {
+        if (el == null) return null
+        if (el is JsonPrimitive && el.isString) {
+            val s = el.content.trim()
+            return s.takeIf { it.isNotEmpty() }
+        }
+        if (el is JsonObject) {
+            return listOf("dataUrl", "data", "base64", "blob", "url")
+                .firstNotNullOfOrNull { field -> el.str(field)?.trim()?.takeIf { it.isNotEmpty() } }
+        }
+        return null
+    }
+
+    private fun parseExercises(
+        dataElement: JsonElement?,
+        imageStore: Map<String, String> = emptyMap(),
+    ): ParsedExercises {
         val arr = dataElement as? JsonArray ?: return ParsedExercises(emptyList(), emptyMap(), emptyMap())
         val rawLive = mutableListOf<Exercise>()
         val allById = linkedMapOf<String, Exercise>()
+        val extractedImages = linkedMapOf<String, String>()
         for (item in arr) {
             val obj = item as? JsonObject ?: continue
             val id = obj.str("id") ?: continue
             val name = obj.str("name")?.trim().orEmpty()
             if (name.isEmpty()) continue
 
-            val kind = mapKind(obj.str("kind"))
+            val kind = mapKind(obj.str("forgeExerciseKind") ?: obj.str("kind"))
             val broadMuscles = (obj["muscleGroups"] as? JsonArray)?.mapNotNull {
                 mapMuscle(it.strSafe())
             }?.distinct().orEmpty()
@@ -178,6 +226,37 @@ object SetCounterBackupImporter {
                 )
             }.orEmpty()
 
+            val isLive = obj["deletedAt"]?.longOrNullSafe() == null
+            val imagePaths = mutableListOf<String>()
+            val imageIds = (obj["imageIds"] as? JsonArray)?.mapNotNull { it.strSafe() }.orEmpty()
+            imageIds.forEach { imgId ->
+                val resolved = imageStore[imgId]
+                if (resolved != null) {
+                    val key = "pwa_$imgId"
+                    imagePaths += key
+                    if (isLive) extractedImages[key] = resolved
+                }
+            }
+            listOf("forgeImages", "imageUrls", "images").forEach { field ->
+                (obj[field] as? JsonArray)?.forEachIndexed { idx, imgEl ->
+                    val rawImg = extractImageString(imgEl) ?: return@forEachIndexed
+                    if (rawImg.startsWith("http://", ignoreCase = true) ||
+                        rawImg.startsWith("https://", ignoreCase = true)
+                    ) {
+                        imagePaths += rawImg
+                    } else {
+                        val key = "pwa_inline_${id}_$idx"
+                        imagePaths += key
+                        if (isLive) extractedImages[key] = rawImg
+                    }
+                }
+            }
+            obj.str("imageData")?.trim()?.takeIf { it.isNotEmpty() }?.let { rawImg ->
+                val key = "pwa_inline_$id"
+                imagePaths += key
+                if (isLive) extractedImages[key] = rawImg
+            }
+
             val ex = Exercise(
                 id = id,
                 name = name,
@@ -187,7 +266,7 @@ object SetCounterBackupImporter {
                 unilateral = obj.bool("unilateral") ?: false,
                 alternativeIds = altIds,
                 notes = obj.str("notes") ?: "",
-                imagePaths = emptyList(), // PWA exports exclude IndexedDB blobs
+                imagePaths = imagePaths.distinct(),
                 defaultSets = obj.int("targetSets"),
                 defaultWeightKg = obj.dbl("targetWeightKg"),
                 defaultReps = obj.int("targetReps"),
@@ -222,6 +301,7 @@ object SetCounterBackupImporter {
             live = prunedLive,
             liveById = prunedLive.associateBy { it.id },
             allById = allById,
+            extractedImages = extractedImages,
         )
     }
 
@@ -574,6 +654,13 @@ object SetCounterBackupImporter {
         "distance" -> ExerciseKind.DISTANCE
         "bodyweight_reps" -> ExerciseKind.BODYWEIGHT_REPS
         "bodyweight_time" -> ExerciseKind.BODYWEIGHT_TIME
+        "assisted_reps" -> ExerciseKind.ASSISTED_REPS
+        "tabata" -> ExerciseKind.TABATA
+        "emom" -> ExerciseKind.EMOM
+        "amrap" -> ExerciseKind.AMRAP
+        "isometric_hold" -> ExerciseKind.ISOMETRIC_HOLD
+        "rest_pause" -> ExerciseKind.REST_PAUSE
+        "tempo" -> ExerciseKind.TEMPO
         else -> ExerciseKind.WEIGHT_REPS
     }
 

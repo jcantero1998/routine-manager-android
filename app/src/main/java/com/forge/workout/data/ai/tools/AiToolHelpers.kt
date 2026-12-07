@@ -173,6 +173,13 @@ internal fun ExerciseKind.toWire(): String = when (this) {
     ExerciseKind.DISTANCE -> "distance"
     ExerciseKind.BODYWEIGHT_REPS -> "bodyweight_reps"
     ExerciseKind.BODYWEIGHT_TIME -> "bodyweight_time"
+    ExerciseKind.ASSISTED_REPS -> "assisted_reps"
+    ExerciseKind.TABATA -> "tabata"
+    ExerciseKind.EMOM -> "emom"
+    ExerciseKind.AMRAP -> "amrap"
+    ExerciseKind.ISOMETRIC_HOLD -> "isometric_hold"
+    ExerciseKind.REST_PAUSE -> "rest_pause"
+    ExerciseKind.TEMPO -> "tempo"
 }
 
 internal fun parseExerciseKind(raw: String?): ExerciseKind? = when (raw) {
@@ -183,6 +190,13 @@ internal fun parseExerciseKind(raw: String?): ExerciseKind? = when (raw) {
     "distance" -> ExerciseKind.DISTANCE
     "bodyweight_reps" -> ExerciseKind.BODYWEIGHT_REPS
     "bodyweight_time" -> ExerciseKind.BODYWEIGHT_TIME
+    "assisted_reps" -> ExerciseKind.ASSISTED_REPS
+    "tabata" -> ExerciseKind.TABATA
+    "emom" -> ExerciseKind.EMOM
+    "amrap" -> ExerciseKind.AMRAP
+    "isometric_hold" -> ExerciseKind.ISOMETRIC_HOLD
+    "rest_pause" -> ExerciseKind.REST_PAUSE
+    "tempo" -> ExerciseKind.TEMPO
     else -> null
 }
 

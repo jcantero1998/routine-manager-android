@@ -5,6 +5,7 @@ import com.forge.workout.data.repository.WorkoutRepository
 import com.forge.workout.domain.model.AppSettings
 import com.forge.workout.domain.model.ExerciseKind
 import com.forge.workout.domain.model.LoggedSet
+import com.forge.workout.domain.model.SessionEntry
 import com.forge.workout.domain.model.SessionEntryWithSets
 import com.forge.workout.domain.model.SessionStatus
 import com.forge.workout.domain.model.WorkoutSessionWithDetails
@@ -177,12 +178,14 @@ class AutoWorkoutRunner(
             }
 
             val entry = targetRef.entryWithSets.entry
+            val effKind = entry.effectiveKind
+            val modCfg = entry.resolvedModalityConfig()
             val set = targetRef.set
             val flatIdx = flat.indexOfFirst { it.set.id == set.id }
             val hasPrevSet = flatIdx > 0
             val hasNextSet = flatIdx >= 0 && flatIdx < flat.lastIndex
-            val targetLabel = formatTargetSpeechAndLabel(set, entry.exerciseKindSnapshot, settings, es)
-            val useHalf = entry.unilateralSnapshot && settings.unilateralHalfSets
+            val targetLabel = formatTargetSpeechAndLabel(set, entry, settings, es)
+            val useHalf = entry.unilateralSnapshot && settings.unilateralHalfSets && !effKind.isTimedBlock
             val sideText = when {
                 useHalf -> SpeechScripts.sideSuffix(es, secondSide = set.isHalfCompleted)
                 else -> ""
@@ -232,11 +235,26 @@ class AutoWorkoutRunner(
             }
 
             // 2. WORK phase
-            val workSec = if (entry.exerciseKindSnapshot.requiresTime) {
-                (set.timeSeconds ?: set.targetTimeSeconds ?: 30).coerceAtLeast(5)
-            } else {
-                val targetReps = (set.reps ?: set.targetReps ?: 10).coerceAtLeast(1)
-                (targetReps * settings.autoSecondsPerRep.coerceIn(1, 10)).coerceAtLeast(5)
+            val workSec = when (effKind) {
+                ExerciseKind.TABATA -> {
+                    val rounds = modCfg.resolvedTabataRounds()
+                    (rounds * modCfg.resolvedTabataWork() + (rounds - 1).coerceAtLeast(0) * modCfg.resolvedTabataRest())
+                        .coerceAtLeast(5)
+                }
+                ExerciseKind.EMOM -> (modCfg.resolvedEmomRounds() * modCfg.resolvedEmomInterval()).coerceAtLeast(5)
+                ExerciseKind.AMRAP -> modCfg.resolvedAmrapDuration().coerceAtLeast(10)
+                ExerciseKind.ISOMETRIC_HOLD -> (set.timeSeconds ?: set.targetTimeSeconds ?: modCfg.resolvedHoldTarget()).coerceAtLeast(5)
+                ExerciseKind.TEMPO -> {
+                    val targetReps = (set.reps ?: set.targetReps ?: 10).coerceAtLeast(1)
+                    val secPerRep = modCfg.resolvedTempoQuad().sum().coerceAtLeast(1)
+                    (targetReps * secPerRep).coerceAtLeast(5)
+                }
+                else -> if (effKind.requiresTime) {
+                    (set.timeSeconds ?: set.targetTimeSeconds ?: 30).coerceAtLeast(5)
+                } else {
+                    val targetReps = (set.reps ?: set.targetReps ?: 10).coerceAtLeast(1)
+                    (targetReps * settings.autoSecondsPerRep.coerceIn(1, 10)).coerceAtLeast(5)
+                }
             }
             _uiState.value = AutoRunnerUiState(
                 isActive = true,
@@ -268,8 +286,7 @@ class AutoWorkoutRunner(
             if (!coroutineContext.isActive) return
 
             // Mark set complete (never un-complete if already marked done via jump-back)
-            val wasAlreadyHalf = set.isHalfCompleted
-            workoutEngine.toggleSetCompletion(
+            val outcome = workoutEngine.toggleSetCompletion(
                 sessionId = active.session.id,
                 entryId = entry.id,
                 setId = set.id,
@@ -294,13 +311,8 @@ class AutoWorkoutRunner(
                 return
             }
 
-            // 3. Self-contained wall-clock REST phase (prevents battle with FGS rest service)
-            val isFirstHalfTransition = useHalf && !wasAlreadyHalf && !set.isCompleted
-            val restSec = if (isFirstHalfTransition) {
-                settings.unilateralHalfRestSeconds
-            } else {
-                workoutEngine.resolveRestSeconds(set, entry, settings)
-            }
+            // 3. Self-contained wall-clock REST phase (honors WorkoutEngine rules for timed blocks, circuits, supersets)
+            val restSec = outcome?.startRestSeconds ?: 0
 
             if (restSec > 0) {
                 _uiState.value = AutoRunnerUiState(
@@ -409,10 +421,43 @@ class AutoWorkoutRunner(
 
     private fun formatTargetSpeechAndLabel(
         set: LoggedSet,
-        kind: ExerciseKind,
+        entry: SessionEntry,
         settings: AppSettings,
         es: Boolean,
     ): TargetText {
+        val kind = entry.effectiveKind
+        val cfg = entry.resolvedModalityConfig()
+        when (kind) {
+            ExerciseKind.TABATA -> {
+                val w = cfg.resolvedTabataWork()
+                val r = cfg.resolvedTabataRest()
+                val rounds = cfg.resolvedTabataRounds()
+                val display = "Tabata ${rounds}×${w}s/${r}s"
+                val speech = if (es) "Tábata, $rounds rondas" else "Tabata, $rounds rounds"
+                return TargetText(display, speech)
+            }
+            ExerciseKind.EMOM -> {
+                val rounds = cfg.resolvedEmomRounds()
+                val interval = cfg.resolvedEmomInterval()
+                val reps = cfg.resolvedEmomTargetReps()
+                val display = "EMOM ${rounds}×${interval}s · $reps reps"
+                val speech = if (es) "EMOM, $rounds rondas de $reps repeticiones" else "EMOM, $rounds rounds of $reps reps"
+                return TargetText(display, speech)
+            }
+            ExerciseKind.AMRAP -> {
+                val mins = (cfg.resolvedAmrapDuration() / 60).coerceAtLeast(1)
+                val display = "AMRAP $mins min"
+                val speech = if (es) "AMRAP, $mins minutos" else "AMRAP, $mins minutes"
+                return TargetText(display, speech)
+            }
+            ExerciseKind.ISOMETRIC_HOLD -> {
+                val holdSec = set.timeSeconds ?: set.targetTimeSeconds ?: cfg.resolvedHoldTarget()
+                val display = "Hold ${holdSec}s"
+                val speech = SpeechScripts.secondsSpeech(es, holdSec)
+                return TargetText(display, speech)
+            }
+            else -> Unit
+        }
         val w = set.weightKg ?: set.targetWeightKg
         val r = set.reps ?: set.targetReps
         val t = set.timeSeconds ?: set.targetTimeSeconds
@@ -421,12 +466,18 @@ class AutoWorkoutRunner(
         val parts = mutableListOf<String>()
         val speechParts = mutableListOf<String>()
         if ((kind.requiresWeight || (kind.allowsOptionalWeight && w != null)) && w != null) {
-            parts += UnitConverter.formatWeight(w, settings.weightUnit)
-            speechParts += UnitConverter.formatWeight(w, settings.weightUnit)
+            val formatted = UnitConverter.formatWeight(w, settings.weightUnit)
+            parts += if (kind.isAssisted) {
+                if (es) "$formatted asist." else "$formatted assist"
+            } else formatted
+            speechParts += formatted
         }
         if (kind.requiresReps && r != null) {
             parts += SpeechScripts.repsTargetLabel(es, r)
             speechParts += SpeechScripts.repsTargetLabel(es, r)
+        }
+        if (kind == ExerciseKind.TEMPO) {
+            parts += "Tempo ${cfg.tempoNotation()}"
         }
         if (kind.requiresTime && t != null) {
             parts += "${t}s"

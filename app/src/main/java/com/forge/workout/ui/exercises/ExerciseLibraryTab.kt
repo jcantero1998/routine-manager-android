@@ -11,9 +11,11 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -21,6 +23,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -40,7 +43,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SnackbarDuration
@@ -53,6 +55,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -61,6 +64,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -81,6 +86,8 @@ import com.forge.workout.ui.components.ForgePrimaryButton
 import com.forge.workout.ui.components.ForgeSearchBar
 import com.forge.workout.ui.components.ForgeSurface
 import com.forge.workout.ui.components.ForgeTonalChip
+import com.forge.workout.ui.components.ForgeTooltipBox
+import com.forge.workout.ui.components.ForgeTooltipIconButton
 import com.forge.workout.ui.components.forgeSwitchColors
 import com.forge.workout.ui.i18n.localizedLabel
 import com.forge.workout.ui.i18n.localizedShortLabel
@@ -109,6 +116,16 @@ fun ExercisesScreen(
     var showBulkDeleteConfirm by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val listState = rememberLazyListState()
+    val isImeVisible = WindowInsets.isImeVisible
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    LaunchedEffect(listState.isScrollInProgress) {
+        if (listState.isScrollInProgress && isImeVisible) {
+            keyboardController?.hide()
+            focusManager.clearFocus(force = true)
+        }
+    }
     val undoLabel = stringResource(R.string.common_undo)
     val bulkArchivedMsg = stringResource(R.string.bulk_archived_msg)
     val bulkUnarchivedMsg = stringResource(R.string.bulk_unarchived_msg)
@@ -162,7 +179,8 @@ fun ExercisesScreen(
                 color = c.inkPrimary,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(
+                ForgeTooltipIconButton(
+                    tooltip = stringResource(R.string.exercises_new_desc),
                     onClick = onCreateExercise,
                     modifier = Modifier.size(44.dp),
                 ) {
@@ -174,7 +192,8 @@ fun ExercisesScreen(
                 }
 
                 Box {
-                    IconButton(
+                    ForgeTooltipIconButton(
+                        tooltip = stringResource(R.string.exercises_menu_desc),
                         onClick = { showOverflowMenu = true },
                         modifier = Modifier.size(44.dp),
                     ) {
@@ -226,31 +245,33 @@ fun ExercisesScreen(
                 placeholder = stringResource(R.string.exercises_search_hint),
                 modifier = Modifier.weight(1f),
             )
-            Surface(
-                modifier = Modifier
-                    .height(52.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .clickable { showFilterSheet = true },
-                shape = RoundedCornerShape(16.dp),
-                color = if (activeFilterCount > 0) c.accentTint else c.surfaceSubtle,
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ForgeTooltipBox(tooltip = stringResource(R.string.exercises_filters_desc)) {
+                Surface(
+                    modifier = Modifier
+                        .height(52.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable { showFilterSheet = true },
+                    shape = RoundedCornerShape(16.dp),
+                    color = if (activeFilterCount > 0) c.accentTint else c.surfaceSubtle,
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Tune,
-                        contentDescription = stringResource(R.string.exercises_filters_desc),
-                        tint = if (activeFilterCount > 0) c.accent else c.inkPrimary,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    if (activeFilterCount > 0) {
-                        Text(
-                            text = "$activeFilterCount",
-                            style = ForgeNumericStyles.metricSmall,
-                            color = c.accent,
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Tune,
+                            contentDescription = stringResource(R.string.exercises_filters_desc),
+                            tint = if (activeFilterCount > 0) c.accent else c.inkPrimary,
+                            modifier = Modifier.size(18.dp),
                         )
+                        if (activeFilterCount > 0) {
+                            Text(
+                                text = "$activeFilterCount",
+                                style = ForgeNumericStyles.metricSmall,
+                                color = c.accent,
+                            )
+                        }
                     }
                 }
             }
@@ -277,7 +298,8 @@ fun ExercisesScreen(
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         val hasSel = bulkSelectedIds.isNotEmpty()
-                        IconButton(
+                        ForgeTooltipIconButton(
+                            tooltip = stringResource(R.string.tooltip_routines_bulk_archive),
                             enabled = hasSel,
                             onClick = {
                                 val ids = bulkSelectedIds
@@ -293,7 +315,8 @@ fun ExercisesScreen(
                                 tint = if (hasSel) c.inkPrimary else c.inkMuted.copy(alpha = 0.4f),
                             )
                         }
-                        IconButton(
+                        ForgeTooltipIconButton(
+                            tooltip = stringResource(R.string.tooltip_routines_bulk_archive),
                             enabled = hasSel,
                             onClick = {
                                 val ids = bulkSelectedIds
@@ -309,7 +332,8 @@ fun ExercisesScreen(
                                 tint = if (hasSel) c.inkPrimary else c.inkMuted.copy(alpha = 0.4f),
                             )
                         }
-                        IconButton(
+                        ForgeTooltipIconButton(
+                            tooltip = stringResource(R.string.tooltip_routines_bulk_delete),
                             enabled = hasSel,
                             onClick = { showBulkDeleteConfirm = true },
                         ) {
@@ -319,7 +343,8 @@ fun ExercisesScreen(
                                 tint = if (hasSel) c.destructive else c.inkMuted.copy(alpha = 0.4f),
                             )
                         }
-                        IconButton(
+                        ForgeTooltipIconButton(
+                            tooltip = stringResource(R.string.tooltip_routines_exit_selection),
                             onClick = {
                                 selectionMode = false
                                 bulkSelectedIds = emptySet()
@@ -343,6 +368,8 @@ fun ExercisesScreen(
                     onPrimaryAction = onCreateExercise,
                     secondaryActionLabel = stringResource(R.string.exercises_browse_starter),
                     onSecondaryAction = { showStarterSheet = true },
+                    primaryActionTooltip = stringResource(R.string.exercises_new_desc),
+                    secondaryActionTooltip = stringResource(R.string.exercises_browse_starter),
                 )
             }
         } else if (state.items.isEmpty()) {
@@ -359,26 +386,31 @@ fun ExercisesScreen(
             }
         } else {
             LazyColumn(
+                state = listState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 28.dp),
             ) {
                 itemsIndexed(state.items, key = { _, it -> it.exercise.id }) { _, item ->
                     val ex = item.exercise
                     val isSelected = ex.id in bulkSelectedIds
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                if (selectionMode) {
-                                    bulkSelectedIds = if (isSelected) bulkSelectedIds - ex.id else bulkSelectedIds + ex.id
-                                } else {
-                                    onOpenExercise(ex.id)
-                                }
-                            }
-                            .padding(vertical = 15.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ForgeTooltipBox(
+                        tooltip = stringResource(R.string.tooltip_exercise_row),
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    if (selectionMode) {
+                                        bulkSelectedIds = if (isSelected) bulkSelectedIds - ex.id else bulkSelectedIds + ex.id
+                                    } else {
+                                        onOpenExercise(ex.id)
+                                    }
+                                }
+                                .padding(vertical = 15.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
                         if (selectionMode) {
                             Checkbox(
                                 checked = isSelected,
@@ -426,6 +458,7 @@ fun ExercisesScreen(
                                 color = c.inkSecondary,
                             )
                         }
+                    }
                     }
                     ForgeHairline()
                 }
@@ -479,13 +512,15 @@ fun ExercisesScreen(
                 ) {
                     Text(stringResource(R.string.exercises_sort_filter_title), style = MaterialTheme.typography.titleLarge, color = c.inkPrimary)
                     if (activeFilterCount > 0 || state.sortOrder != ExerciseSortOrder.ALPHABETICAL) {
-                        TextButton(
+                        val resetText = stringResource(R.string.common_reset)
+                        com.forge.workout.ui.components.ForgeTooltipTextButton(
+                            tooltip = resetText,
                             onClick = {
                                 vm.clearFilters()
                                 vm.setSortOrder(ExerciseSortOrder.ALPHABETICAL)
                             },
                         ) {
-                            Text(stringResource(R.string.common_reset), color = c.accent)
+                            Text(resetText, color = c.accent)
                         }
                     }
                 }
@@ -608,19 +643,23 @@ fun ExercisesScreen(
                 starterExercises.forEachIndexed { idx, starter ->
                     val alreadyAdded = UnitConverter.normalizeSearch(starter.name) in existingNames
                     val checked = alreadyAdded || starter.id in selectedIds
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable(enabled = !alreadyAdded) {
-                                selectedIds = if (starter.id in selectedIds) {
-                                    selectedIds - starter.id
-                                } else {
-                                    selectedIds + starter.id
-                                }
-                            }
-                            .padding(vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                    ForgeTooltipBox(
+                        tooltip = stringResource(R.string.tooltip_exercise_picker_row),
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable(enabled = !alreadyAdded) {
+                                    selectedIds = if (starter.id in selectedIds) {
+                                        selectedIds - starter.id
+                                    } else {
+                                        selectedIds + starter.id
+                                    }
+                                }
+                                .padding(vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
                         Checkbox(
                             checked = checked,
                             enabled = !alreadyAdded,
@@ -646,6 +685,7 @@ fun ExercisesScreen(
                                 color = c.inkSecondary,
                             )
                         }
+                    }
                     }
                     if (idx < starterExercises.lastIndex) ForgeHairline()
                 }

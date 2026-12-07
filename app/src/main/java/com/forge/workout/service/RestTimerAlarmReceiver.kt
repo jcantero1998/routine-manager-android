@@ -38,7 +38,7 @@ class RestTimerAlarmReceiver : BroadcastReceiver() {
                             state.copy(lastAlertedTargetEpochMs = state.targetEndsAtEpochMs),
                         )
                     }
-                    app.container.alertPlayer.playRestComplete(
+                    app.container.alertPlayer.playRestCompleteAndWait(
                         soundEnabled = settings.soundEnabled,
                         vibrationEnabled = settings.vibrationEnabled,
                     )

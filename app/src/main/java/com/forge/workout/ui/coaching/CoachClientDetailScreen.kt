@@ -145,7 +145,10 @@ fun CoachClientDetailScreen(
                 title = clientName,
                 onBack = onBack,
                 actions = {
-                    IconButton(onClick = vm::refresh) {
+                    com.forge.workout.ui.components.ForgeTooltipIconButton(
+                        tooltip = stringResource(R.string.tooltip_coach_refresh),
+                        onClick = vm::refresh,
+                    ) {
                         Icon(
                             imageVector = Icons.Outlined.Refresh,
                             contentDescription = stringResource(R.string.coaching_refresh),
@@ -153,7 +156,10 @@ fun CoachClientDetailScreen(
                         )
                     }
                     if (state.client != null) {
-                        IconButton(onClick = { showOverflowMenu = true }) {
+                        com.forge.workout.ui.components.ForgeTooltipIconButton(
+                            tooltip = stringResource(R.string.common_more_options),
+                            onClick = { showOverflowMenu = true },
+                        ) {
                             Icon(
                                 imageVector = Icons.Outlined.MoreVert,
                                 contentDescription = stringResource(R.string.coaching_more_actions),
@@ -631,6 +637,7 @@ private fun RoutinesSectionContent(
                 modifier = Modifier.fillMaxWidth(),
                 onClick = { onOpenDetail(routine) },
                 contentPadding = PaddingValues(16.dp),
+                tooltip = stringResource(R.string.tooltip_routine_row),
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -650,10 +657,18 @@ private fun RoutinesSectionContent(
                         )
                     }
                     if (canEdit) {
-                        IconButton(onClick = { onEdit(routine) }, modifier = Modifier.size(36.dp)) {
+                        com.forge.workout.ui.components.ForgeTooltipIconButton(
+                            tooltip = stringResource(R.string.tooltip_coach_edit_item),
+                            onClick = { onEdit(routine) },
+                            modifier = Modifier.size(36.dp),
+                        ) {
                             Icon(Icons.Outlined.Edit, stringResource(R.string.common_edit), tint = c.inkSecondary, modifier = Modifier.size(18.dp))
                         }
-                        IconButton(onClick = { onToggleArchive(routine) }, modifier = Modifier.size(36.dp)) {
+                        com.forge.workout.ui.components.ForgeTooltipIconButton(
+                            tooltip = stringResource(R.string.tooltip_coach_archive_item),
+                            onClick = { onToggleArchive(routine) },
+                            modifier = Modifier.size(36.dp),
+                        ) {
                             Icon(
                                 imageVector = if (routine.routine.isArchived) Icons.Outlined.Unarchive else Icons.Outlined.Archive,
                                 contentDescription = stringResource(R.string.coach_toggle_archive),
@@ -661,7 +676,11 @@ private fun RoutinesSectionContent(
                                 modifier = Modifier.size(18.dp),
                             )
                         }
-                        IconButton(onClick = { onDelete(routine) }, modifier = Modifier.size(36.dp)) {
+                        com.forge.workout.ui.components.ForgeTooltipIconButton(
+                            tooltip = stringResource(R.string.tooltip_coach_delete_item),
+                            onClick = { onDelete(routine) },
+                            modifier = Modifier.size(36.dp),
+                        ) {
                             Icon(Icons.Outlined.DeleteOutline, stringResource(R.string.common_delete), tint = c.destructive, modifier = Modifier.size(18.dp))
                         }
                     } else {
@@ -758,10 +777,18 @@ private fun ExercisesSectionContent(
                         )
                     }
                     if (canEdit) {
-                        IconButton(onClick = { onEdit(ex) }, modifier = Modifier.size(36.dp)) {
+                        com.forge.workout.ui.components.ForgeTooltipIconButton(
+                            tooltip = stringResource(R.string.tooltip_coach_edit_item),
+                            onClick = { onEdit(ex) },
+                            modifier = Modifier.size(36.dp),
+                        ) {
                             Icon(Icons.Outlined.Edit, stringResource(R.string.common_edit), tint = c.inkSecondary, modifier = Modifier.size(18.dp))
                         }
-                        IconButton(onClick = { onToggleArchive(ex) }, modifier = Modifier.size(36.dp)) {
+                        com.forge.workout.ui.components.ForgeTooltipIconButton(
+                            tooltip = stringResource(R.string.tooltip_coach_archive_item),
+                            onClick = { onToggleArchive(ex) },
+                            modifier = Modifier.size(36.dp),
+                        ) {
                             Icon(
                                 imageVector = if (ex.isArchived) Icons.Outlined.Unarchive else Icons.Outlined.Archive,
                                 contentDescription = stringResource(R.string.coach_toggle_archive),
@@ -769,7 +796,11 @@ private fun ExercisesSectionContent(
                                 modifier = Modifier.size(18.dp),
                             )
                         }
-                        IconButton(onClick = { onDelete(ex) }, modifier = Modifier.size(36.dp)) {
+                        com.forge.workout.ui.components.ForgeTooltipIconButton(
+                            tooltip = stringResource(R.string.tooltip_coach_delete_item),
+                            onClick = { onDelete(ex) },
+                            modifier = Modifier.size(36.dp),
+                        ) {
                             Icon(Icons.Outlined.DeleteOutline, stringResource(R.string.common_delete), tint = c.destructive, modifier = Modifier.size(18.dp))
                         }
                     }
@@ -853,24 +884,34 @@ private fun MesocyclesSectionContent(
                         )
                     }
                     if (canEdit) {
-                        IconButton(
+                        com.forge.workout.ui.components.ForgeTooltipIconButton(
+                            tooltip = stringResource(R.string.tooltip_routines_move_up),
                             onClick = { onMove(meso.id, -1) },
                             enabled = idx > 0,
                             modifier = Modifier.size(34.dp),
                         ) {
                             Icon(Icons.Outlined.ArrowUpward, stringResource(R.string.coach_move_up), tint = c.inkSecondary, modifier = Modifier.size(18.dp))
                         }
-                        IconButton(
+                        com.forge.workout.ui.components.ForgeTooltipIconButton(
+                            tooltip = stringResource(R.string.tooltip_routines_move_down),
                             onClick = { onMove(meso.id, 1) },
                             enabled = idx < visible.lastIndex,
                             modifier = Modifier.size(34.dp),
                         ) {
                             Icon(Icons.Outlined.ArrowDownward, stringResource(R.string.coach_move_down), tint = c.inkSecondary, modifier = Modifier.size(18.dp))
                         }
-                        IconButton(onClick = { onEdit(meso) }, modifier = Modifier.size(34.dp)) {
+                        com.forge.workout.ui.components.ForgeTooltipIconButton(
+                            tooltip = stringResource(R.string.tooltip_coach_edit_item),
+                            onClick = { onEdit(meso) },
+                            modifier = Modifier.size(34.dp),
+                        ) {
                             Icon(Icons.Outlined.Edit, stringResource(R.string.common_edit), tint = c.inkSecondary, modifier = Modifier.size(18.dp))
                         }
-                        IconButton(onClick = { onToggleArchive(meso) }, modifier = Modifier.size(34.dp)) {
+                        com.forge.workout.ui.components.ForgeTooltipIconButton(
+                            tooltip = stringResource(R.string.tooltip_coach_archive_item),
+                            onClick = { onToggleArchive(meso) },
+                            modifier = Modifier.size(34.dp),
+                        ) {
                             Icon(
                                 imageVector = if (meso.isArchived) Icons.Outlined.Unarchive else Icons.Outlined.Archive,
                                 contentDescription = stringResource(R.string.coach_toggle_archive),
@@ -878,7 +919,11 @@ private fun MesocyclesSectionContent(
                                 modifier = Modifier.size(18.dp),
                             )
                         }
-                        IconButton(onClick = { onDelete(meso) }, modifier = Modifier.size(34.dp)) {
+                        com.forge.workout.ui.components.ForgeTooltipIconButton(
+                            tooltip = stringResource(R.string.tooltip_coach_delete_item),
+                            onClick = { onDelete(meso) },
+                            modifier = Modifier.size(34.dp),
+                        ) {
                             Icon(Icons.Outlined.DeleteOutline, stringResource(R.string.common_delete), tint = c.destructive, modifier = Modifier.size(18.dp))
                         }
                     }
@@ -919,6 +964,7 @@ private fun SessionsSectionContent(
             modifier = Modifier.fillMaxWidth(),
             onClick = { onOpenSession(s.id) },
             contentPadding = PaddingValues(16.dp),
+            tooltip = stringResource(R.string.tooltip_history_session_row),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),

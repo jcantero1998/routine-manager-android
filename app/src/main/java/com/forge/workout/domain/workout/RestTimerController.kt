@@ -97,6 +97,56 @@ class RestTimerController(
         return updated
     }
 
+    suspend fun setRemainingSeconds(
+        remainingSeconds: Int,
+        nowEpochMs: Long = System.currentTimeMillis(),
+    ): ActiveRestTimerState? {
+        val current = settingsRepo.getRestTimerState()
+        if (!current.isActive) return null
+        val clamped = remainingSeconds.coerceAtLeast(1)
+        val updated = if (current.isPaused) {
+            current.copy(
+                startedAtEpochMs = nowEpochMs,
+                targetEndsAtEpochMs = nowEpochMs + clamped * 1000L,
+                pausedAtEpochMs = nowEpochMs,
+                totalDurationSeconds = clamped,
+                lastAlertedTargetEpochMs = null,
+            )
+        } else {
+            current.copy(
+                startedAtEpochMs = nowEpochMs,
+                targetEndsAtEpochMs = nowEpochMs + clamped * 1000L,
+                pausedAtEpochMs = null,
+                totalDurationSeconds = clamped,
+                lastAlertedTargetEpochMs = null,
+            )
+        }
+        settingsRepo.saveRestTimerState(updated)
+        if (updated.isPaused) {
+            bridge?.onRestPaused(updated)
+        } else {
+            bridge?.onRestStartedOrUpdated(updated)
+        }
+        return updated
+    }
+
+    suspend fun refreshServiceState(nowEpochMs: Long = System.currentTimeMillis()) {
+        val current = settingsRepo.getRestTimerState()
+        if (!current.isActive) {
+            bridge?.onRestStopped()
+            return
+        }
+        if (!current.isPaused && nowEpochMs >= current.targetEndsAtEpochMs) {
+            bridge?.onRestStopped()
+            return
+        }
+        if (current.isPaused) {
+            bridge?.onRestPaused(current)
+        } else {
+            bridge?.onRestStartedOrUpdated(current)
+        }
+    }
+
     suspend fun skip() {
         settingsRepo.clearRestTimerState()
         bridge?.onRestStopped()

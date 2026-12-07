@@ -177,7 +177,8 @@ fun CoachNotesPanel(
                                     color = c.inkMuted,
                                 )
                             }
-                            IconButton(
+                            com.forge.workout.ui.components.ForgeTooltipIconButton(
+                                tooltip = stringResource(R.string.tooltip_coach_delete_item),
                                 onClick = { deleteCandidate = note },
                                 enabled = note.id !in deletingIds,
                                 modifier = Modifier.size(36.dp),

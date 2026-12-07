@@ -63,6 +63,7 @@ import androidx.core.content.FileProvider
 import com.forge.workout.R
 import com.forge.workout.domain.model.AppSettings
 import com.forge.workout.domain.model.Exercise
+import com.forge.workout.domain.model.ExerciseKind
 import com.forge.workout.domain.model.LoggedSet
 import com.forge.workout.domain.model.SetType
 import com.forge.workout.domain.model.ThemeColor
@@ -211,7 +212,14 @@ fun formatLoggedSetSummary(
     rightCode: String = "R",
     repsUnit: String = "reps",
     secSuffix: String = "s",
+    kind: ExerciseKind? = null,
+    roundsUnit: String = "rounds",
+    assistSuffix: String = "assist",
 ): String {
+    fun fmtWeight(kg: Double): String {
+        val base = UnitConverter.formatWeight(kg, unit)
+        return if (kind == ExerciseKind.ASSISTED_REPS) "$base $assistSuffix" else base
+    }
     if (set.hasSplitSides) {
         val lw = set.weightKg
         val rw = set.resolvedRightWeightKg()
@@ -220,9 +228,9 @@ fun formatLoggedSetSummary(
         val base = when {
             lw != null && rw != null && kotlin.math.abs(lw - rw) < 0.05 -> {
                 if (lr != null || rr != null) {
-                    "${UnitConverter.formatWeight(lw, unit)} × $leftCode${lr ?: "—"} / $rightCode${rr ?: "—"}"
+                    "${fmtWeight(lw)} × $leftCode${lr ?: "—"} / $rightCode${rr ?: "—"}"
                 } else {
-                    "$leftCode ${UnitConverter.formatWeight(lw, unit)} · $rightCode ${UnitConverter.formatWeight(rw, unit)}"
+                    "$leftCode ${fmtWeight(lw)} · $rightCode ${fmtWeight(rw)}"
                 }
             }
             lw == null && rw == null -> {
@@ -234,11 +242,11 @@ fun formatLoggedSetSummary(
             }
             else -> {
                 val leftPart = listOfNotNull(
-                    lw?.let { UnitConverter.formatWeight(it, unit) },
+                    lw?.let(::fmtWeight),
                     lr?.toString(),
                 ).joinToString(" × ").ifEmpty { "—" }
                 val rightPart = listOfNotNull(
-                    rw?.let { UnitConverter.formatWeight(it, unit) },
+                    rw?.let(::fmtWeight),
                     rr?.toString(),
                 ).joinToString(" × ").ifEmpty { "—" }
                 "$leftCode $leftPart · $rightCode $rightPart"
@@ -255,8 +263,27 @@ fun formatLoggedSetSummary(
         return if (all.isNotEmpty()) all.joinToString(" · ") else "—"
     }
 
+    if (kind == ExerciseKind.AMRAP) {
+        val amrapParts = buildList {
+            set.weightKg?.let { add(fmtWeight(it)) }
+            set.reps?.let { add("$it $roundsUnit") }
+            set.timeSeconds?.let { add(UnitConverter.formatCountdownSeconds(it)) }
+        }
+        return if (amrapParts.isNotEmpty()) amrapParts.joinToString(" · ") else "—"
+    }
+    if (kind == ExerciseKind.EMOM || kind == ExerciseKind.TABATA) {
+        val timedParts = buildList {
+            set.weightKg?.let { add(fmtWeight(it)) }
+            if (kind == ExerciseKind.EMOM) {
+                set.reps?.let { add("$it $repsUnit") }
+            }
+            set.timeSeconds?.let { add(UnitConverter.formatCountdownSeconds(it)) }
+        }
+        if (timedParts.isNotEmpty()) return timedParts.joinToString(" · ")
+    }
+
     val parts = buildList {
-        set.weightKg?.let { add(UnitConverter.formatWeight(it, unit)) }
+        set.weightKg?.let { add(fmtWeight(it)) }
         set.reps?.let { r ->
             if (set.weightKg != null) add("$r") else add("$r $repsUnit")
         }
@@ -265,7 +292,7 @@ fun formatLoggedSetSummary(
     }
     return when {
         set.weightKg != null && set.reps != null && set.timeSeconds == null && set.distanceMeters == null ->
-            "${UnitConverter.formatWeight(set.weightKg, unit)} × ${set.reps}"
+            "${fmtWeight(set.weightKg)} × ${set.reps}"
         parts.isNotEmpty() -> parts.joinToString(" · ")
         else -> "—"
     }
@@ -419,6 +446,8 @@ fun rememberWorkoutShareCardData(
     val leftCode = stringResource(R.string.workout_side_left_short)
     val rightCode = stringResource(R.string.workout_side_right_short)
     val repsUnit = stringResource(R.string.common_reps_short)
+    val roundsUnit = stringResource(R.string.workout_amrap_rounds_unit)
+    val assistSuffix = stringResource(R.string.modality_assistance_short)
     val context = LocalContext.current
     val exerciseRows = details.entries.map { entryWithSets ->
         val completedSets = entryWithSets.sets.filter { it.isCompleted }
@@ -441,7 +470,18 @@ fun rememberWorkoutShareCardData(
                 }.joinToString(" · ").takeIf { it.isNotBlank() }
                 ShareSetRow(
                     indexLabel = "#${idx + 1}",
-                    summary = "$tagPrefix${formatLoggedSetSummary(set, settings.weightUnit, leftCode = leftCode, rightCode = rightCode, repsUnit = repsUnit)}",
+                    summary = "$tagPrefix${
+                        formatLoggedSetSummary(
+                            set = set,
+                            unit = settings.weightUnit,
+                            leftCode = leftCode,
+                            rightCode = rightCode,
+                            repsUnit = repsUnit,
+                            kind = entryWithSets.entry.effectiveKind,
+                            roundsUnit = roundsUnit,
+                            assistSuffix = assistSuffix,
+                        )
+                    }",
                     effortText = effort,
                     notes = set.notes.trim().takeIf { it.isNotBlank() },
                     isPr = set.id in prSetIds,

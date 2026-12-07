@@ -243,6 +243,7 @@ class LogPastWorkoutViewModel(
                     weightIncludesBarSnapshot = ex.weightIncludesBar,
                     barWeightKgSnapshot = ex.customBarWeightKg,
                     defaultRestSecondsSnapshot = ex.defaultRestSeconds,
+                    modalityConfig = ex.modalityConfig,
                 )
                 val loggedSets = draft.sets.mapIndexed { setIdx, s ->
                     val wKg = if (ex.kind.allowsOptionalWeight) {
@@ -250,8 +251,8 @@ class LogPastWorkoutViewModel(
                             ?.let { w -> if (ex.kind.usesBodyweight) w else w.coerceAtLeast(0.0) }
                             ?.let { UnitConverter.displayToKg(it, unit) }
                     } else null
-                    val r = if (ex.kind.requiresReps) s.repsText.trim().toIntOrNull() else null
-                    val t = if (ex.kind.requiresTime) s.timeText.trim().toIntOrNull() else null
+                    val r = if (ex.kind.tracksRepsOrRounds) s.repsText.trim().toIntOrNull()?.coerceAtLeast(0) else null
+                    val t = if (ex.kind.tracksDuration) s.timeText.trim().toIntOrNull()?.coerceAtLeast(0) else null
                     val d = if (ex.kind.requiresDistance) {
                         s.distanceText.trim().replace(',', '.').toDoubleOrNull()
                     } else null

@@ -37,7 +37,6 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -82,6 +81,7 @@ import com.forge.workout.ui.components.ForgePrimaryButton
 import com.forge.workout.ui.components.ForgeSectionLabel
 import com.forge.workout.ui.components.ForgeSurface
 import com.forge.workout.ui.components.ForgeTonalChip
+import com.forge.workout.ui.components.ForgeTooltipBox
 import com.forge.workout.ui.components.forgeFieldColors
 import com.forge.workout.ui.i18n.LocalAppLocale
 import com.forge.workout.ui.i18n.localizeTargetSummary
@@ -298,6 +298,7 @@ fun WorkoutSummaryScreen(
                         icon = Icons.Default.Check,
                         onClick = saveAndExit,
                         modifier = Modifier.fillMaxWidth(),
+                        tooltip = stringResource(R.string.tooltip_summary_save),
                     )
                 }
             }
@@ -335,7 +336,8 @@ fun WorkoutSummaryScreen(
                         modifier = Modifier.size(22.dp),
                     )
                 }
-                IconButton(
+                com.forge.workout.ui.components.ForgeTooltipIconButton(
+                    tooltip = stringResource(R.string.tooltip_summary_share),
                     onClick = { showShareSheet = true },
                     modifier = Modifier.size(44.dp),
                 ) {
@@ -517,6 +519,8 @@ fun WorkoutSummaryScreen(
             ForgeSectionLabel(title = stringResource(R.string.summary_completed_header, details.entries.size))
             Spacer(Modifier.height(6.dp))
             val supersetLabels = SupersetLayout.computeLabels(details.entries.map { it.entry.supersetGroup })
+            val summaryRoundsUnit = stringResource(R.string.workout_amrap_rounds_unit)
+            val summaryAssistSuffix = stringResource(R.string.modality_assistance_short)
             details.entries.forEachIndexed { idx, entryWithSets ->
                 val ssLabel = supersetLabels.getOrNull(idx)
                 val doneCount = entryWithSets.sets.count { it.isCompleted }
@@ -530,6 +534,8 @@ fun WorkoutSummaryScreen(
                     latestBodyweightKg = latestBw,
                     leftCode = stringResource(R.string.workout_side_left_short),
                     rightCode = stringResource(R.string.workout_side_right_short),
+                    roundsUnit = summaryRoundsUnit,
+                    assistSuffix = summaryAssistSuffix,
                 )
                 val prAchievement = prsByExerciseId[entryWithSets.entry.exerciseId]
                 val isExpanded = entryWithSets.entry.id in expandedEntryIds
@@ -546,87 +552,92 @@ fun WorkoutSummaryScreen(
                 }.joinToString(" · ")
 
                 Column(modifier = Modifier.fillMaxWidth()) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable(role = Role.Button) {
-                                expandedEntryIds = if (isExpanded) {
-                                    expandedEntryIds - entryWithSets.entry.id
-                                } else {
-                                    expandedEntryIds + entryWithSets.entry.id
+                    ForgeTooltipBox(
+                        tooltip = stringResource(R.string.tooltip_workout_summary_expand),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable(role = Role.Button) {
+                                    expandedEntryIds = if (isExpanded) {
+                                        expandedEntryIds - entryWithSets.entry.id
+                                    } else {
+                                        expandedEntryIds + entryWithSets.entry.id
+                                    }
+                                }
+                                .padding(vertical = 12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    if (ssLabel != null) {
+                                        Text(
+                                            text = ssLabel,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = c.onAccentTint,
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(6.dp))
+                                                .background(c.accentTint)
+                                                .padding(horizontal = 6.dp, vertical = 2.dp),
+                                        )
+                                    }
+                                    Text(
+                                        text = entryWithSets.entry.exerciseNameSnapshot,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = c.inkPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f, fill = false),
+                                    )
+                                    if (prAchievement != null) {
+                                        Text(
+                                            text = stringResource(R.string.common_pr_badge),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = c.onAccentTint,
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(6.dp))
+                                                .background(c.accentTint)
+                                                .padding(horizontal = 6.dp, vertical = 2.dp),
+                                        )
+                                    }
+                                }
+                                if (subtitle.isNotEmpty()) {
+                                    Spacer(Modifier.height(2.dp))
+                                    Text(
+                                        text = subtitle,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = c.inkSecondary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
                                 }
                             }
-                            .padding(vertical = 12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
+                            Spacer(Modifier.width(8.dp))
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
-                                if (ssLabel != null) {
-                                    Text(
-                                        text = ssLabel,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = c.onAccentTint,
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(6.dp))
-                                            .background(c.accentTint)
-                                            .padding(horizontal = 6.dp, vertical = 2.dp),
-                                    )
-                                }
                                 Text(
-                                    text = entryWithSets.entry.exerciseNameSnapshot,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = c.inkPrimary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f, fill = false),
+                                    text = "$doneCount/${entryWithSets.sets.size}",
+                                    style = ForgeNumericStyles.metricSmall,
+                                    color = if (doneCount > 0) c.inkSecondary else c.inkMuted,
                                 )
-                                if (prAchievement != null) {
-                                    Text(
-                                        text = stringResource(R.string.common_pr_badge),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = c.onAccentTint,
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(6.dp))
-                                            .background(c.accentTint)
-                                            .padding(horizontal = 6.dp, vertical = 2.dp),
-                                    )
-                                }
-                            }
-                            if (subtitle.isNotEmpty()) {
-                                Spacer(Modifier.height(2.dp))
-                                Text(
-                                    text = subtitle,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = c.inkSecondary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
+                                Icon(
+                                    imageVector = if (isExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                    contentDescription = null,
+                                    tint = c.inkMuted,
+                                    modifier = Modifier.size(18.dp),
                                 )
                             }
-                        }
-                        Spacer(Modifier.width(8.dp))
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Text(
-                                text = "$doneCount/${entryWithSets.sets.size}",
-                                style = ForgeNumericStyles.metricSmall,
-                                color = if (doneCount > 0) c.inkSecondary else c.inkMuted,
-                            )
-                            Icon(
-                                imageVector = if (isExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                                contentDescription = null,
-                                tint = c.inkMuted,
-                                modifier = Modifier.size(18.dp),
-                            )
                         }
                     }
 
@@ -647,6 +658,9 @@ fun WorkoutSummaryScreen(
                                     leftCode = leftCode,
                                     rightCode = rightCode,
                                     repsUnit = repsUnit,
+                                    kind = entryWithSets.entry.effectiveKind,
+                                    roundsUnit = summaryRoundsUnit,
+                                    assistSuffix = summaryAssistSuffix,
                                 )
                                 val rpeText = set.rpe?.let { stringResource(R.string.common_rpe_value, it.toString()) }
                                 val rirText = set.rir?.let { stringResource(R.string.common_rir_value, it.toString()) }
@@ -684,34 +698,39 @@ fun WorkoutSummaryScreen(
             if (settings.cooldownScreenEnabled) {
                 Spacer(Modifier.height(14.dp))
                 ForgeHairline()
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable {
-                            val nextExpanded = !cooldownExpanded
-                            cooldownExpanded = nextExpanded
-                            if (nextExpanded) {
-                                recordCooldown = true
-                            }
-                        }
-                        .padding(vertical = 16.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+                ForgeTooltipBox(
+                    tooltip = stringResource(R.string.summary_add_cooldown),
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Text(
-                        text = if (recordCooldown) {
-                            stringResource(R.string.summary_cooldown_with_time, UnitConverter.formatDurationMs(cooldownElapsedMs))
-                        } else {
-                            stringResource(R.string.summary_add_cooldown)
-                        },
-                        style = MaterialTheme.typography.titleSmall.merge(ForgeNumericStyles.metricSmall),
-                        color = if (recordCooldown) c.accent else c.inkPrimary,
-                    )
-                    Icon(
-                        imageVector = if (cooldownExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                        contentDescription = null,
-                        tint = c.inkSecondary,
-                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                val nextExpanded = !cooldownExpanded
+                                cooldownExpanded = nextExpanded
+                                if (nextExpanded) {
+                                    recordCooldown = true
+                                }
+                            }
+                            .padding(vertical = 16.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = if (recordCooldown) {
+                                stringResource(R.string.summary_cooldown_with_time, UnitConverter.formatDurationMs(cooldownElapsedMs))
+                            } else {
+                                stringResource(R.string.summary_add_cooldown)
+                            },
+                            style = MaterialTheme.typography.titleSmall.merge(ForgeNumericStyles.metricSmall),
+                            color = if (recordCooldown) c.accent else c.inkPrimary,
+                        )
+                        Icon(
+                            imageVector = if (cooldownExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                            contentDescription = null,
+                            tint = c.inkSecondary,
+                        )
+                    }
                 }
 
                 AnimatedVisibility(visible = cooldownExpanded) {
@@ -921,6 +940,8 @@ private fun bestSetSummaryForEntry(
     latestBodyweightKg: Double?,
     leftCode: String = "L",
     rightCode: String = "R",
+    roundsUnit: String = "rounds",
+    assistSuffix: String = "assist",
 ): String? {
     val completedSets = entryWithSets.sets.filter { it.isCompleted }
     if (completedSets.isEmpty()) return null
@@ -931,11 +952,19 @@ private fun bestSetSummaryForEntry(
         latestBodyweightKg = latestBodyweightKg,
     )
     val bwActive = norm?.bodyweightKg != null
-    val kind = entryWithSets.entry.exerciseKindSnapshot
+    val kind = entryWithSets.entry.effectiveKind
     val metric = StatsEngine.defaultBestMetric(kind, bwActive)
     val workingBest = completedSets
         .filter { it.setType.countsForStats }
         .maxByOrNull { StatsEngine.scoreSet(it, metric, norm) ?: -1.0 }
     val chosen = workingBest ?: completedSets.last()
-    return formatLoggedSetSummary(chosen, settings.weightUnit, leftCode = leftCode, rightCode = rightCode)
+    return formatLoggedSetSummary(
+        set = chosen,
+        unit = settings.weightUnit,
+        leftCode = leftCode,
+        rightCode = rightCode,
+        kind = kind,
+        roundsUnit = roundsUnit,
+        assistSuffix = assistSuffix,
+    )
 }

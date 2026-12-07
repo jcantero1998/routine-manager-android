@@ -102,18 +102,16 @@ class ProgressViewModel(
         val trained = entrySnapshots.map { (exId, entriesForEx) ->
             val catalogEx = exById[exId]
             val firstSnap = entriesForEx.first().entry
-            val kind = catalogEx?.kind ?: firstSnap.exerciseKindSnapshot
+            val kind = catalogEx?.kind ?: firstSnap.effectiveKind
             val name = catalogEx?.name ?: firstSnap.exerciseNameSnapshot
-            val bwActive = settings.showEffectiveWeight &&
-                settings.includeBodyweightInE1rm &&
-                kind == ExerciseKind.BODYWEIGHT_REPS &&
-                (latestBw ?: 0.0) > 0.0
+            val bwActive = StatsEngine.isBodyweightContributionActive(kind, settings, latestBw)
             val norm = if (catalogEx != null) {
                 StatsEngine.normalizationForExercise(catalogEx, settings, latestBw)
             } else {
                 StatsEngine.normalizationForEntry(entriesForEx.first(), exById, settings, latestBw)
             }
             val metric = StatsEngine.defaultBestMetric(kind, bwActive)
+            val lowerIsBetter = StatsEngine.isLowerBetter(kind, metric, bwActive)
             val best = StatsEngine.bestRecord(
                 sessions = sessions,
                 exerciseId = exId,
@@ -121,6 +119,7 @@ class ProgressViewModel(
                 normForEntry = { entry ->
                     StatsEngine.normalizationForEntry(entry, exById, settings, latestBw)
                 },
+                lowerIsBetter = lowerIsBetter,
             )
             val sessionCount = sessions.count { s -> s.entries.any { it.entry.exerciseId == exId } }
             TrainedExerciseSummary(
@@ -251,13 +250,10 @@ class ExerciseProgressViewModel(
         val firstHistoryEntry = sessions.flatMap { it.entries }
             .firstOrNull { it.entry.exerciseId == exerciseId }
 
-        val kind = catalogEx?.kind ?: firstHistoryEntry?.entry?.exerciseKindSnapshot ?: ExerciseKind.WEIGHT_REPS
+        val kind = catalogEx?.kind ?: firstHistoryEntry?.entry?.effectiveKind ?: ExerciseKind.WEIGHT_REPS
         val name = catalogEx?.name ?: firstHistoryEntry?.entry?.exerciseNameSnapshot.orEmpty()
 
-        val bwActive = settings.showEffectiveWeight &&
-            settings.includeBodyweightInE1rm &&
-            kind == ExerciseKind.BODYWEIGHT_REPS &&
-            (latestBw ?: 0.0) > 0.0
+        val bwActive = StatsEngine.isBodyweightContributionActive(kind, settings, latestBw)
 
         val available = StatsEngine.availableMetricsFor(kind, bwActive)
         val activeMetric = if (explicitMetric != null && explicitMetric in available) {
@@ -265,6 +261,7 @@ class ExerciseProgressViewModel(
         } else {
             StatsEngine.defaultBestMetric(kind, bwActive)
         }
+        val lowerIsBetter = StatsEngine.isLowerBetter(kind, activeMetric, bwActive)
 
         val norm = if (catalogEx != null) {
             StatsEngine.normalizationForExercise(catalogEx, settings, latestBw)
@@ -275,10 +272,22 @@ class ExerciseProgressViewModel(
         val entryNormProvider: (com.forge.workout.domain.model.SessionEntryWithSets) -> com.forge.workout.domain.stats.WeightNormalization? = { entry ->
             StatsEngine.normalizationForEntry(entry, exById, settings, latestBw)
         }
-        val allSeries = StatsEngine.bestPerSessionSeries(sessions, exerciseId, activeMetric, normForEntry = entryNormProvider)
-        val prIds = StatsEngine.prSessionIdsFromSeries(allSeries)
+        val allSeries = StatsEngine.bestPerSessionSeries(
+            sessions = sessions,
+            exerciseId = exerciseId,
+            metric = activeMetric,
+            normForEntry = entryNormProvider,
+            lowerIsBetter = lowerIsBetter,
+        )
+        val prIds = StatsEngine.prSessionIdsFromSeries(allSeries, lowerIsBetter = lowerIsBetter)
         val allVolSeries = StatsEngine.volumePerSessionSeries(sessions, exerciseId, normForEntry = entryNormProvider)
-        val best = StatsEngine.bestRecord(sessions, exerciseId, activeMetric, normForEntry = entryNormProvider)
+        val best = StatsEngine.bestRecord(
+            sessions = sessions,
+            exerciseId = exerciseId,
+            metric = activeMetric,
+            normForEntry = entryNormProvider,
+            lowerIsBetter = lowerIsBetter,
+        )
 
         val cutoff = range.days?.let { System.currentTimeMillis() - it * 24L * 60 * 60 * 1000L }
         val filteredSeries = if (cutoff == null) allSeries else allSeries.filter { it.date >= cutoff }

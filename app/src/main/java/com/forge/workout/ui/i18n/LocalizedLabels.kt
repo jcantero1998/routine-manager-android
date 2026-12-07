@@ -74,6 +74,13 @@ fun ExerciseKind.localizedLabel(): String = when (this) {
     ExerciseKind.DISTANCE -> stringResource(R.string.exercise_kind_distance)
     ExerciseKind.BODYWEIGHT_REPS -> stringResource(R.string.exercise_kind_bw_reps)
     ExerciseKind.BODYWEIGHT_TIME -> stringResource(R.string.exercise_kind_bw_time)
+    ExerciseKind.ASSISTED_REPS -> stringResource(R.string.exercise_kind_assisted_reps)
+    ExerciseKind.TABATA -> stringResource(R.string.exercise_kind_tabata)
+    ExerciseKind.EMOM -> stringResource(R.string.exercise_kind_emom)
+    ExerciseKind.AMRAP -> stringResource(R.string.exercise_kind_amrap)
+    ExerciseKind.ISOMETRIC_HOLD -> stringResource(R.string.exercise_kind_hold)
+    ExerciseKind.REST_PAUSE -> stringResource(R.string.exercise_kind_rest_pause)
+    ExerciseKind.TEMPO -> stringResource(R.string.exercise_kind_tempo)
 }
 
 @Composable
@@ -85,6 +92,13 @@ fun ExerciseKind.localizedShortLabel(): String = when (this) {
     ExerciseKind.DISTANCE -> stringResource(R.string.exercise_kind_distance_short)
     ExerciseKind.BODYWEIGHT_REPS -> stringResource(R.string.exercise_kind_bw_reps_short)
     ExerciseKind.BODYWEIGHT_TIME -> stringResource(R.string.exercise_kind_bw_time_short)
+    ExerciseKind.ASSISTED_REPS -> stringResource(R.string.exercise_kind_assisted_reps_short)
+    ExerciseKind.TABATA -> stringResource(R.string.exercise_kind_tabata_short)
+    ExerciseKind.EMOM -> stringResource(R.string.exercise_kind_emom_short)
+    ExerciseKind.AMRAP -> stringResource(R.string.exercise_kind_amrap_short)
+    ExerciseKind.ISOMETRIC_HOLD -> stringResource(R.string.exercise_kind_hold_short)
+    ExerciseKind.REST_PAUSE -> stringResource(R.string.exercise_kind_rest_pause_short)
+    ExerciseKind.TEMPO -> stringResource(R.string.exercise_kind_tempo_short)
 }
 
 @Composable
@@ -96,6 +110,13 @@ fun ExerciseKind.localizedDescription(): String = when (this) {
     ExerciseKind.DISTANCE -> stringResource(R.string.exercise_kind_distance_desc)
     ExerciseKind.BODYWEIGHT_REPS -> stringResource(R.string.exercise_kind_bw_reps_desc)
     ExerciseKind.BODYWEIGHT_TIME -> stringResource(R.string.exercise_kind_bw_time_desc)
+    ExerciseKind.ASSISTED_REPS -> stringResource(R.string.exercise_kind_assisted_reps_desc)
+    ExerciseKind.TABATA -> stringResource(R.string.exercise_kind_tabata_desc)
+    ExerciseKind.EMOM -> stringResource(R.string.exercise_kind_emom_desc)
+    ExerciseKind.AMRAP -> stringResource(R.string.exercise_kind_amrap_desc)
+    ExerciseKind.ISOMETRIC_HOLD -> stringResource(R.string.exercise_kind_hold_desc)
+    ExerciseKind.REST_PAUSE -> stringResource(R.string.exercise_kind_rest_pause_desc)
+    ExerciseKind.TEMPO -> stringResource(R.string.exercise_kind_tempo_desc)
 }
 
 fun MuscleGroup.labelResId(): Int = when (this) {
@@ -179,20 +200,23 @@ fun BodyPart.localizedLabel(): String = when (this) {
 }
 
 @Composable
-fun BestMetric.localizedLabel(): String = when (this) {
+fun BestMetric.localizedLabel(kind: ExerciseKind? = null): String = when (this) {
     BestMetric.E1RM -> stringResource(R.string.metric_e1rm)
     BestMetric.WEIGHT -> stringResource(R.string.metric_weight)
-    BestMetric.REPS -> stringResource(R.string.metric_reps)
+    BestMetric.REPS -> stringResource(if (kind == ExerciseKind.AMRAP) R.string.metric_rounds else R.string.metric_reps)
     BestMetric.TIME -> stringResource(R.string.metric_time)
     BestMetric.DISTANCE -> stringResource(R.string.metric_distance)
     BestMetric.VOLUME -> stringResource(R.string.metric_volume)
 }
 
 @Composable
-fun BestMetric.localizedValue(value: Double, unit: WeightUnit): String = when (this) {
+fun BestMetric.localizedValue(value: Double, unit: WeightUnit, kind: ExerciseKind? = null): String = when (this) {
     BestMetric.E1RM, BestMetric.WEIGHT -> UnitConverter.formatWeight(value, unit)
     BestMetric.VOLUME -> UnitConverter.formatVolume(value, unit)
-    BestMetric.REPS -> stringResource(R.string.common_reps_int, value.toInt())
+    BestMetric.REPS -> stringResource(
+        if (kind == ExerciseKind.AMRAP) R.string.common_rounds_int else R.string.common_reps_int,
+        value.toInt(),
+    )
     BestMetric.TIME -> stringResource(R.string.common_seconds_short, value.toInt())
     BestMetric.DISTANCE -> UnitConverter.formatDistanceMeters(value)
 }

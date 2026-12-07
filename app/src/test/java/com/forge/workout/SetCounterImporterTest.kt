@@ -144,9 +144,9 @@ class SetCounterImporterTest {
         assertEquals(1, preview.mesocycleCount)
 
         val payload = preview.payload
-        // All 7 ExerciseKinds present among live exercises
+        // All 7 classic PWA ExerciseKinds present among live exercises
         val kinds = payload.exercises.map { it.kind }.toSet()
-        assertEquals(ExerciseKind.entries.toSet(), kinds)
+        assertEquals(ExerciseKind.pwaClassicKinds.toSet(), kinds)
 
         // Ex-bench: dangling alternative ex-tombstone pruned, photos excluded
         val bench = payload.exercises.first { it.id == "ex-bench" }
@@ -199,5 +199,27 @@ class SetCounterImporterTest {
         assertEquals(WeightUnit.LB, s.weightUnit)
         assertEquals(ThemeMode.DARK, s.themeMode)
         assertEquals(7, s.firstDayOfWeek)
+    }
+
+    @Test
+    fun `extracts PWA exerciseImages store and inline imageUrls into payload exerciseImages`() {
+        val pngDataUrl = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+        val snapshotWithImages = """
+        {
+          "setCounter:exercises": "{\"schemaVersion\":10,\"data\":[{\"id\":\"ex-img\",\"name\":\"Photo Press\",\"kind\":\"weight_reps\",\"muscleGroups\":[\"chest\"],\"equipment\":[\"barbell\"],\"unilateral\":false,\"alternativeIds\":[],\"targetSets\":3,\"restSeconds\":90,\"imageIds\":[\"img-blob-1\",\"img-blob-inline\"],\"forgeImages\":[\"https://example.com/inline.jpg\"],\"archived\":false,\"order\":0,\"createdAt\":1000,\"updatedAt\":1000,\"deletedAt\":null}]}",
+          "setCounter:exerciseImages": {
+            "img-blob-1": "$pngDataUrl",
+            "ex-img:0": "$pngDataUrl"
+          }
+        }
+        """.trimIndent()
+
+        val result = SetCounterBackupImporter.parseSetCounterSnapshot(snapshotWithImages)
+        assertTrue(result.isSuccess)
+        val preview = result.getOrThrow()
+        val ex = preview.payload.exercises.single()
+        assertTrue(ex.imagePaths.isNotEmpty())
+        assertTrue(preview.payload.exerciseImages.isNotEmpty())
+        assertTrue(preview.payload.exerciseImages.values.any { it.startsWith("data:image/png;base64,") })
     }
 }

@@ -91,4 +91,32 @@ class RestTimerTest {
         controller.reattachOnBoot(hasActiveSession = true, nowEpochMs = 90_000L)
         assertEquals(pausedCallsBefore + 1, bridge.pauses)
     }
+
+    @Test
+    fun `setRemainingSeconds updates active and paused timers and refreshServiceState replays bridge`() = runTest {
+        val settingsRepo = FakeSettingsRepository()
+        val bridge = FakeRestServiceBridge()
+        val controller = RestTimerController(settingsRepo, bridge)
+
+        // Running timer -> sets remaining seconds cleanly
+        controller.start(90, "Squat", "Set 1", nowEpochMs = 1_000L)
+        val updated = controller.setRemainingSeconds(42, nowEpochMs = 10_000L)!!
+        assertEquals(42_000L, updated.remainingMs(nowEpochMs = 10_000L))
+        assertEquals(42, updated.totalDurationSeconds)
+
+        // Paused timer -> preserves paused state with updated remainingMs
+        controller.pause(nowEpochMs = 12_000L)
+        val updatedPaused = controller.setRemainingSeconds(120, nowEpochMs = 15_000L)!!
+        assertTrue(updatedPaused.isPaused)
+        assertEquals(120_000L, updatedPaused.remainingMs(nowEpochMs = 99_000L))
+        val pausesBeforeRefresh = bridge.pauses
+        controller.refreshServiceState(nowEpochMs = 16_000L)
+        assertEquals(pausesBeforeRefresh + 1, bridge.pauses)
+
+        // Resume and refresh -> triggers start update on bridge
+        controller.resume(nowEpochMs = 20_000L)
+        val startsBeforeRefresh = bridge.starts
+        controller.refreshServiceState(nowEpochMs = 25_000L)
+        assertEquals(startsBeforeRefresh + 1, bridge.starts)
+    }
 }

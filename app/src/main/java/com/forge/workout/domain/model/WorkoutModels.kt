@@ -74,8 +74,43 @@ data class SessionEntry(
     val defaultRestSecondsSnapshot: Int? = null,
     val targetSummarySnapshot: String = "",
     val supersetGroup: String? = null,
+    val tabataWorkSeconds: Int? = null,
+    val tabataRestSeconds: Int? = null,
+    val tabataRounds: Int? = null,
     val notes: String = "",
-)
+    val modalityConfig: ModalityConfig? = null,
+) {
+    val effectiveKind: ExerciseKind
+        get() = if (
+            exerciseKindSnapshot != ExerciseKind.TABATA &&
+            (tabataWorkSeconds ?: 0) > 0 &&
+            (tabataRounds ?: 0) > 0
+        ) {
+            ExerciseKind.TABATA
+        } else {
+            exerciseKindSnapshot
+        }
+
+    val isTabata: Boolean
+        get() = effectiveKind == ExerciseKind.TABATA
+
+    val isCircuitStation: Boolean
+        get() = SupersetLayout.isCircuitGroup(supersetGroup)
+
+    fun resolvedModalityConfig(): ModalityConfig {
+        val kind = effectiveKind
+        val base = modalityConfig ?: ModalityConfig.defaultFor(kind) ?: ModalityConfig()
+        return if (kind == ExerciseKind.TABATA) {
+            base.copy(
+                tabataWorkSeconds = base.tabataWorkSeconds ?: tabataWorkSeconds ?: 20,
+                tabataRestSeconds = base.tabataRestSeconds ?: tabataRestSeconds ?: 10,
+                tabataRounds = base.tabataRounds ?: tabataRounds ?: 8,
+            )
+        } else {
+            base
+        }
+    }
+}
 
 @Serializable
 data class LoggedSet(

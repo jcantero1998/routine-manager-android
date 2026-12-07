@@ -56,6 +56,7 @@ import com.forge.workout.domain.templates.RoutineGeneratorEngine
 import com.forge.workout.domain.templates.RoutineTemplates
 import com.forge.workout.domain.templates.TemplateLevel
 import com.forge.workout.domain.templates.TrainingLocation
+import com.forge.workout.ui.components.ForgeCustomNumberDialog
 import com.forge.workout.ui.components.ForgeHairline
 import com.forge.workout.ui.components.ForgePrimaryButton
 import com.forge.workout.ui.components.ForgeSectionLabel
@@ -153,6 +154,7 @@ fun RoutineGeneratorScreen(
                             icon = Icons.Default.Check,
                             enabled = !isSaving,
                             loading = isSaving,
+                            tooltip = stringResource(R.string.tooltip_template_apply),
                             onClick = {
                                 if (isSaving) return@ForgePrimaryButton
                                 isSaving = true
@@ -325,6 +327,7 @@ fun RoutineGeneratorScreen(
                                 cornerRadius = 14.dp,
                                 contentPadding = PaddingValues(14.dp),
                                 modifier = Modifier.fillMaxWidth(),
+                                tooltip = g.localizedSummary(),
                             ) {
                                 Text(
                                     text = g.localizedLabel(),
@@ -341,8 +344,12 @@ fun RoutineGeneratorScreen(
                         }
                     }
 
+                    var showCustomSessionLen by remember { mutableStateOf(false) }
                     ForgeSectionLabel(title = stringResource(R.string.gen_session_length))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
                         listOf(30, 45, 60, 90).forEach { mins ->
                             ForgeTonalChip(
                                 label = stringResource(R.string.common_minutes_short, mins),
@@ -350,6 +357,30 @@ fun RoutineGeneratorScreen(
                                 onClick = { answers = answers.copy(sessionMinutes = mins) },
                             )
                         }
+                        val isCustomLen = answers.sessionMinutes !in listOf(30, 45, 60, 90)
+                        ForgeTonalChip(
+                            label = if (isCustomLen) {
+                                stringResource(R.string.common_custom_value_param, stringResource(R.string.common_minutes_short, answers.sessionMinutes))
+                            } else {
+                                stringResource(R.string.common_custom)
+                            },
+                            selected = isCustomLen,
+                            onClick = { showCustomSessionLen = true },
+                        )
+                    }
+                    if (showCustomSessionLen) {
+                        ForgeCustomNumberDialog(
+                            title = stringResource(R.string.gen_session_length),
+                            initialValue = answers.sessionMinutes.toString(),
+                            unitSuffix = "m",
+                            minValue = 15.0,
+                            maxValue = 180.0,
+                            onConfirm = { v ->
+                                answers = answers.copy(sessionMinutes = v.toInt().coerceIn(15, 180))
+                                showCustomSessionLen = false
+                            },
+                            onDismiss = { showCustomSessionLen = false },
+                        )
                     }
                 }
 

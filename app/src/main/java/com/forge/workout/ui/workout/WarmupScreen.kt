@@ -151,6 +151,7 @@ fun WarmupScreen(
                         text = stringResource(R.string.warmup_start_lifting),
                         icon = Icons.Default.PlayArrow,
                         loading = isSubmitting,
+                        tooltip = stringResource(R.string.tooltip_warmup_start_lifting),
                         onClick = {
                             if (isSubmitting) return@ForgePrimaryButton
                             isSubmitting = true
@@ -175,6 +176,7 @@ fun WarmupScreen(
                         enabled = !isSubmitting,
                         onClick = skipAndOpenWorkout,
                         modifier = Modifier.fillMaxWidth(),
+                        tooltip = stringResource(R.string.tooltip_warmup_skip),
                     )
                 }
             }

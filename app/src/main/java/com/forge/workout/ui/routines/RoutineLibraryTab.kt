@@ -7,12 +7,15 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -20,6 +23,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -44,7 +48,6 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarDuration
@@ -64,6 +67,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -82,6 +87,8 @@ import com.forge.workout.ui.components.ForgeHairline
 import com.forge.workout.ui.components.ForgeSearchBar
 import com.forge.workout.ui.components.ForgeSurface
 import com.forge.workout.ui.components.ForgeTonalChip
+import com.forge.workout.ui.components.ForgeTooltipBox
+import com.forge.workout.ui.components.ForgeTooltipIconButton
 import com.forge.workout.ui.components.forgeFieldColors
 import com.forge.workout.ui.i18n.localizedPluralsExercises
 import com.forge.workout.ui.i18n.localizedWeekdayShort
@@ -92,6 +99,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.time.LocalDate
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun RoutinesScreen(
     container: AppContainer,
@@ -125,6 +133,16 @@ fun RoutinesScreen(
     val bulkArchivedMsg = stringResource(R.string.bulk_archived_msg)
     val bulkUnarchivedMsg = stringResource(R.string.bulk_unarchived_msg)
     val scope = rememberCoroutineScope()
+    val listState = rememberLazyListState()
+    val isImeVisible = WindowInsets.isImeVisible
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    LaunchedEffect(listState.isScrollInProgress) {
+        if (listState.isScrollInProgress && isImeVisible) {
+            keyboardController?.hide()
+            focusManager.clearFocus(force = true)
+        }
+    }
 
     fun showArchiveUndoSnackbar(ids: Set<String>, archived: Boolean) {
         scope.launch {
@@ -189,11 +207,16 @@ fun RoutinesScreen(
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 if (reorderMode) {
-                    TextButton(onClick = { reorderMode = false }) {
-                        Text(stringResource(R.string.common_done), color = c.accent, fontWeight = FontWeight.SemiBold)
+                    val doneLabel = stringResource(R.string.common_done)
+                    com.forge.workout.ui.components.ForgeTooltipTextButton(
+                        tooltip = doneLabel,
+                        onClick = { reorderMode = false },
+                    ) {
+                        Text(doneLabel, color = c.accent, fontWeight = FontWeight.SemiBold)
                     }
                 } else {
-                    IconButton(
+                    ForgeTooltipIconButton(
+                        tooltip = stringResource(R.string.routines_new_desc),
                         onClick = onCreateRoutine,
                         modifier = Modifier.size(44.dp),
                     ) {
@@ -204,7 +227,8 @@ fun RoutinesScreen(
                         )
                     }
                     Box {
-                        IconButton(
+                        ForgeTooltipIconButton(
+                            tooltip = stringResource(R.string.routines_menu_desc),
                             onClick = { headerMenuOpen = true },
                             modifier = Modifier.size(44.dp),
                         ) {
@@ -339,7 +363,8 @@ fun RoutinesScreen(
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         val hasSel = bulkSelectedIds.isNotEmpty()
-                        IconButton(
+                        ForgeTooltipIconButton(
+                            tooltip = stringResource(R.string.tooltip_routines_bulk_archive),
                             enabled = hasSel,
                             onClick = {
                                 val ids = bulkSelectedIds
@@ -355,7 +380,8 @@ fun RoutinesScreen(
                                 tint = if (hasSel) c.inkPrimary else c.inkMuted.copy(alpha = 0.4f),
                             )
                         }
-                        IconButton(
+                        ForgeTooltipIconButton(
+                            tooltip = stringResource(R.string.tooltip_routines_bulk_archive),
                             enabled = hasSel,
                             onClick = {
                                 val ids = bulkSelectedIds
@@ -371,7 +397,8 @@ fun RoutinesScreen(
                                 tint = if (hasSel) c.inkPrimary else c.inkMuted.copy(alpha = 0.4f),
                             )
                         }
-                        IconButton(
+                        ForgeTooltipIconButton(
+                            tooltip = stringResource(R.string.tooltip_routines_bulk_delete),
                             enabled = hasSel,
                             onClick = { showBulkDeleteConfirm = true },
                         ) {
@@ -381,7 +408,8 @@ fun RoutinesScreen(
                                 tint = if (hasSel) c.destructive else c.inkMuted.copy(alpha = 0.4f),
                             )
                         }
-                        IconButton(
+                        ForgeTooltipIconButton(
+                            tooltip = stringResource(R.string.tooltip_routines_exit_selection),
                             onClick = {
                                 selectionMode = false
                                 bulkSelectedIds = emptySet()
@@ -408,10 +436,14 @@ fun RoutinesScreen(
                     onPrimaryAction = onCreateRoutine,
                     secondaryActionLabel = stringResource(R.string.routines_browse_templates),
                     onSecondaryAction = onOpenTemplates,
+                    primaryActionTooltip = stringResource(R.string.routines_new_desc),
+                    secondaryActionTooltip = stringResource(R.string.tooltip_routines_templates),
                 )
                 Spacer(Modifier.height(6.dp))
-                TextButton(onClick = onOpenGenerator) {
-                    Text(stringResource(R.string.routines_or_smart_wizard), color = c.accent)
+                ForgeTooltipBox(tooltip = stringResource(R.string.tooltip_routines_generator)) {
+                    TextButton(onClick = onOpenGenerator) {
+                        Text(stringResource(R.string.routines_or_smart_wizard), color = c.accent)
+                    }
                 }
             }
         } else if (state.items.isEmpty()) {
@@ -428,6 +460,7 @@ fun RoutinesScreen(
             }
         } else {
             LazyColumn(
+                state = listState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 28.dp),
             ) {
@@ -438,20 +471,24 @@ fun RoutinesScreen(
                     var menuOpen by remember { mutableStateOf(false) }
                     val isBulkSelected = routine.id in bulkSelectedIds
 
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                if (selectionMode) {
-                                    bulkSelectedIds = if (isBulkSelected) bulkSelectedIds - routine.id else bulkSelectedIds + routine.id
-                                } else {
-                                    onOpenRoutine(routine.id)
-                                }
-                            }
-                            .padding(vertical = 15.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ForgeTooltipBox(
+                        tooltip = stringResource(R.string.tooltip_routine_row),
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    if (selectionMode) {
+                                        bulkSelectedIds = if (isBulkSelected) bulkSelectedIds - routine.id else bulkSelectedIds + routine.id
+                                    } else {
+                                        onOpenRoutine(routine.id)
+                                    }
+                                }
+                                .padding(vertical = 15.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
                         if (selectionMode) {
                             Checkbox(
                                 checked = isBulkSelected,
@@ -512,7 +549,8 @@ fun RoutinesScreen(
 
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             if (reorderMode) {
-                                IconButton(
+                                ForgeTooltipIconButton(
+                                    tooltip = stringResource(R.string.tooltip_routines_move_up),
                                     onClick = { vm.moveRoutine(routine.id, -1) },
                                     enabled = idx > 0,
                                     modifier = Modifier.size(38.dp),
@@ -524,7 +562,8 @@ fun RoutinesScreen(
                                         modifier = Modifier.size(18.dp),
                                     )
                                 }
-                                IconButton(
+                                ForgeTooltipIconButton(
+                                    tooltip = stringResource(R.string.tooltip_routines_move_down),
                                     onClick = { vm.moveRoutine(routine.id, 1) },
                                     enabled = idx < state.items.lastIndex,
                                     modifier = Modifier.size(38.dp),
@@ -537,25 +576,28 @@ fun RoutinesScreen(
                                     )
                                 }
                             } else if (!state.hasActiveWorkout && !routine.isArchived && rwe.items.isNotEmpty()) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(38.dp)
-                                        .clip(CircleShape)
-                                        .background(c.surfaceSubtle)
-                                        .clickable { vm.startRoutineWorkout(routine.id, onWorkoutStarted) },
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.PlayArrow,
-                                        contentDescription = stringResource(R.string.home_start_routine_desc, routine.name),
-                                        tint = c.inkPrimary,
-                                        modifier = Modifier.size(18.dp),
-                                    )
+                                ForgeTooltipBox(tooltip = stringResource(R.string.tooltip_routines_start)) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(38.dp)
+                                            .clip(CircleShape)
+                                            .background(c.surfaceSubtle)
+                                            .clickable { vm.startRoutineWorkout(routine.id, onWorkoutStarted) },
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.PlayArrow,
+                                            contentDescription = stringResource(R.string.home_start_routine_desc, routine.name),
+                                            tint = c.inkPrimary,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                    }
                                 }
                             }
                             if (!reorderMode) {
                                 Box {
-                                    IconButton(
+                                    ForgeTooltipIconButton(
+                                        tooltip = stringResource(R.string.tooltip_routines_options),
                                         onClick = { menuOpen = true },
                                         modifier = Modifier.size(38.dp),
                                     ) {
@@ -621,30 +663,36 @@ fun RoutinesScreen(
                             }
                         }
                     }
+                    }
                     ForgeHairline()
                 }
 
                 if (!state.hasActiveWorkout) {
                     item(key = "empty_workout_footer") {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { vm.startFreeWorkout(onWorkoutStarted) }
-                                .padding(vertical = 16.dp),
-                            verticalAlignment = Alignment.CenterVertically,
+                        ForgeTooltipBox(
+                            tooltip = stringResource(R.string.tooltip_home_start_free),
+                            modifier = Modifier.fillMaxWidth(),
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.Bolt,
-                                contentDescription = null,
-                                tint = c.inkSecondary,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Spacer(Modifier.width(10.dp))
-                            Text(
-                                text = stringResource(R.string.home_start_empty_workout),
-                                style = MaterialTheme.typography.titleSmall,
-                                color = c.inkPrimary,
-                            )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { vm.startFreeWorkout(onWorkoutStarted) }
+                                    .padding(vertical = 16.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Bolt,
+                                    contentDescription = null,
+                                    tint = c.inkSecondary,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(Modifier.width(10.dp))
+                                Text(
+                                    text = stringResource(R.string.home_start_empty_workout),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = c.inkPrimary,
+                                )
+                            }
                         }
                         ForgeHairline()
                     }
@@ -696,24 +744,31 @@ fun RoutinesScreen(
                 )
             },
             confirmButton = {
-                Button(
-                    onClick = {
-                        vm.duplicateRoutine(dup.id, duplicateName)
-                        duplicateTarget = null
-                    },
-                    enabled = duplicateName.trim().isNotEmpty(),
-                    shape = RoundedCornerShape(percent = 50),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = c.inkPrimary,
-                        contentColor = c.canvas,
-                    ),
-                ) {
-                    Text(stringResource(R.string.common_duplicate))
+                val dupText = stringResource(R.string.common_duplicate)
+                ForgeTooltipBox(tooltip = dupText) {
+                    Button(
+                        onClick = {
+                            vm.duplicateRoutine(dup.id, duplicateName)
+                            duplicateTarget = null
+                        },
+                        enabled = duplicateName.trim().isNotEmpty(),
+                        shape = RoundedCornerShape(percent = 50),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = c.inkPrimary,
+                            contentColor = c.canvas,
+                        ),
+                    ) {
+                        Text(dupText)
+                    }
                 }
             },
             dismissButton = {
-                TextButton(onClick = { duplicateTarget = null }) {
-                    Text(stringResource(R.string.common_cancel), color = c.inkSecondary)
+                val cancelText = stringResource(R.string.common_cancel)
+                com.forge.workout.ui.components.ForgeTooltipTextButton(
+                    tooltip = cancelText,
+                    onClick = { duplicateTarget = null },
+                ) {
+                    Text(cancelText, color = c.inkSecondary)
                 }
             },
         )
@@ -780,34 +835,41 @@ fun RoutinesScreen(
                 }
             },
             confirmButton = {
-                Button(
-                    enabled = plan != null,
-                    onClick = {
-                        val targetPlan = plan ?: return@Button
-                        showShareImportDialog = false
-                        scope.launch {
-                            val importedId = RoutineShareCodec.applyImportPlan(
-                                plan = targetPlan,
-                                exerciseRepo = container.exerciseRepository,
-                                routineRepo = container.routineRepository,
-                            )
-                            withContext(Dispatchers.Main.immediate) {
-                                onOpenRoutine(importedId)
+                val importText = stringResource(R.string.routines_import_btn)
+                ForgeTooltipBox(tooltip = importText) {
+                    Button(
+                        enabled = plan != null,
+                        onClick = {
+                            val targetPlan = plan ?: return@Button
+                            showShareImportDialog = false
+                            scope.launch {
+                                val importedId = RoutineShareCodec.applyImportPlan(
+                                    plan = targetPlan,
+                                    exerciseRepo = container.exerciseRepository,
+                                    routineRepo = container.routineRepository,
+                                )
+                                withContext(Dispatchers.Main.immediate) {
+                                    onOpenRoutine(importedId)
+                                }
                             }
-                        }
-                    },
-                    shape = RoundedCornerShape(percent = 50),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = c.inkPrimary,
-                        contentColor = c.canvas,
-                    ),
-                ) {
-                    Text(stringResource(R.string.routines_import_btn))
+                        },
+                        shape = RoundedCornerShape(percent = 50),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = c.inkPrimary,
+                            contentColor = c.canvas,
+                        ),
+                    ) {
+                        Text(importText)
+                    }
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showShareImportDialog = false }) {
-                    Text(stringResource(R.string.common_cancel), color = c.inkSecondary)
+                val cancelText = stringResource(R.string.common_cancel)
+                com.forge.workout.ui.components.ForgeTooltipTextButton(
+                    tooltip = cancelText,
+                    onClick = { showShareImportDialog = false },
+                ) {
+                    Text(cancelText, color = c.inkSecondary)
                 }
             },
         )

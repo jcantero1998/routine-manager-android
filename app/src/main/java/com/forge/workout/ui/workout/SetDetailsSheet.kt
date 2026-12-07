@@ -6,9 +6,11 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -26,6 +28,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -47,8 +50,13 @@ import com.forge.workout.R
 import com.forge.workout.domain.model.LoggedSet
 import com.forge.workout.domain.model.SetType
 import com.forge.workout.domain.model.Side
+import com.forge.workout.ui.components.ForgeImeBackHandler
 import com.forge.workout.ui.components.ForgePrimaryButton
+import com.forge.workout.ui.components.ForgeTonalButton
 import com.forge.workout.ui.components.ForgeTonalChip
+import com.forge.workout.ui.components.ForgeTooltipBox
+import com.forge.workout.ui.components.ForgeTooltipIconButton
+import com.forge.workout.ui.components.ForgeTooltipTextButton
 import com.forge.workout.ui.components.forgeFieldColors
 import com.forge.workout.ui.i18n.localizedLabel
 import com.forge.workout.ui.theme.ForgeThemeTokens
@@ -70,6 +78,7 @@ fun SetDetailsSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val c = ForgeThemeTokens.colors
+    val isImeVisible = WindowInsets.isImeVisible
 
     var setType by remember(set.id) { mutableStateOf(set.setType) }
     var side by remember(set.id) { mutableStateOf(set.side) }
@@ -82,7 +91,9 @@ fun SetDetailsSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = c.surfaceSheet,
+        properties = ModalBottomSheetProperties(shouldDismissOnBackPress = !isImeVisible),
     ) {
+        ForgeImeBackHandler()
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -108,21 +119,33 @@ fun SetDetailsSheet(
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (onMoveUp != null) {
-                        IconButton(onClick = onMoveUp) {
+                        ForgeTooltipIconButton(
+                            tooltip = stringResource(R.string.set_details_move_up_desc),
+                            onClick = onMoveUp,
+                        ) {
                             Icon(Icons.Default.ArrowUpward, contentDescription = stringResource(R.string.set_details_move_up_desc), tint = c.inkSecondary)
                         }
                     }
                     if (onMoveDown != null) {
-                        IconButton(onClick = onMoveDown) {
+                        ForgeTooltipIconButton(
+                            tooltip = stringResource(R.string.set_details_move_down_desc),
+                            onClick = onMoveDown,
+                        ) {
                             Icon(Icons.Default.ArrowDownward, contentDescription = stringResource(R.string.set_details_move_down_desc), tint = c.inkSecondary)
                         }
                     }
                     if (onDelete != null && totalSets > 1) {
-                        IconButton(onClick = onDelete) {
+                        ForgeTooltipIconButton(
+                            tooltip = stringResource(R.string.set_details_delete_desc),
+                            onClick = onDelete,
+                        ) {
                             Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.set_details_delete_desc), tint = c.destructive)
                         }
                     }
-                    IconButton(onClick = onDismiss) {
+                    ForgeTooltipIconButton(
+                        tooltip = stringResource(R.string.common_close),
+                        onClick = onDismiss,
+                    ) {
                         Icon(Icons.Default.Close, contentDescription = stringResource(R.string.common_close), tint = c.inkSecondary)
                     }
                 }
@@ -136,11 +159,19 @@ fun SetDetailsSheet(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     SetType.entries.forEach { type ->
-                        ForgeTonalChip(
-                            label = type.localizedLabel(),
-                            selected = setType == type,
-                            onClick = { setType = type },
-                        )
+                        val typeTip = when (type) {
+                            SetType.WARMUP -> stringResource(R.string.tooltip_set_type_warmup)
+                            SetType.WORKING -> stringResource(R.string.tooltip_set_type_working)
+                            SetType.DROPSET -> stringResource(R.string.tooltip_set_type_dropset)
+                            SetType.FAILURE -> stringResource(R.string.tooltip_set_type_failure)
+                        }
+                        ForgeTooltipBox(tooltip = typeTip) {
+                            ForgeTonalChip(
+                                label = type.localizedLabel(),
+                                selected = setType == type,
+                                onClick = { setType = type },
+                            )
+                        }
                     }
                 }
             }
@@ -167,9 +198,14 @@ fun SetDetailsSheet(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(stringResource(R.string.set_details_rpe), style = MaterialTheme.typography.titleSmall, color = c.inkPrimary)
+                    ForgeTooltipBox(tooltip = stringResource(R.string.tooltip_rpe)) {
+                        Text(stringResource(R.string.set_details_rpe), style = MaterialTheme.typography.titleSmall, color = c.inkPrimary)
+                    }
                     if (rpe != null) {
-                        TextButton(onClick = { rpe = null }) { Text(stringResource(R.string.common_clear), color = c.accent) }
+                        ForgeTooltipTextButton(
+                            tooltip = stringResource(R.string.common_clear),
+                            onClick = { rpe = null },
+                        ) { Text(stringResource(R.string.common_clear), color = c.accent) }
                     }
                 }
                 Spacer(Modifier.height(4.dp))
@@ -194,9 +230,14 @@ fun SetDetailsSheet(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(stringResource(R.string.set_details_rir), style = MaterialTheme.typography.titleSmall, color = c.inkPrimary)
+                    ForgeTooltipBox(tooltip = stringResource(R.string.tooltip_rir)) {
+                        Text(stringResource(R.string.set_details_rir), style = MaterialTheme.typography.titleSmall, color = c.inkPrimary)
+                    }
                     if (rir != null) {
-                        TextButton(onClick = { rir = null }) { Text(stringResource(R.string.common_clear), color = c.accent) }
+                        ForgeTooltipTextButton(
+                            tooltip = stringResource(R.string.common_clear),
+                            onClick = { rir = null },
+                        ) { Text(stringResource(R.string.common_clear), color = c.accent) }
                     }
                 }
                 Spacer(Modifier.height(4.dp))
@@ -249,7 +290,10 @@ fun SetDetailsSheet(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(stringResource(R.string.set_details_first_half_logged), style = MaterialTheme.typography.bodyMedium, color = c.accent)
-                    TextButton(onClick = onClearHalfSet) {
+                    ForgeTooltipTextButton(
+                        tooltip = stringResource(R.string.set_details_clear_half),
+                        onClick = onClearHalfSet,
+                    ) {
                         Text(stringResource(R.string.set_details_clear_half), color = c.destructive)
                     }
                 }
@@ -271,6 +315,17 @@ fun SetDetailsSheet(
                 },
                 modifier = Modifier.fillMaxWidth(),
             )
+
+            if (onDelete != null && totalSets > 1) {
+                ForgeTonalButton(
+                    text = stringResource(R.string.set_details_delete_btn),
+                    icon = Icons.Default.Delete,
+                    containerColor = c.destructiveTint,
+                    contentColor = c.destructive,
+                    onClick = onDelete,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         }
     }
 }

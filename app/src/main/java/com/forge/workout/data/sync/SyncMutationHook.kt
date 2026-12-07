@@ -4,6 +4,7 @@ import com.forge.workout.data.auth.TrainerProfile
 import com.forge.workout.data.auth.UserProfile
 import com.forge.workout.data.local.ForgeDatabase
 import com.forge.workout.data.local.SyncTombstoneEntity
+import com.forge.workout.data.repository.ImageStorageManager
 import com.forge.workout.domain.model.BodyMeasurementEntry
 import com.forge.workout.domain.model.BodyweightEntry
 import com.forge.workout.domain.model.Exercise
@@ -71,9 +72,25 @@ class DefaultSyncMutationHook(
     private val outboxStore: SyncOutboxStore,
     private val shouldCaptureOutbox: () -> Boolean = { true },
     private val notifyChange: () -> Unit,
+    private val imageStorageManager: ImageStorageManager? = null,
 ) : SyncMutationHook {
 
     private val tombstoneDao = db.syncTombstoneDao()
+
+    private fun encodeExercisePayload(exercise: Exercise, deletedAt: Long? = null): String {
+        val encodedImages = if (deletedAt == null && imageStorageManager != null && exercise.imagePaths.isNotEmpty()) {
+            exercise.imagePaths.take(3).mapNotNull { path ->
+                imageStorageManager.encodeSyncThumbnailDataUrl(path)
+            }
+        } else {
+            emptyList()
+        }
+        return PwaSyncCodec.encodeExercise(
+            ex = exercise,
+            deletedAt = deletedAt,
+            encodedImages = encodedImages,
+        ).toString()
+    }
 
     private fun triggerNotifyIfCapturing() {
         if (shouldCaptureOutbox()) {
@@ -86,7 +103,7 @@ class DefaultSyncMutationHook(
             table = SyncTable.EXERCISES,
             entityId = exercise.id,
             updatedAt = exercise.updatedAt,
-            payloadJson = PwaSyncCodec.encodeExercise(exercise).toString(),
+            payloadJson = encodeExercisePayload(exercise),
         )
         triggerNotifyIfCapturing()
     }
@@ -98,7 +115,7 @@ class DefaultSyncMutationHook(
                 table = SyncTable.EXERCISES,
                 entityId = exercise.id,
                 updatedAt = exercise.updatedAt,
-                payloadJson = PwaSyncCodec.encodeExercise(exercise).toString(),
+                payloadJson = encodeExercisePayload(exercise),
             )
         }
         triggerNotifyIfCapturing()

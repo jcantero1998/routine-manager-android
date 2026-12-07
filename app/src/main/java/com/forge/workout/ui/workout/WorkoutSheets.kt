@@ -41,12 +41,12 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SelfImprovement
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -76,6 +76,9 @@ import com.forge.workout.domain.model.SupersetLayout
 import com.forge.workout.ui.components.ForgeHairline
 import com.forge.workout.ui.components.ForgeSectionLabel
 import com.forge.workout.ui.components.ForgeTonalButton
+import com.forge.workout.ui.components.ForgeTooltipBox
+import com.forge.workout.ui.components.ForgeTooltipIconButton
+import com.forge.workout.ui.components.ForgeTooltipTextButton
 import com.forge.workout.ui.components.forgeFieldColors
 import com.forge.workout.ui.i18n.localizeTargetSummary
 import com.forge.workout.ui.i18n.localizedLabel
@@ -122,7 +125,10 @@ fun WorkoutExercisesSheet(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
-                IconButton(onClick = onDismiss) {
+                ForgeTooltipIconButton(
+                    tooltip = stringResource(R.string.common_close),
+                    onClick = onDismiss,
+                ) {
                     Icon(Icons.Default.Close, contentDescription = stringResource(R.string.common_close), tint = c.inkSecondary)
                 }
             }
@@ -138,18 +144,22 @@ fun WorkoutExercisesSheet(
                     val linkedToPrev = idx > 0 &&
                         !item.entry.supersetGroup.isNullOrBlank() &&
                         item.entry.supersetGroup == entries[idx - 1].entry.supersetGroup
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(if (isCurrent) c.accentTint else c.surfaceSheet)
-                            .clickable {
-                                onSelectExercise(idx)
-                                onDismiss()
-                            }
-                            .padding(horizontal = 12.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                    ForgeTooltipBox(
+                        tooltip = stringResource(R.string.tooltip_workout_exercise_row),
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(if (isCurrent) c.accentTint else c.surfaceSheet)
+                                .clickable {
+                                    onSelectExercise(idx)
+                                    onDismiss()
+                                }
+                                .padding(horizontal = 12.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -186,21 +196,24 @@ fun WorkoutExercisesSheet(
 
                         Row {
                             if (idx > 0 && onToggleSuperset != null) {
-                                IconButton(
+                                val ssDesc = stringResource(
+                                    if (linkedToPrev) R.string.superset_unlink else R.string.superset_link_previous,
+                                )
+                                ForgeTooltipIconButton(
+                                    tooltip = ssDesc,
                                     onClick = { onToggleSuperset(item.entry.id) },
                                     modifier = Modifier.size(36.dp),
                                 ) {
                                     Icon(
                                         imageVector = if (linkedToPrev) Icons.Default.LinkOff else Icons.Default.Link,
-                                        contentDescription = stringResource(
-                                            if (linkedToPrev) R.string.superset_unlink else R.string.superset_link_previous,
-                                        ),
+                                        contentDescription = ssDesc,
                                         tint = if (linkedToPrev) c.accent else c.inkSecondary,
                                         modifier = Modifier.size(18.dp),
                                     )
                                 }
                             }
-                            IconButton(
+                            ForgeTooltipIconButton(
+                                tooltip = stringResource(R.string.rt_builder_move_up),
                                 onClick = { onMoveExercise(idx, idx - 1) },
                                 enabled = idx > 0,
                                 modifier = Modifier.size(40.dp),
@@ -212,7 +225,8 @@ fun WorkoutExercisesSheet(
                                     modifier = Modifier.size(18.dp),
                                 )
                             }
-                            IconButton(
+                            ForgeTooltipIconButton(
+                                tooltip = stringResource(R.string.rt_builder_move_down),
                                 onClick = { onMoveExercise(idx, idx + 1) },
                                 enabled = idx < entries.lastIndex,
                                 modifier = Modifier.size(40.dp),
@@ -225,7 +239,8 @@ fun WorkoutExercisesSheet(
                                 )
                             }
                             if (entries.size > 1) {
-                                IconButton(
+                                ForgeTooltipIconButton(
+                                    tooltip = stringResource(R.string.rt_builder_remove_exercise),
                                     onClick = { onRemoveExercise(item.entry.id) },
                                     modifier = Modifier.size(36.dp),
                                 ) {
@@ -238,6 +253,7 @@ fun WorkoutExercisesSheet(
                                 }
                             }
                         }
+                        }
                     }
                     if (idx < entries.lastIndex) ForgeHairline()
                 }
@@ -247,6 +263,7 @@ fun WorkoutExercisesSheet(
             ForgeTonalButton(
                 text = stringResource(R.string.workout_sheets_add_to_workout),
                 icon = Icons.Default.Add,
+                tooltip = stringResource(R.string.tooltip_workout_add_exercise),
                 onClick = {
                     onDismiss()
                     onAddExercise()
@@ -263,13 +280,13 @@ fun ExerciseInfoSheet(
     exercise: Exercise?,
     entry: SessionEntryWithSets,
     alternatives: List<Exercise> = emptyList(),
-    imageFileProvider: ((String) -> File)? = null,
+    imageFileProvider: ((String) -> Any?)? = null,
     onOpenExerciseDetail: ((String) -> Unit)? = null,
     onDismiss: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val c = ForgeThemeTokens.colors
-    var zoomedImage by remember { mutableStateOf<File?>(null) }
+    var zoomedImage by remember { mutableStateOf<Any?>(null) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -296,7 +313,10 @@ fun ExerciseInfoSheet(
                     color = c.inkPrimary,
                     modifier = Modifier.weight(1f),
                 )
-                IconButton(onClick = onDismiss) {
+                ForgeTooltipIconButton(
+                    tooltip = stringResource(R.string.common_close),
+                    onClick = onDismiss,
+                ) {
                     Icon(Icons.Default.Close, contentDescription = stringResource(R.string.common_close), tint = c.inkSecondary)
                 }
             }
@@ -328,24 +348,30 @@ fun ExerciseInfoSheet(
                 )
             }
 
-            if (exercise != null && exercise.imagePaths.isNotEmpty() && imageFileProvider != null) {
+            val resolvedImages = if (exercise != null && exercise.imagePaths.isNotEmpty() && imageFileProvider != null) {
+                exercise.imagePaths.mapNotNull { rel -> imageFileProvider(rel) }
+            } else {
+                emptyList()
+            }
+            if (resolvedImages.isNotEmpty()) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    exercise.imagePaths.forEach { rel ->
-                        val file = imageFileProvider(rel)
-                        AsyncImage(
-                            model = file,
-                            contentDescription = stringResource(R.string.workout_sheets_photo_desc),
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .size(96.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .clickable { zoomedImage = file },
-                        )
+                    resolvedImages.forEach { model ->
+                        ForgeTooltipBox(tooltip = stringResource(R.string.tooltip_workout_photo_zoom)) {
+                            AsyncImage(
+                                model = model,
+                                contentDescription = stringResource(R.string.workout_sheets_photo_desc),
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .size(96.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .clickable { zoomedImage = model },
+                            )
+                        }
                     }
                 }
             }
@@ -382,6 +408,7 @@ fun ExerciseInfoSheet(
                 ForgeTonalButton(
                     text = stringResource(R.string.rx_sheet_view_details),
                     icon = Icons.AutoMirrored.Filled.OpenInNew,
+                    tooltip = stringResource(R.string.tooltip_workout_open_details),
                     onClick = {
                         onDismiss()
                         onOpenExerciseDetail(exercise.id)
@@ -436,17 +463,21 @@ fun NotesEditDialog(
             )
         },
         confirmButton = {
-            Button(
-                onClick = { onSave(text) },
-                shape = RoundedCornerShape(percent = 50),
-                colors = ButtonDefaults.buttonColors(containerColor = c.inkPrimary, contentColor = c.canvas),
-            ) {
-                Text(stringResource(R.string.common_save))
+            val saveText = stringResource(R.string.common_save)
+            ForgeTooltipBox(tooltip = saveText) {
+                Button(
+                    onClick = { onSave(text) },
+                    shape = RoundedCornerShape(percent = 50),
+                    colors = ButtonDefaults.buttonColors(containerColor = c.inkPrimary, contentColor = c.canvas),
+                ) {
+                    Text(saveText)
+                }
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.common_cancel), color = c.inkSecondary)
+            val cancelText = stringResource(R.string.common_cancel)
+            ForgeTooltipTextButton(tooltip = cancelText, onClick = onDismiss) {
+                Text(cancelText, color = c.inkSecondary)
             }
         },
     )
@@ -456,12 +487,17 @@ fun NotesEditDialog(
 @Composable
 fun WorkoutActionsSheet(
     hasCurrentExercise: Boolean,
+    currentModalityLabel: String? = null,
+    hasCircuit: Boolean = false,
+    canConfigureCircuit: Boolean = false,
     isPaused: Boolean,
     onOpenExercises: () -> Unit,
     onTogglePause: () -> Unit,
     onStartManualRest: () -> Unit,
     onOpenSessionNotes: () -> Unit,
     onSwapExercise: () -> Unit,
+    onChangeModality: (() -> Unit)? = null,
+    onConfigureCircuit: (() -> Unit)? = null,
     onOpenExerciseNotes: () -> Unit,
     onAddExercise: () -> Unit,
     onOpenWarmup: () -> Unit,
@@ -494,6 +530,7 @@ fun WorkoutActionsSheet(
                     QuickActionTile(
                         icon = Icons.AutoMirrored.Filled.List,
                         label = stringResource(R.string.workout_all_exercises),
+                        tooltip = stringResource(R.string.tooltip_workout_actions_exercises),
                         onClick = { onDismiss(); onOpenExercises() },
                         modifier = Modifier.weight(1f),
                     )
@@ -501,6 +538,7 @@ fun WorkoutActionsSheet(
                     QuickActionTile(
                         icon = Icons.Default.Add,
                         label = stringResource(R.string.common_add),
+                        tooltip = stringResource(R.string.workout_add_exercise_cta),
                         onClick = { onDismiss(); onAddExercise() },
                         modifier = Modifier.weight(1f),
                     )
@@ -508,6 +546,7 @@ fun WorkoutActionsSheet(
                 QuickActionTile(
                     icon = if (isPaused) Icons.Default.PlayArrow else Icons.Default.Pause,
                     label = stringResource(if (isPaused) R.string.common_resume else R.string.workout_quick_pause),
+                    tooltip = stringResource(R.string.tooltip_workout_actions_pause),
                     containerColor = if (isPaused) c.accentTint else c.surfaceSubtle,
                     contentColor = if (isPaused) c.onAccentTint else c.inkPrimary,
                     onClick = { onDismiss(); onTogglePause() },
@@ -517,6 +556,7 @@ fun WorkoutActionsSheet(
                     QuickActionTile(
                         icon = Icons.Default.Timer,
                         label = stringResource(R.string.workout_quick_rest),
+                        tooltip = stringResource(R.string.tooltip_workout_actions_rest),
                         onClick = { onDismiss(); onStartManualRest() },
                         modifier = Modifier.weight(1f),
                     )
@@ -524,6 +564,7 @@ fun WorkoutActionsSheet(
                 QuickActionTile(
                     icon = Icons.Default.EditNote,
                     label = stringResource(R.string.workout_quick_notes),
+                    tooltip = stringResource(R.string.tooltip_workout_actions_notes),
                     onClick = { onDismiss(); onOpenSessionNotes() },
                     modifier = Modifier.weight(1f),
                 )
@@ -536,12 +577,39 @@ fun WorkoutActionsSheet(
                 ActionSheetRow(
                     icon = Icons.Default.SwapHoriz,
                     label = stringResource(R.string.workout_swap_exercise_title),
+                    tooltip = stringResource(R.string.tooltip_workout_actions_swap),
                     onClick = { onDismiss(); onSwapExercise() },
                 )
+                if (onChangeModality != null) {
+                    ForgeHairline()
+                    val modalityRowLabel = if (!currentModalityLabel.isNullOrBlank()) {
+                        "${stringResource(R.string.workout_change_modality_menu)} · $currentModalityLabel"
+                    } else {
+                        stringResource(R.string.workout_change_modality_menu)
+                    }
+                    ActionSheetRow(
+                        icon = Icons.Default.Tune,
+                        label = modalityRowLabel,
+                        tooltip = stringResource(R.string.modality_picker_subtitle),
+                        tint = c.accent,
+                        onClick = { onDismiss(); onChangeModality() },
+                    )
+                }
+                if (canConfigureCircuit && onConfigureCircuit != null) {
+                    ForgeHairline()
+                    ActionSheetRow(
+                        icon = Icons.Default.Timer,
+                        label = stringResource(R.string.workout_configure_circuit_menu),
+                        tooltip = stringResource(R.string.circuit_config_subtitle),
+                        tint = if (hasCircuit) c.accent else c.inkPrimary,
+                        onClick = { onDismiss(); onConfigureCircuit() },
+                    )
+                }
                 ForgeHairline()
                 ActionSheetRow(
                     icon = Icons.Default.EditNote,
                     label = stringResource(R.string.workout_ex_notes_title),
+                    tooltip = stringResource(R.string.tooltip_workout_actions_ex_notes),
                     onClick = { onDismiss(); onOpenExerciseNotes() },
                 )
             }
@@ -552,24 +620,28 @@ fun WorkoutActionsSheet(
             ActionSheetRow(
                 icon = Icons.Default.Add,
                 label = stringResource(R.string.workout_add_exercise_cta),
+                tooltip = stringResource(R.string.workout_add_exercise_cta),
                 onClick = { onDismiss(); onAddExercise() },
             )
             ForgeHairline()
             ActionSheetRow(
                 icon = Icons.Default.PlayArrow,
                 label = stringResource(R.string.workout_hands_free_mode),
+                tooltip = stringResource(R.string.tooltip_workout_handsfree_banner),
                 onClick = { onDismiss(); onStartHandsFree() },
             )
             ForgeHairline()
             ActionSheetRow(
                 icon = Icons.Default.SelfImprovement,
                 label = stringResource(R.string.workout_warmup_timer),
+                tooltip = stringResource(R.string.tooltip_workout_actions_warmup),
                 onClick = { onDismiss(); onOpenWarmup() },
             )
             ForgeHairline()
             ActionSheetRow(
                 icon = Icons.Default.Lightbulb,
                 label = stringResource(R.string.workout_guide_menu),
+                tooltip = stringResource(R.string.tooltip_workout_guide_banner),
                 onClick = { onDismiss(); onOpenGuide() },
             )
 
@@ -579,6 +651,7 @@ fun WorkoutActionsSheet(
             ActionSheetRow(
                 icon = Icons.Default.Delete,
                 label = stringResource(R.string.workout_discard_menu),
+                tooltip = stringResource(R.string.tooltip_workout_actions_discard),
                 tint = c.destructive,
                 onClick = { onDismiss(); onDiscardWorkout() },
             )
@@ -592,32 +665,36 @@ private fun QuickActionTile(
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    tooltip: String = label,
     containerColor: Color = ForgeThemeTokens.colors.surfaceSubtle,
     contentColor: Color = ForgeThemeTokens.colors.inkPrimary,
 ) {
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
-            .background(containerColor)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(vertical = 12.dp, horizontal = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = contentColor,
-            modifier = Modifier.size(20.dp),
-        )
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = contentColor,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center,
-        )
+    ForgeTooltipBox(tooltip = tooltip, modifier = modifier) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(containerColor)
+                .clickable(role = Role.Button, onClick = onClick)
+                .padding(vertical = 12.dp, horizontal = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = contentColor,
+                modifier = Modifier.size(20.dp),
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                color = contentColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+            )
+        }
     }
 }
 
@@ -626,17 +703,19 @@ private fun ActionSheetRow(
     icon: ImageVector,
     label: String,
     onClick: () -> Unit,
+    tooltip: String = label,
     tint: Color = ForgeThemeTokens.colors.inkPrimary,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(role = Role.Button, onClick = onClick)
-            .heightIn(min = 48.dp)
-            .padding(horizontal = 4.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    ForgeTooltipBox(tooltip = tooltip, modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .clickable(role = Role.Button, onClick = onClick)
+                .heightIn(min = 48.dp)
+                .padding(horizontal = 4.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
@@ -644,11 +723,12 @@ private fun ActionSheetRow(
             modifier = Modifier.size(20.dp),
         )
         Spacer(Modifier.width(14.dp))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyLarge,
-            color = tint,
-            modifier = Modifier.weight(1f),
-        )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyLarge,
+                color = tint,
+                modifier = Modifier.weight(1f),
+            )
+        }
     }
 }

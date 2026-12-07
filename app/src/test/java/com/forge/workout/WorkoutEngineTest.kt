@@ -618,4 +618,82 @@ class WorkoutEngineTest {
         val seeded1 = s2.entries.single().sets[1]
         assertFalse(seeded1.hasSplitSides)
     }
+
+    @Test
+    fun `single-block TABATA EMOM AMRAP suppress auto rest while multi-block rests only between blocks`() = runTest {
+        val (engine, repos, _) = setupEngine(
+            AppSettings(autoRestTimer = true, defaultRestSeconds = 90, unilateralHalfSets = true),
+        )
+        val (exRepo, rtRepo, _) = repos
+
+        val tabata = Exercise(id = "ex-tab", name = "Tabata Sprints", kind = ExerciseKind.TABATA, unilateral = true, defaultSets = 1)
+        val emom = Exercise(id = "ex-emom", name = "EMOM Swings", kind = ExerciseKind.EMOM, defaultSets = 1)
+        val amrap = Exercise(id = "ex-amrap", name = "AMRAP Cindy", kind = ExerciseKind.AMRAP, defaultSets = 1)
+        exRepo.upsertAll(listOf(tabata, emom, amrap))
+
+        val rt = Routine(id = "rt-cond", name = "Conditioning")
+        rtRepo.saveRoutineWithExercises(
+            rt,
+            listOf(
+                RoutineExercise("rx-tab", rt.id, tabata.id, 0, targetSets = 2, restSeconds = 120),
+                RoutineExercise("rx-emom", rt.id, emom.id, 1, targetSets = 1, restSeconds = 90),
+                RoutineExercise("rx-amrap", rt.id, amrap.id, 2, targetSets = 1, restSeconds = 90),
+            ),
+        )
+
+        val ses = engine.startFromRoutine(rt.id, nowEpochMs = 1_000L)!!
+        val tabEntry = ses.entries[0]
+        val emomEntry = ses.entries[1]
+        val amrapEntry = ses.entries[2]
+
+        // Multi-block TABATA: Block 1 rests 120s before Block 2 (no unilateral half-set)
+        val tabOut1 = engine.toggleSetCompletion(ses.session.id, tabEntry.entry.id, tabEntry.sets[0].id, 2_000L)!!
+        assertTrue(tabOut1.updatedSet.isCompleted)
+        assertEquals(120, tabOut1.startRestSeconds)
+
+        // Final block of TABATA -> NO automatic rest
+        val tabOut2 = engine.toggleSetCompletion(ses.session.id, tabEntry.entry.id, tabEntry.sets[1].id, 3_000L)!!
+        assertTrue(tabOut2.updatedSet.isCompleted)
+        assertNull(tabOut2.startRestSeconds)
+
+        // Single-block EMOM -> NO automatic rest
+        val emomOut = engine.toggleSetCompletion(ses.session.id, emomEntry.entry.id, emomEntry.sets[0].id, 4_000L)!!
+        assertTrue(emomOut.updatedSet.isCompleted)
+        assertNull(emomOut.startRestSeconds)
+
+        // Single-block AMRAP -> NO automatic rest
+        val amrapOut = engine.toggleSetCompletion(ses.session.id, amrapEntry.entry.id, amrapEntry.sets[0].id, 5_000L)!!
+        assertTrue(amrapOut.updatedSet.isCompleted)
+        assertNull(amrapOut.startRestSeconds)
+    }
+
+    @Test
+    fun `set-based modalities HOLD REST_PAUSE TEMPO ASSISTED still trigger auto rest`() = runTest {
+        val (engine, repos, _) = setupEngine(AppSettings(autoRestTimer = true, defaultRestSeconds = 60))
+        val (exRepo, rtRepo, _) = repos
+
+        val hold = Exercise(id = "ex-hold", name = "Plank", kind = ExerciseKind.ISOMETRIC_HOLD, defaultRestSeconds = null)
+        val rp = Exercise(id = "ex-rp", name = "Leg Press RP", kind = ExerciseKind.REST_PAUSE, defaultRestSeconds = null)
+        val tempo = Exercise(id = "ex-tempo", name = "Tempo Squat", kind = ExerciseKind.TEMPO, defaultRestSeconds = null)
+        val assisted = Exercise(id = "ex-ass", name = "Assisted Pullup", kind = ExerciseKind.ASSISTED_REPS, defaultRestSeconds = null)
+        exRepo.upsertAll(listOf(hold, rp, tempo, assisted))
+
+        val rt = Routine(id = "rt-sets", name = "Modalities")
+        rtRepo.saveRoutineWithExercises(
+            rt,
+            listOf(
+                RoutineExercise("rx-h", rt.id, hold.id, 0, targetSets = 2),
+                RoutineExercise("rx-rp", rt.id, rp.id, 1, targetSets = 2),
+                RoutineExercise("rx-t", rt.id, tempo.id, 2, targetSets = 2),
+                RoutineExercise("rx-a", rt.id, assisted.id, 3, targetSets = 2),
+            ),
+        )
+
+        val ses = engine.startFromRoutine(rt.id, nowEpochMs = 1_000L)!!
+        ses.entries.forEach { entryWithSets ->
+            val out = engine.toggleSetCompletion(ses.session.id, entryWithSets.entry.id, entryWithSets.sets[0].id, 2_000L)!!
+            assertTrue(out.updatedSet.isCompleted)
+            assertEquals(60, out.startRestSeconds)
+        }
+    }
 }

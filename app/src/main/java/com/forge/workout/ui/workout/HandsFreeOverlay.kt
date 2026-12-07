@@ -21,7 +21,6 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -43,6 +42,8 @@ import com.forge.workout.ui.components.ForgeAccentButton
 import com.forge.workout.ui.components.ForgePrimaryButton
 import com.forge.workout.ui.components.ForgeSurface
 import com.forge.workout.ui.components.ForgeTonalButton
+import com.forge.workout.ui.components.ForgeTooltipIconButton
+import com.forge.workout.ui.components.ForgeTooltipTextButton
 import com.forge.workout.ui.components.KeepScreenOnEffect
 import com.forge.workout.ui.theme.ForgeNumericStyles
 import com.forge.workout.ui.theme.ForgeThemeTokens
@@ -83,7 +84,10 @@ fun HandsFreeOverlay(
                     color = c.accent,
                     fontWeight = FontWeight.SemiBold,
                 )
-                IconButton(onClick = onExit) {
+                ForgeTooltipIconButton(
+                    tooltip = stringResource(R.string.tooltip_handsfree_return),
+                    onClick = onExit,
+                ) {
                     Icon(
                         imageVector = Icons.Default.Close,
                         contentDescription = stringResource(R.string.handsfree_exit_desc),
@@ -119,12 +123,14 @@ fun HandsFreeOverlay(
                             onFinishWorkout()
                         },
                         modifier = Modifier.fillMaxWidth(),
+                        tooltip = stringResource(R.string.tooltip_workout_finish),
                     )
                     Spacer(Modifier.height(10.dp))
                     ForgeTonalButton(
                         text = stringResource(R.string.handsfree_return_to_workout),
                         onClick = onExit,
                         modifier = Modifier.fillMaxWidth(),
+                        tooltip = stringResource(R.string.tooltip_handsfree_return),
                     )
                 }
 
@@ -162,6 +168,8 @@ fun HandsFreeOverlay(
                             },
                             color = if (state.phase == AutoRunnerPhase.WORK) c.accent else c.inkSecondary,
                             trackColor = c.surfaceSubtle,
+                            gapSize = 0.dp,
+                            drawStopIndicator = {},
                             modifier = Modifier.fillMaxWidth(0.7f),
                         )
                     }
@@ -222,12 +230,14 @@ fun HandsFreeOverlay(
                             icon = if (state.paused) Icons.Default.PlayArrow else Icons.Default.Pause,
                             onClick = onTogglePause,
                             modifier = Modifier.weight(1f),
+                            tooltip = stringResource(R.string.tooltip_handsfree_pause),
                         )
                         ForgeAccentButton(
                             text = stringResource(R.string.common_skip),
                             icon = Icons.Default.SkipNext,
                             onClick = onSkipPhase,
                             modifier = Modifier.weight(1f),
+                            tooltip = stringResource(R.string.tooltip_handsfree_skip),
                         )
                     }
 
@@ -239,7 +249,8 @@ fun HandsFreeOverlay(
                     ) {
                         val prevColor = if (state.hasPrevSet) c.inkSecondary else c.inkMuted.copy(alpha = 0.4f)
                         val nextColor = if (state.hasNextSet) c.inkSecondary else c.inkMuted.copy(alpha = 0.4f)
-                        TextButton(
+                        ForgeTooltipTextButton(
+                            tooltip = stringResource(R.string.tooltip_handsfree_prev_set),
                             onClick = onPrevSet,
                             enabled = state.hasPrevSet,
                         ) {
@@ -251,7 +262,8 @@ fun HandsFreeOverlay(
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
-                        TextButton(
+                        ForgeTooltipTextButton(
+                            tooltip = stringResource(R.string.tooltip_handsfree_next_set),
                             onClick = onNextSet,
                             enabled = state.hasNextSet,
                         ) {

@@ -16,11 +16,13 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -68,6 +70,7 @@ import com.forge.workout.domain.model.WeightCountMode
 import com.forge.workout.domain.util.UnitConverter
 import com.forge.workout.ui.components.ForgeConfirmDialog
 import com.forge.workout.ui.components.ForgeHairline
+import com.forge.workout.ui.components.ForgeImeBackHandler
 import com.forge.workout.ui.components.ForgePrimaryButton
 import com.forge.workout.ui.components.ForgeSectionLabel
 import com.forge.workout.ui.components.ForgeSurface
@@ -97,6 +100,7 @@ fun ExerciseEditScreen(
     val state by vm.uiState.collectAsStateWithLifecycle()
 
     val c = ForgeThemeTokens.colors
+    val isImeVisible = WindowInsets.isImeVisible
     var showAdvanced by remember(state.isLoaded) { mutableStateOf(state.perSetEnabled) }
     var showAlternativePicker by remember { mutableStateOf(false) }
     var showDiscardConfirm by remember { mutableStateOf(false) }
@@ -105,7 +109,8 @@ fun ExerciseEditScreen(
         if (hasUnsaved) showDiscardConfirm = true else onBack()
     }
 
-    BackHandler(enabled = hasUnsaved) { showDiscardConfirm = true }
+    ForgeImeBackHandler()
+    BackHandler(enabled = hasUnsaved && !isImeVisible) { showDiscardConfirm = true }
 
     val photoPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia(),
@@ -137,6 +142,7 @@ fun ExerciseEditScreen(
                         loading = state.isSaving,
                         onClick = { vm.save(onSaved) },
                         modifier = Modifier.fillMaxWidth(),
+                        tooltip = stringResource(R.string.tooltip_exercise_save),
                     )
                 }
             }
@@ -188,23 +194,15 @@ fun ExerciseEditScreen(
             Spacer(Modifier.height(18.dp))
             ForgeSectionLabel(title = stringResource(R.string.exercises_type_label))
             Spacer(Modifier.height(10.dp))
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                ExerciseKind.entries.forEach { kind ->
-                    ForgeTonalChip(
-                        label = kind.localizedShortLabel(),
-                        selected = state.kind == kind,
-                        onClick = { vm.setKind(kind) },
-                    )
-                }
-            }
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = state.kind.localizedDescription(),
-                style = MaterialTheme.typography.bodySmall,
-                color = c.inkSecondary,
+            ExerciseKindSelector(
+                selected = state.kind,
+                onSelect = vm::setKind,
+            )
+            ModalityConfigSection(
+                kind = state.kind,
+                config = state.modalityConfig,
+                onConfigChange = vm::setModalityConfig,
+                weightUnit = state.settings.weightUnit,
             )
 
             Spacer(Modifier.height(22.dp))
@@ -241,6 +239,8 @@ fun ExerciseEditScreen(
             ForgeSectionLabel(title = stringResource(R.string.ex_edit_targets_section))
             Spacer(Modifier.height(10.dp))
 
+            val parsedSetsCount = state.defaultSetsText.trim().toIntOrNull() ?: 1
+            val isTimedBlock = state.kind.isTimedBlock
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -248,23 +248,37 @@ fun ExerciseEditScreen(
                 OutlinedTextField(
                     value = state.defaultSetsText,
                     onValueChange = vm::setDefaultSets,
-                    label = { Text(stringResource(R.string.ex_edit_sets)) },
+                    label = {
+                        Text(
+                            stringResource(
+                                if (isTimedBlock) R.string.ex_edit_blocks_label else R.string.ex_edit_sets,
+                            ),
+                        )
+                    },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
                     colors = forgeFieldColors(),
                     modifier = Modifier.weight(1f),
                 )
-                OutlinedTextField(
-                    value = state.defaultRestText,
-                    onValueChange = vm::setDefaultRest,
-                    label = { Text(stringResource(R.string.ex_edit_rest_s)) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
-                    colors = forgeFieldColors(),
-                    modifier = Modifier.weight(1f),
-                )
+                if (!isTimedBlock || parsedSetsCount > 1) {
+                    OutlinedTextField(
+                        value = state.defaultRestText,
+                        onValueChange = vm::setDefaultRest,
+                        label = {
+                            Text(
+                                stringResource(
+                                    if (isTimedBlock) R.string.ex_edit_rest_between_blocks else R.string.ex_edit_rest_s,
+                                ),
+                            )
+                        },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        colors = forgeFieldColors(),
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
 
             if (!state.perSetEnabled) {
@@ -280,7 +294,11 @@ fun ExerciseEditScreen(
                             label = {
                                 Text(
                                     stringResource(
-                                        if (state.kind.usesBodyweight) R.string.ex_edit_added_weight else R.string.ex_edit_weight_unit,
+                                        when {
+                                            state.kind.isAssisted -> R.string.modality_assistance_label
+                                            state.kind.usesBodyweight -> R.string.ex_edit_added_weight
+                                            else -> R.string.ex_edit_weight_unit
+                                        },
                                         unitSymbol,
                                     ),
                                 )
@@ -305,13 +323,14 @@ fun ExerciseEditScreen(
                         )
                     }
                 }
-                if (state.kind.requiresTime || state.kind.requiresDistance) {
+                val showGenericTime = state.kind.requiresTime && state.kind != ExerciseKind.ISOMETRIC_HOLD
+                if (showGenericTime || state.kind.requiresDistance) {
                     Spacer(Modifier.height(10.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        if (state.kind.requiresTime) {
+                        if (showGenericTime) {
                             OutlinedTextField(
                                 value = state.defaultTimeText,
                                 onValueChange = vm::setDefaultTime,
@@ -343,31 +362,36 @@ fun ExerciseEditScreen(
             ForgeHairline()
 
             // Progressive Disclosure: Advanced Options collapsed by default
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { showAdvanced = !showAdvanced }
-                    .padding(vertical = 18.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+            com.forge.workout.ui.components.ForgeTooltipBox(
+                tooltip = stringResource(R.string.ex_edit_advanced),
+                modifier = Modifier.fillMaxWidth(),
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(R.string.ex_edit_advanced),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = c.inkPrimary,
-                    )
-                    Text(
-                        text = stringResource(R.string.ex_edit_advanced_sub),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = c.inkSecondary,
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { showAdvanced = !showAdvanced }
+                        .padding(vertical = 18.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.ex_edit_advanced),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = c.inkPrimary,
+                        )
+                        Text(
+                            text = stringResource(R.string.ex_edit_advanced_sub),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = c.inkSecondary,
+                        )
+                    }
+                    Icon(
+                        imageVector = if (showAdvanced) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                        contentDescription = null,
+                        tint = c.inkSecondary,
                     )
                 }
-                Icon(
-                    imageVector = if (showAdvanced) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                    contentDescription = null,
-                    tint = c.inkSecondary,
-                )
             }
 
             AnimatedVisibility(visible = showAdvanced) {
@@ -396,13 +420,74 @@ fun ExerciseEditScreen(
                     }
 
                     if (state.kind.allowsOptionalWeight) {
-                        Text(stringResource(R.string.ex_edit_weight_mode_label), style = MaterialTheme.typography.titleSmall, color = c.inkPrimary)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            WeightCountMode.entries.forEach { mode ->
-                                ForgeTonalChip(
-                                    label = mode.localizedLabel(),
-                                    selected = state.weightCountMode == mode,
-                                    onClick = { vm.setWeightCountMode(mode) },
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(
+                                text = stringResource(R.string.ex_edit_weight_mode_label),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = c.inkPrimary,
+                            )
+                            Text(
+                                text = stringResource(R.string.ex_edit_weight_mode_sub),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = c.inkSecondary,
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                WeightCountMode.entries.forEach { mode ->
+                                    ForgeTonalChip(
+                                        label = mode.localizedLabel(),
+                                        selected = state.weightCountMode == mode,
+                                        onClick = { vm.setWeightCountMode(mode) },
+                                        tooltip = stringResource(
+                                            if (mode == WeightCountMode.PER_SIDE) {
+                                                R.string.tooltip_exercise_weight_per_side
+                                            } else {
+                                                R.string.tooltip_exercise_weight_total
+                                            },
+                                        ),
+                                    )
+                                }
+                            }
+                            val usesBar = state.equipment.any { it.usesBar }
+                            val barKg = state.customBarWeightText.replace(',', '.').toDoubleOrNull()
+                                ?.let { UnitConverter.displayToKg(it, state.settings.weightUnit) }
+                                ?: state.settings.defaultBarbellKg
+                            val sampleKg = UnitConverter.displayToKg(20.0, state.settings.weightUnit)
+                            val sampleStr = UnitConverter.formatWeight(sampleKg, state.settings.weightUnit)
+                            val doubledStr = UnitConverter.formatWeight(sampleKg * 2.0, state.settings.weightUnit)
+                            val barStr = UnitConverter.formatWeight(barKg, state.settings.weightUnit)
+                            val previewText = when {
+                                state.unilateral && state.weightCountMode == WeightCountMode.PER_SIDE ->
+                                    stringResource(R.string.ex_edit_preview_unilateral_per_limb, sampleStr, doubledStr)
+                                state.unilateral ->
+                                    stringResource(R.string.ex_edit_preview_unilateral_total, sampleStr)
+                                state.weightCountMode == WeightCountMode.PER_SIDE && usesBar && !state.weightIncludesBar ->
+                                    stringResource(
+                                        R.string.ex_edit_preview_bilateral_per_side_bar,
+                                        sampleStr,
+                                        barStr,
+                                        UnitConverter.formatWeight(sampleKg * 2.0 + barKg, state.settings.weightUnit),
+                                    )
+                                state.weightCountMode == WeightCountMode.PER_SIDE ->
+                                    stringResource(R.string.ex_edit_preview_bilateral_per_side, sampleStr, doubledStr)
+                                usesBar && !state.weightIncludesBar ->
+                                    stringResource(
+                                        R.string.ex_edit_preview_bilateral_plates_only,
+                                        sampleStr,
+                                        barStr,
+                                        UnitConverter.formatWeight(sampleKg + barKg, state.settings.weightUnit),
+                                    )
+                                else -> stringResource(R.string.ex_edit_preview_bilateral_total, sampleStr)
+                            }
+                            ForgeSurface(
+                                cornerRadius = 12.dp,
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(
+                                    text = previewText,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = c.inkSecondary,
                                 )
                             }
                         }
@@ -448,7 +533,7 @@ fun ExerciseEditScreen(
                         }
                     }
 
-                    if (!state.perSetEnabled) {
+                    if (!state.perSetEnabled && !state.kind.isTimedBlock) {
                         OutlinedTextField(
                             value = state.defaultRirText,
                             onValueChange = vm::setDefaultRir,
@@ -461,24 +546,26 @@ fun ExerciseEditScreen(
                         )
                     }
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(stringResource(R.string.ex_edit_per_set_title), style = MaterialTheme.typography.titleSmall, color = c.inkPrimary)
-                            Text(
-                                text = stringResource(R.string.ex_edit_per_set_sub),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = c.inkSecondary,
+                    if (!state.kind.isTimedBlock) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(stringResource(R.string.ex_edit_per_set_title), style = MaterialTheme.typography.titleSmall, color = c.inkPrimary)
+                                Text(
+                                    text = stringResource(R.string.ex_edit_per_set_sub),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = c.inkSecondary,
+                                )
+                            }
+                            Switch(
+                                checked = state.perSetEnabled,
+                                onCheckedChange = vm::togglePerSetEnabled,
+                                colors = forgeSwitchColors(),
                             )
                         }
-                        Switch(
-                            checked = state.perSetEnabled,
-                            onCheckedChange = vm::togglePerSetEnabled,
-                            colors = forgeSwitchColors(),
-                        )
                     }
 
                     if (state.perSetEnabled) {
@@ -578,28 +665,32 @@ fun ExerciseEditScreen(
                                 state.alternativeIds.forEach { altId ->
                                     val alt = catalogById[altId]
                                     if (alt != null) {
-                                        Row(
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(percent = 50))
-                                                .background(c.surfaceSubtle)
-                                                .clickable { vm.removeAlternative(altId) }
-                                                .padding(horizontal = 12.dp, vertical = 7.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
+                                        com.forge.workout.ui.components.ForgeTooltipBox(
+                                            tooltip = stringResource(R.string.tooltip_exercise_alt_chip),
                                         ) {
-                                            Text(
-                                                text = if (alt.isArchived) {
-                                                    stringResource(R.string.ex_edit_alt_archived, alt.name)
-                                                } else alt.name,
-                                                style = MaterialTheme.typography.labelMedium,
-                                                color = c.inkPrimary,
-                                            )
-                                            Spacer(Modifier.width(6.dp))
-                                            Icon(
-                                                Icons.Default.Close,
-                                                contentDescription = stringResource(R.string.ex_edit_remove_alt_desc),
-                                                tint = c.inkSecondary,
-                                                modifier = Modifier.size(14.dp),
-                                            )
+                                            Row(
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(percent = 50))
+                                                    .background(c.surfaceSubtle)
+                                                    .clickable { vm.removeAlternative(altId) }
+                                                    .padding(horizontal = 12.dp, vertical = 7.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                            ) {
+                                                Text(
+                                                    text = if (alt.isArchived) {
+                                                        stringResource(R.string.ex_edit_alt_archived, alt.name)
+                                                    } else alt.name,
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    color = c.inkPrimary,
+                                                )
+                                                Spacer(Modifier.width(6.dp))
+                                                Icon(
+                                                    Icons.Default.Close,
+                                                    contentDescription = stringResource(R.string.ex_edit_remove_alt_desc),
+                                                    tint = c.inkSecondary,
+                                                    modifier = Modifier.size(14.dp),
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -636,31 +727,40 @@ fun ExerciseEditScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 state.imagePaths.forEach { path ->
-                                    Box(modifier = Modifier.size(92.dp)) {
-                                        AsyncImage(
-                                            model = container.imageStorageManager.fileFor(path),
-                                            contentDescription = stringResource(R.string.ex_edit_photo_thumb_desc),
-                                            contentScale = ContentScale.Crop,
-                                            modifier = Modifier
-                                                .fillMaxSize()
-                                                .clip(RoundedCornerShape(14.dp)),
-                                        )
-                                        Box(
-                                            modifier = Modifier
-                                                .align(Alignment.TopEnd)
-                                                .padding(4.dp)
-                                                .size(24.dp)
-                                                .clip(CircleShape)
-                                                .background(c.destructive)
-                                                .clickable { vm.removePhoto(path) },
-                                            contentAlignment = Alignment.Center,
-                                        ) {
-                                            Icon(
-                                                Icons.Default.Close,
-                                                contentDescription = stringResource(R.string.ex_edit_remove_photo_desc),
-                                                tint = c.surfaceSheet,
-                                                modifier = Modifier.size(14.dp),
+                                    val resolvedModel = remember(path) {
+                                        container.imageStorageManager.resolveModel(path)
+                                    }
+                                    if (resolvedModel != null) {
+                                        Box(modifier = Modifier.size(92.dp)) {
+                                            AsyncImage(
+                                                model = resolvedModel,
+                                                contentDescription = stringResource(R.string.ex_edit_photo_thumb_desc),
+                                                contentScale = ContentScale.Crop,
+                                                modifier = Modifier
+                                                    .fillMaxSize()
+                                                    .clip(RoundedCornerShape(14.dp)),
                                             )
+                                            com.forge.workout.ui.components.ForgeTooltipBox(
+                                                tooltip = stringResource(R.string.ex_edit_remove_photo_desc),
+                                                modifier = Modifier.align(Alignment.TopEnd),
+                                            ) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .padding(4.dp)
+                                                        .size(24.dp)
+                                                        .clip(CircleShape)
+                                                        .background(c.destructive)
+                                                        .clickable { vm.removePhoto(path) },
+                                                    contentAlignment = Alignment.Center,
+                                                ) {
+                                                    Icon(
+                                                        Icons.Default.Close,
+                                                        contentDescription = stringResource(R.string.ex_edit_remove_photo_desc),
+                                                        tint = c.surfaceSheet,
+                                                        modifier = Modifier.size(14.dp),
+                                                    )
+                                                }
+                                            }
                                         }
                                     }
                                 }
@@ -670,6 +770,7 @@ fun ExerciseEditScreen(
                         ForgeTonalButton(
                             text = stringResource(R.string.ex_edit_choose_photo),
                             icon = Icons.Default.AddAPhoto,
+                            tooltip = stringResource(R.string.tooltip_exercise_add_photo),
                             onClick = {
                                 photoPicker.launch(
                                     PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)

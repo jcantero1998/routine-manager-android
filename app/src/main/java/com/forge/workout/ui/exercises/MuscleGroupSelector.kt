@@ -69,43 +69,48 @@ fun MuscleGroupSelector(
 
         Spacer(Modifier.height(10.dp))
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(10.dp))
-                .clickable(role = Role.Button) {
-                    userToggled = true
-                    expanded = !expanded
-                }
-                .padding(vertical = 6.dp, horizontal = 2.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
+        com.forge.workout.ui.components.ForgeTooltipBox(
+            tooltip = stringResource(R.string.tooltip_muscle_group_header),
+            modifier = Modifier.fillMaxWidth(),
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = if (selectedSubCount > 0) {
-                        "${stringResource(R.string.exercises_specific_muscles_toggle)} ($selectedSubCount)"
-                    } else {
-                        stringResource(R.string.exercises_specific_muscles_toggle)
-                    },
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Medium,
-                    color = if (selectedSubCount > 0) c.accent else c.inkPrimary,
-                )
-                if (!expanded) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable(role = Role.Button) {
+                        userToggled = true
+                        expanded = !expanded
+                    }
+                    .padding(vertical = 6.dp, horizontal = 2.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = stringResource(R.string.exercises_specific_muscles_hint),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = c.inkMuted,
+                        text = if (selectedSubCount > 0) {
+                            "${stringResource(R.string.exercises_specific_muscles_toggle)} ($selectedSubCount)"
+                        } else {
+                            stringResource(R.string.exercises_specific_muscles_toggle)
+                        },
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Medium,
+                        color = if (selectedSubCount > 0) c.accent else c.inkPrimary,
                     )
+                    if (!expanded) {
+                        Text(
+                            text = stringResource(R.string.exercises_specific_muscles_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = c.inkMuted,
+                        )
+                    }
                 }
+                Icon(
+                    imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                    contentDescription = null,
+                    tint = c.inkSecondary,
+                    modifier = Modifier.size(20.dp),
+                )
             }
-            Icon(
-                imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                contentDescription = null,
-                tint = c.inkSecondary,
-                modifier = Modifier.size(20.dp),
-            )
         }
 
         AnimatedVisibility(visible = expanded) {

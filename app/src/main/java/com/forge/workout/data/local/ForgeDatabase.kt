@@ -24,7 +24,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         SyncCursorEntity::class,
         UserProfileEntity::class,
     ],
-    version = 5,
+    version = 7,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -147,13 +147,49 @@ abstract class ForgeDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE routine_exercises ADD COLUMN tabataWorkSeconds INTEGER")
+                db.execSQL("ALTER TABLE routine_exercises ADD COLUMN tabataRestSeconds INTEGER")
+                db.execSQL("ALTER TABLE routine_exercises ADD COLUMN tabataRounds INTEGER")
+                db.execSQL("ALTER TABLE session_entries ADD COLUMN tabataWorkSeconds INTEGER")
+                db.execSQL("ALTER TABLE session_entries ADD COLUMN tabataRestSeconds INTEGER")
+                db.execSQL("ALTER TABLE session_entries ADD COLUMN tabataRounds INTEGER")
+            }
+        }
+
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE exercises ADD COLUMN modalityConfig TEXT")
+                db.execSQL("ALTER TABLE routine_exercises ADD COLUMN kindOverride TEXT")
+                db.execSQL("ALTER TABLE routine_exercises ADD COLUMN modalityConfig TEXT")
+                db.execSQL("ALTER TABLE session_entries ADD COLUMN modalityConfig TEXT")
+                db.execSQL(
+                    """
+                    UPDATE routine_exercises
+                    SET kindOverride = 'TABATA',
+                        modalityConfig = '{"tabataWorkSeconds":' || tabataWorkSeconds || ',"tabataRestSeconds":' || COALESCE(tabataRestSeconds, 10) || ',"tabataRounds":' || tabataRounds || '}'
+                    WHERE tabataWorkSeconds IS NOT NULL AND tabataWorkSeconds > 0 AND tabataRounds IS NOT NULL AND tabataRounds > 0
+                    """.trimIndent(),
+                )
+                db.execSQL(
+                    """
+                    UPDATE session_entries
+                    SET exerciseKindSnapshot = 'TABATA',
+                        modalityConfig = '{"tabataWorkSeconds":' || tabataWorkSeconds || ',"tabataRestSeconds":' || COALESCE(tabataRestSeconds, 10) || ',"tabataRounds":' || tabataRounds || '}'
+                    WHERE tabataWorkSeconds IS NOT NULL AND tabataWorkSeconds > 0 AND tabataRounds IS NOT NULL AND tabataRounds > 0
+                    """.trimIndent(),
+                )
+            }
+        }
+
         fun create(context: Context): ForgeDatabase {
             return Room.databaseBuilder(
                 context.applicationContext,
                 ForgeDatabase::class.java,
                 DATABASE_NAME,
             )
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
                 .build()
         }
     }

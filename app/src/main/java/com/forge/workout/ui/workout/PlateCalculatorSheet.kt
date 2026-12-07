@@ -10,9 +10,11 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -26,6 +28,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -48,11 +51,14 @@ import com.forge.workout.domain.model.AppSettings
 import com.forge.workout.domain.model.WeightUnit
 import com.forge.workout.domain.util.PlateCalculator
 import com.forge.workout.domain.util.UnitConverter
+import com.forge.workout.ui.components.ForgeCustomNumberDialog
 import com.forge.workout.ui.components.ForgeHairline
+import com.forge.workout.ui.components.ForgeImeBackHandler
 import com.forge.workout.ui.components.ForgeNumericStepper
 import com.forge.workout.ui.components.ForgePrimaryButton
 import com.forge.workout.ui.components.ForgeSurface
 import com.forge.workout.ui.components.ForgeTonalChip
+import com.forge.workout.ui.components.ForgeTooltipIconButton
 import com.forge.workout.ui.theme.ForgeNumericStyles
 import com.forge.workout.ui.theme.ForgeThemeTokens
 
@@ -69,6 +75,8 @@ fun PlateCalculatorSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val unit = settings.weightUnit
     val stepDisplay = UnitConverter.weightStepDisplay(unit)
+    val isImeVisible = WindowInsets.isImeVisible
+    var showCustomBarDialog by remember { mutableStateOf(false) }
 
     var targetText by remember {
         mutableStateOf(
@@ -114,7 +122,9 @@ fun PlateCalculatorSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = c.surfaceSheet,
+        properties = ModalBottomSheetProperties(shouldDismissOnBackPress = !isImeVisible),
     ) {
+        ForgeImeBackHandler()
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -146,7 +156,10 @@ fun PlateCalculatorSheet(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                IconButton(onClick = onDismiss) {
+                ForgeTooltipIconButton(
+                    tooltip = stringResource(R.string.common_close),
+                    onClick = onDismiss,
+                ) {
                     Icon(Icons.Default.Close, contentDescription = stringResource(R.string.common_close), tint = c.inkSecondary)
                 }
             }
@@ -179,8 +192,20 @@ fun PlateCalculatorSheet(
                             label = label,
                             selected = kotlin.math.abs(barKg - presetKg) < 0.05,
                             onClick = { barKg = presetKg },
+                            tooltip = stringResource(R.string.tooltip_plate_bar_preset),
                         )
                     }
+                    val isCustomBar = barPresets.none { kotlin.math.abs(barKg - it) < 0.05 }
+                    ForgeTonalChip(
+                        label = if (isCustomBar) {
+                            stringResource(R.string.common_custom_value_param, UnitConverter.formatWeight(barKg, unit))
+                        } else {
+                            stringResource(R.string.common_custom)
+                        },
+                        selected = isCustomBar,
+                        onClick = { showCustomBarDialog = true },
+                        tooltip = stringResource(R.string.tooltip_plate_bar_custom),
+                    )
                 }
             }
 
@@ -325,6 +350,24 @@ fun PlateCalculatorSheet(
                 )
             }
         }
+    }
+
+    if (showCustomBarDialog) {
+        val currentBarDisplay = UnitConverter.kgToDisplay(barKg, unit)
+        val maxDisplay = if (unit == WeightUnit.LB) 220.0 else 100.0
+        ForgeCustomNumberDialog(
+            title = stringResource(R.string.plate_calc_custom_bar_title, unit.symbol),
+            initialValue = UnitConverter.formatDecimal(currentBarDisplay, 1),
+            unitSuffix = unit.symbol,
+            minValue = 0.0,
+            maxValue = maxDisplay,
+            allowDecimal = true,
+            onConfirm = { v ->
+                barKg = UnitConverter.displayToKg(v, unit)
+                showCustomBarDialog = false
+            },
+            onDismiss = { showCustomBarDialog = false },
+        )
     }
 }
 

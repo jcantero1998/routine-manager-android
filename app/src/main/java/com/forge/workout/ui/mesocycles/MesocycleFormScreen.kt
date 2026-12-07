@@ -60,6 +60,7 @@ import com.forge.workout.domain.model.Mesocycle
 import com.forge.workout.domain.model.emptyBaseWeek
 import com.forge.workout.domain.model.normalizeWeekDays
 import com.forge.workout.domain.util.UnitConverter
+import com.forge.workout.ui.components.ForgeCustomNumberDialog
 import com.forge.workout.ui.components.ForgeHairline
 import com.forge.workout.ui.components.ForgePrimaryButton
 import com.forge.workout.ui.components.ForgeSectionLabel
@@ -273,6 +274,7 @@ fun MesocycleFormScreen(
                 modifier = Modifier.fillMaxWidth(),
                 cornerRadius = 16.dp,
                 contentPadding = PaddingValues(14.dp),
+                tooltip = stringResource(R.string.tooltip_meso_start_date),
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -290,8 +292,12 @@ fun MesocycleFormScreen(
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (startDateMs != null) {
-                            TextButton(onClick = { startDateMs = null }) {
-                                Text(stringResource(R.string.common_clear), color = c.inkSecondary)
+                            val clearLabel = stringResource(R.string.common_clear)
+                            com.forge.workout.ui.components.ForgeTooltipTextButton(
+                                tooltip = clearLabel,
+                                onClick = { startDateMs = null },
+                            ) {
+                                Text(clearLabel, color = c.inkSecondary)
                             }
                         }
                         Icon(Icons.Default.CalendarMonth, null, tint = c.accent)
@@ -300,6 +306,7 @@ fun MesocycleFormScreen(
             }
 
             // Week count
+            var customMesoDialog by remember { mutableStateOf<String?>(null) }
             ForgeSectionLabel(title = stringResource(R.string.meso_form_duration_header, localizedPluralsWeeks(weekCount)))
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -312,6 +319,16 @@ fun MesocycleFormScreen(
                         onClick = { weekCount = w },
                     )
                 }
+                val isCustomWeeks = weekCount !in listOf(2, 4, 6, 8, 12)
+                ForgeTonalChip(
+                    label = if (isCustomWeeks) {
+                        stringResource(R.string.common_custom_value_param, stringResource(R.string.common_weeks_short, weekCount))
+                    } else {
+                        stringResource(R.string.common_custom)
+                    },
+                    selected = isCustomWeeks,
+                    onClick = { customMesoDialog = "weeks" },
+                )
             }
 
             // Base Week Schedule (0 = Mon .. 6 = Sun)
@@ -320,25 +337,30 @@ fun MesocycleFormScreen(
                 (0 until 7).forEach { dayIdx ->
                     val rId = baseWeek.getOrNull(dayIdx)
                     val rName = rId?.let { routinesById[it]?.name } ?: stringResource(R.string.common_rest_day)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { editingDayIndex = dayIdx }
-                            .padding(vertical = 12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
+                    com.forge.workout.ui.components.ForgeTooltipBox(
+                        tooltip = stringResource(R.string.tooltip_meso_day_slot),
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text(
-                            text = localizedWeekdayShort(dayIdx + 1),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = c.inkPrimary,
-                        )
-                        Text(
-                            text = rName,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = if (rId != null) c.accent else c.inkMuted,
-                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { editingDayIndex = dayIdx }
+                                .padding(vertical = 12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = localizedWeekdayShort(dayIdx + 1),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = c.inkPrimary,
+                            )
+                            Text(
+                                text = rName,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = if (rId != null) c.accent else c.inkMuted,
+                            )
+                        }
                     }
                     if (dayIdx < 6) ForgeHairline()
                 }
@@ -356,10 +378,16 @@ fun MesocycleFormScreen(
                         MesoProgressionMode.PERCENT -> stringResource(R.string.meso_form_prog_percent)
                         MesoProgressionMode.ABSOLUTE -> stringResource(R.string.meso_form_prog_abs, settings.weightUnit.symbol)
                     }
+                    val modeTooltip = when (mode) {
+                        MesoProgressionMode.NONE -> stringResource(R.string.tooltip_meso_prog_none)
+                        MesoProgressionMode.PERCENT -> stringResource(R.string.tooltip_meso_prog_percent)
+                        MesoProgressionMode.ABSOLUTE -> stringResource(R.string.tooltip_meso_prog_linear)
+                    }
                     ForgeTonalChip(
                         label = label,
                         selected = progMode == mode,
                         onClick = { progMode = mode },
+                        tooltip = modeTooltip,
                     )
                 }
             }
@@ -400,7 +428,10 @@ fun MesocycleFormScreen(
             }
             if (deloadWeeks.isNotEmpty()) {
                 Text(stringResource(R.string.meso_form_deload_intensity), style = MaterialTheme.typography.labelMedium, color = c.inkSecondary)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     listOf(50, 60, 70, 80).forEach { pct ->
                         ForgeTonalChip(
                             label = "$pct%",
@@ -408,7 +439,45 @@ fun MesocycleFormScreen(
                             onClick = { deloadFactorPct = pct },
                         )
                     }
+                    val isCustomDeload = deloadFactorPct !in listOf(50, 60, 70, 80)
+                    ForgeTonalChip(
+                        label = if (isCustomDeload) {
+                            stringResource(R.string.common_custom_value_param, "$deloadFactorPct%")
+                        } else {
+                            stringResource(R.string.common_custom)
+                        },
+                        selected = isCustomDeload,
+                        onClick = { customMesoDialog = "deload" },
+                    )
                 }
+            }
+
+            when (customMesoDialog) {
+                "weeks" -> ForgeCustomNumberDialog(
+                    title = stringResource(R.string.meso_form_duration_header, localizedPluralsWeeks(weekCount)),
+                    initialValue = weekCount.toString(),
+                    unitSuffix = "",
+                    minValue = 1.0,
+                    maxValue = 16.0,
+                    onConfirm = { v ->
+                        weekCount = v.toInt().coerceIn(1, 16)
+                        deloadWeeks = deloadWeeks.filter { it < weekCount }.toSet()
+                        customMesoDialog = null
+                    },
+                    onDismiss = { customMesoDialog = null },
+                )
+                "deload" -> ForgeCustomNumberDialog(
+                    title = stringResource(R.string.meso_form_deload_intensity),
+                    initialValue = deloadFactorPct.toString(),
+                    unitSuffix = "%",
+                    minValue = 30.0,
+                    maxValue = 95.0,
+                    onConfirm = { v ->
+                        deloadFactorPct = v.toInt().coerceIn(30, 95)
+                        customMesoDialog = null
+                    },
+                    onDismiss = { customMesoDialog = null },
+                )
             }
 
             Spacer(Modifier.height(16.dp))
@@ -421,17 +490,23 @@ fun MesocycleFormScreen(
         DatePickerDialog(
             onDismissRequest = { showStartDatePicker = false },
             confirmButton = {
-                TextButton(
+                val okText = stringResource(R.string.common_ok)
+                com.forge.workout.ui.components.ForgeTooltipTextButton(
+                    tooltip = okText,
                     onClick = {
                         pickerState.selectedDateMillis?.let { utcMs ->
                             startDateMs = UnitConverter.utcPickerMillisToLocalStartOfDayMs(utcMs)
                         }
                         showStartDatePicker = false
                     },
-                ) { Text(stringResource(R.string.common_ok), color = c.accent) }
+                ) { Text(okText, color = c.accent) }
             },
             dismissButton = {
-                TextButton(onClick = { showStartDatePicker = false }) { Text(stringResource(R.string.common_cancel), color = c.inkSecondary) }
+                val cancelText = stringResource(R.string.common_cancel)
+                com.forge.workout.ui.components.ForgeTooltipTextButton(
+                    tooltip = cancelText,
+                    onClick = { showStartDatePicker = false },
+                ) { Text(cancelText, color = c.inkSecondary) }
             },
         ) {
             DatePicker(state = pickerState)
@@ -459,32 +534,42 @@ fun MesocycleFormScreen(
                     color = c.inkPrimary,
                 )
                 Spacer(Modifier.height(12.dp))
-                Text(
-                    text = stringResource(R.string.common_rest_day),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = if (baseWeek.getOrNull(dayIdx) == null) c.accent else c.inkPrimary,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable {
-                            baseWeek = baseWeek.mapIndexed { i, v -> if (i == dayIdx) null else v }
-                            editingDayIndex = null
-                        }
-                        .padding(vertical = 12.dp),
-                )
-                ForgeHairline()
-                activeRoutines.forEachIndexed { idx, rt ->
+                com.forge.workout.ui.components.ForgeTooltipBox(
+                    tooltip = stringResource(R.string.tooltip_meso_day_slot),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
                     Text(
-                        text = rt.name,
+                        text = stringResource(R.string.common_rest_day),
                         style = MaterialTheme.typography.bodyLarge,
-                        color = if (baseWeek.getOrNull(dayIdx) == rt.id) c.accent else c.inkPrimary,
+                        color = if (baseWeek.getOrNull(dayIdx) == null) c.accent else c.inkPrimary,
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable {
-                                baseWeek = baseWeek.mapIndexed { i, v -> if (i == dayIdx) rt.id else v }
+                                baseWeek = baseWeek.mapIndexed { i, v -> if (i == dayIdx) null else v }
                                 editingDayIndex = null
                             }
                             .padding(vertical = 12.dp),
                     )
+                }
+                ForgeHairline()
+                activeRoutines.forEachIndexed { idx, rt ->
+                    com.forge.workout.ui.components.ForgeTooltipBox(
+                        tooltip = stringResource(R.string.tooltip_meso_day_slot),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            text = rt.name,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = if (baseWeek.getOrNull(dayIdx) == rt.id) c.accent else c.inkPrimary,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    baseWeek = baseWeek.mapIndexed { i, v -> if (i == dayIdx) rt.id else v }
+                                    editingDayIndex = null
+                                }
+                                .padding(vertical = 12.dp),
+                        )
+                    }
                     if (idx < activeRoutines.lastIndex) ForgeHairline()
                 }
             }

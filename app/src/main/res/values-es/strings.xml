@@ -89,6 +89,23 @@
     <string name="common_copy">Copiar</string>
     <string name="common_copied">Copiado</string>
     <string name="common_retry">Reintentar</string>
+    <string name="common_hide_keyboard">Ocultar teclado</string>
+    <string name="common_custom">Personalizado</string>
+    <string name="common_custom_value_param">Personalizado (%1$s)</string>
+    <string name="common_custom_range_int">Rango permitido: %1$d–%2$d</string>
+    <string name="common_custom_range_decimal">Rango permitido: %1$s–%2$s</string>
+    <string name="common_custom_invalid_number">Introduce un número válido dentro del rango</string>
+
+    <!-- Tabata in Routines & Active Workout -->
+    <string name="tabata_mode_title">Modo Tábata</string>
+    <string name="tabata_mode_sub">Ejecuta rondas cronometradas de trabajo/descanso en este ejercicio</string>
+    <string name="tabata_rounds_label">Rondas</string>
+    <string name="tabata_summary_compact">Tábata · %1$d× %2$ds/%3$ds</string>
+    <string name="tabata_summary_blocks">%1$d× Tábata · %2$d× %3$ds/%4$ds</string>
+    <string name="tabata_workout_toggle_on">Activar modo Tábata</string>
+    <string name="tabata_workout_toggle_off">Volver a series normales</string>
+    <string name="tabata_workout_auto_logged">Tábata completado · serie registrada</string>
+    <string name="tabata_edit_hint">Pulsa cualquier valor para introducirlo manualmente</string>
 
     <!-- Plurals -->
     <plurals name="plural_exercises">
@@ -367,10 +384,15 @@
     <string name="settings_section_alerts">Alertas</string>
     <string name="settings_timer_sound_title">Sonido del temporizador</string>
     <string name="settings_timer_sound_sub">Reproduce avisos sonoros al pre-aviso y fin del descanso</string>
+    <string name="settings_sound_test_btn">Probar sonido</string>
     <string name="settings_vibration_title">Vibración</string>
     <string name="settings_vibration_sub">Vibra al completar series y terminar descansos</string>
-    <string name="settings_bg_notif_title">Notificación en segundo plano</string>
-    <string name="settings_bg_notif_sub">Mantiene visible la cuenta atrás al salir de la app</string>
+    <string name="settings_bg_notif_title">Aviso al terminar el descanso</string>
+    <string name="settings_bg_notif_sub">Muestra una notificación cuando acaba el descanso en segundo plano</string>
+    <string name="settings_rest_notif_lockscreen_title">Cuenta atrás en barra y pantalla bloqueada</string>
+    <string name="settings_rest_notif_lockscreen_sub">Muestra el descanso restante en tiempo real en notificaciones y bloqueo</string>
+    <string name="settings_notif_permission_denied">El permiso de notificaciones está desactivado en el sistema</string>
+    <string name="settings_notif_open_settings">Ajustes</string>
     <string name="settings_section_timers_handsfree">Temporizadores y manos libres</string>
     <string name="settings_prep_countdown">Cuenta atrás de preparación</string>
     <string name="settings_interval_beep_title">Aviso periódico</string>
@@ -470,7 +492,8 @@
     <string name="ex_detail_defaults">Valores por defecto</string>
     <string name="ex_detail_none_configured">Sin configurar</string>
     <string name="ex_detail_per_side_mult">Peso por lado (2×)</string>
-    <string name="ex_detail_per_side">Peso por lado</string>
+    <string name="ex_detail_per_side">Peso por lado (×2)</string>
+    <string name="ex_detail_per_limb">Por extremidad (unilateral)</string>
     <string name="ex_detail_total_weight">Peso total</string>
     <string name="ex_detail_bar_added"> · +%1$s barra</string>
     <string name="ex_detail_bar_included"> · Incluye barra de %1$s</string>
@@ -502,8 +525,15 @@
     <string name="ex_edit_advanced">Opciones avanzadas</string>
     <string name="ex_edit_advanced_sub">Peso de barra, unilateral, RIR, objetivos por serie, alternativas, notas y fotos</string>
     <string name="ex_edit_unilateral_title">Ejercicio unilateral</string>
-    <string name="ex_edit_unilateral_sub">Registra izquierda y derecha por separado.</string>
-    <string name="ex_edit_weight_mode_label">Modo de conteo de peso</string>
+    <string name="ex_edit_unilateral_sub">Se realiza un brazo o pierna cada vez (activa registro I/D y descanso entre lados).</string>
+    <string name="ex_edit_weight_mode_label">Cómo introduces el peso</string>
+    <string name="ex_edit_weight_mode_sub">Independiente de Unilateral: elige si el número que escribes es carga total o por lado/mancuerna.</string>
+    <string name="ex_edit_preview_bilateral_total">Ejemplo: Si pones %1$s se registra %1$s en total.</string>
+    <string name="ex_edit_preview_bilateral_per_side">Ejemplo: Si pones %1$s cuenta como %2$s en total (%1$s × 2).</string>
+    <string name="ex_edit_preview_bilateral_per_side_bar">Ejemplo: Si pones %1$s/lado cuenta como %3$s en total (%1$s × 2 + %2$s barra).</string>
+    <string name="ex_edit_preview_bilateral_plates_only">Ejemplo: Si pones %1$s en discos cuenta como %3$s en total (%1$s + %2$s barra).</string>
+    <string name="ex_edit_preview_unilateral_per_limb">Ejemplo: Si pones %1$s = %1$s por extremidad (%2$s de volumen total al hacer ambos lados).</string>
+    <string name="ex_edit_preview_unilateral_total">Ejemplo: Si pones %1$s se registra %1$s directamente sin duplicar.</string>
     <string name="ex_edit_includes_bar_title">El peso incluye la barra</string>
     <string name="ex_edit_includes_bar_sub">Desactívalo si solo introduces los discos.</string>
     <string name="ex_edit_custom_bar">Peso de barra personalizado (%1$s)</string>
@@ -719,6 +749,38 @@
     <string name="workout_swap_exercise_desc">Cambiar ejercicio</string>
     <string name="workout_meso_target_hint">Sugerencia del bloque: %1$s · %2$s</string>
     <string name="workout_set_weight_header">PESO (%1$s)</string>
+    <string name="workout_set_weight_per_side_header">%1$s / LADO (×2)</string>
+    <string name="workout_set_weight_per_limb_header">%1$s / EXTREM.</string>
+    <string name="workout_set_weight_plates_header">DISCOS %1$s (+BARRA)</string>
+    <string name="workout_effective_total_caption">= %1$s total</string>
+    <string name="workout_effective_total_bar_caption">= %1$s total c/ barra</string>
+    <string name="workout_delete_set_short">Eliminar serie</string>
+    <string name="workout_delete_set_desc">Eliminar la serie actual</string>
+    <string name="workout_set_deleted_msg">Serie %1$d eliminada</string>
+    <string name="workout_delete_completed_set_title">¿Eliminar serie completada?</string>
+    <string name="workout_delete_completed_set_msg">La serie %1$d ya está registrada. ¿Seguro que quieres eliminarla?</string>
+    <string name="set_details_delete_btn">Eliminar serie</string>
+    <string name="rest_panel_edit_time_desc">Editar duración del descanso</string>
+    <string name="rest_panel_custom_title">Descanso personalizado (s)</string>
+    <string name="timers_custom_duration_title">Cuenta atrás personalizada (s)</string>
+    <string name="plate_calc_custom_bar_title">Peso de barra personalizado (%1$s)</string>
+    <string name="tooltip_set_type_warmup">Serie ligera de preparación previa al peso efectivo</string>
+    <string name="tooltip_set_type_working">Serie principal contabilizada en estadísticas y récords</string>
+    <string name="tooltip_set_type_dropset">Baja el peso justo tras llegar al fallo y continúa</string>
+    <string name="tooltip_set_type_failure">Serie llevada hasta no poder completar más repeticiones</string>
+    <string name="tooltip_rpe">Esfuerzo percibido (6 = suave, 10 = esfuerzo máximo)</string>
+    <string name="tooltip_rir">Repeticiones en recámara antes del fallo (0 = al fallo)</string>
+    <string name="tooltip_split_lr">Registra peso o reps distintas para lado izquierdo y derecho</string>
+    <string name="tooltip_weight_step">Pulsa para cambiar el salto de − / +</string>
+    <string name="tooltip_plate_calc">Calcula qué discos cargar a cada lado de la barra</string>
+    <string name="tooltip_set_details">Edita tipo de serie, RPE, RIR, descanso o notas</string>
+    <string name="tooltip_delete_set">Elimina la serie seleccionada actualmente</string>
+    <string name="tooltip_add_set">Añade una nueva serie a este ejercicio</string>
+    <string name="tooltip_rest_bar">Pulsa para expandir; pulsa el reloj para fijar tiempo manual</string>
+    <string name="tooltip_nav_home">Resumen diario, acceso rápido al entreno activo y racha</string>
+    <string name="tooltip_nav_routines">Crea, organiza e inicia tus rutinas de entrenamiento</string>
+    <string name="tooltip_nav_exercises">Consulta y personaliza tu biblioteca de ejercicios</string>
+    <string name="tooltip_nav_progress">Gráficas de fuerza, reparto muscular y medidas corporales</string>
     <string name="workout_set_added_header">LASTRE (%1$s)</string>
     <string name="workout_set_reps_header">REPS</string>
     <string name="workout_set_time_header">TIEMPO (S)</string>
@@ -1656,4 +1718,360 @@
     <string name="legacy_migration_success">Restaurados %1$d ejercicios, %2$d rutinas y %3$d sesiones</string>
     <string name="legacy_migration_no_data_found">No se encontraron datos locales en la versión web anterior</string>
     <string name="legacy_migration_invalid_payload">No se pudo leer la copia de migración</string>
+
+    <!-- Tooltips contextuales ampliados -->
+    <string name="tooltip_close">Cerrar este panel o diálogo</string>
+    <string name="tooltip_nav_coach_clients">Ver tus atletas asignados y gestionar sus planes de entreno</string>
+    <string name="tooltip_nav_coach_invitations">Crear y gestionar enlaces de invitación para clientes</string>
+    <string name="tooltip_home_assistant">Abrir el entrenador IA Gemini para resolver dudas o gestionar rutinas</string>
+    <string name="tooltip_home_timers">Abrir temporizadores independientes de Cronómetro, Cuenta atrás y Tabata</string>
+    <string name="tooltip_home_coach_portal">Cambiar al modo Entrenador para gestionar tus clientes</string>
+    <string name="tooltip_home_continue_workout">Volver directamente a tu entrenamiento en curso</string>
+    <string name="tooltip_home_start_routine">Empezar esta rutina de entrenamiento ahora mismo</string>
+    <string name="tooltip_home_start_free">Empezar un entreno libre vacío e ir añadiendo ejercicios sobre la marcha</string>
+    <string name="tooltip_home_start_meso_today">Iniciar el entrenamiento programado para hoy en tu mesociclo</string>
+    <string name="tooltip_rest_pill_active">Cuenta atrás de descanso en curso; pulsa la tarjeta para volver al entreno</string>
+
+    <string name="tooltip_workout_finish">Finalizar y revisar este entreno antes de guardarlo en el historial</string>
+    <string name="tooltip_workout_complete_set">Marcar la serie actual como completada e iniciar descanso automático</string>
+    <string name="tooltip_workout_uncomplete_set">Desmarcar esta serie como completada para seguir editándola</string>
+    <string name="tooltip_workout_next_exercise">Avanzar al siguiente ejercicio de la sesión</string>
+    <string name="tooltip_workout_prev_exercise">Volver al ejercicio anterior de la sesión</string>
+    <string name="tooltip_workout_add_exercise">Añadir otro ejercicio a este entrenamiento en curso</string>
+    <string name="tooltip_workout_set_timer">Iniciar o detener el cronómetro de esta serie y copiar los segundos</string>
+    <string name="tooltip_workout_tabata_start">Iniciar intervalos Tabata guiados (rondas de Trabajo y Descanso)</string>
+    <string name="tooltip_workout_tabata_pause">Pausar la cuenta atrás del intervalo Tabata</string>
+    <string name="tooltip_workout_tabata_resume">Reanudar la cuenta atrás Tabata pausada</string>
+    <string name="tooltip_workout_tabata_skip">Saltar inmediatamente a la siguiente fase Tabata</string>
+    <string name="tooltip_workout_tabata_reset">Reiniciar los intervalos Tabata a la ronda 1</string>
+    <string name="tooltip_workout_open_details">Abrir la ficha completa del ejercicio con técnica, fotos y récords</string>
+    <string name="tooltip_warmup_start_lifting">Terminar el calentamiento y pasar a registrar las series principales</string>
+    <string name="tooltip_warmup_skip">Saltar el calentamiento e ir directo al primer ejercicio</string>
+    <string name="tooltip_handsfree_pause">Pausar o reanudar el conteo automático de repeticiones e indicaciones</string>
+    <string name="tooltip_handsfree_skip">Saltar a la siguiente fase o periodo de descanso</string>
+    <string name="tooltip_handsfree_return">Salir del modo Manos Libres y volver a la vista normal del entreno</string>
+    <string name="tooltip_summary_save">Guardar este entrenamiento terminado en tu historial</string>
+    <string name="tooltip_summary_share">Compartir una tarjeta con el resumen visual de este entreno</string>
+    <string name="tooltip_plate_bar_preset">Elegir este peso estándar de barra para calcular discos por lado</string>
+    <string name="tooltip_plate_bar_custom">Introducir manualmente el peso de cualquier barra o soporte</string>
+
+    <string name="tooltip_routines_templates">Explorar divisiones predefinidas listas para importar a tus rutinas</string>
+    <string name="tooltip_routines_generator">Generar una rutina automática según objetivo, días y material</string>
+    <string name="tooltip_routines_mesocycles">Gestionar bloques de varias semanas con progresión y descargas</string>
+    <string name="tooltip_routines_import">Pegar un texto o código compartido para añadir esa rutina</string>
+    <string name="tooltip_routines_save">Guardar los cambios realizados en esta rutina</string>
+    <string name="tooltip_routines_start">Empezar a registrar esta rutina ahora mismo</string>
+    <string name="tooltip_routines_start_warmup">Empezar esta rutina pasando antes por el cronómetro de calentamiento</string>
+    <string name="tooltip_routines_move_up">Subir este elemento una posición en la lista</string>
+    <string name="tooltip_routines_move_down">Bajar este elemento una posición en la lista</string>
+    <string name="tooltip_routines_superset">Enlazar o desvincular como superserie con el ejercicio anterior</string>
+    <string name="tooltip_routines_bulk_duplicate">Duplicar todos los elementos seleccionados</string>
+    <string name="tooltip_routines_bulk_archive">Archivar o desarchivar todos los elementos seleccionados</string>
+    <string name="tooltip_routines_bulk_delete">Eliminar los elementos seleccionados (con opción de deshacer)</string>
+    <string name="tooltip_routines_exit_selection">Salir del modo de selección múltiple</string>
+    <string name="tooltip_routines_options">Mostrar opciones como editar, duplicar, programar, archivar o eliminar</string>
+    <string name="tooltip_exercise_save">Guardar datos y objetivos por defecto del ejercicio</string>
+    <string name="tooltip_exercise_add_photo">Adjuntar una foto de referencia desde galería o cámara</string>
+    <string name="tooltip_exercise_remove_photo">Quitar esta foto del ejercicio</string>
+    <string name="tooltip_exercise_view_progress">Ver gráficas de fuerza, récords e historial de este ejercicio</string>
+    <string name="tooltip_exercise_weight_total">Registrar el peso total combinado (barra + discos o ambas manos juntas)</string>
+    <string name="tooltip_exercise_weight_per_side">Registrar el peso de una sola mancuerna o un lado de la barra (se multiplica ×2)</string>
+    <string name="tooltip_meso_create">Crear un nuevo bloque de mesociclo de varias semanas</string>
+    <string name="tooltip_meso_prog_none">Mantener pesos y repeticiones fijos sin subida automática semanal</string>
+    <string name="tooltip_meso_prog_linear">Sumar automáticamente una carga fija (kg/lb) cada semana</string>
+    <string name="tooltip_meso_prog_percent">Aumentar los pesos objetivo por porcentaje cada semana</string>
+    <string name="tooltip_template_apply">Copiar todos los días y ejercicios de este programa a tus rutinas</string>
+
+    <string name="tooltip_timers_tab_stopwatch">Cronómetro ascendente con vueltas y avisos periódicos opcionales</string>
+    <string name="tooltip_timers_tab_countdown">Temporizador regresivo con presets editables y duraciones manuales</string>
+    <string name="tooltip_timers_tab_tabata">Temporizador HIIT de trabajo/descanso con rondas y avisos de voz</string>
+    <string name="tooltip_timers_start">Iniciar el temporizador</string>
+    <string name="tooltip_timers_pause">Pausar el temporizador en marcha</string>
+    <string name="tooltip_timers_resume">Reanudar el temporizador pausado</string>
+    <string name="tooltip_timers_reset">Reiniciar el temporizador al valor inicial</string>
+    <string name="tooltip_timers_lap">Registrar el tiempo parcial actual como vuelta</string>
+    <string name="tooltip_timers_skip">Saltar inmediatamente a la siguiente fase</string>
+    <string name="tooltip_timers_edit_presets">Añadir o quitar botones rápidos de cuenta atrás</string>
+    <string name="tooltip_timers_add_preset">Añadir esta duración personalizada como chip rápido</string>
+    <string name="tooltip_timers_save_presets">Guardar los presets rápidos de cuenta atrás</string>
+
+    <string name="tooltip_progress_tab_history">Consultar, editar, comparar y filtrar por calendario entrenos completados</string>
+    <string name="tooltip_progress_tab_analytics">Ver curvas de fuerza, volumen, récords e implicación muscular</string>
+    <string name="tooltip_progress_tab_body">Registrar y seguir evolución de peso corporal y medidas</string>
+    <string name="tooltip_progress_log_bw">Registrar un nuevo pesaje corporal</string>
+    <string name="tooltip_progress_log_meas">Registrar medidas corporales (pecho, cintura, brazos, piernas)</string>
+    <string name="tooltip_progress_share_image">Exportar una imagen resumen de progreso para compartir</string>
+    <string name="tooltip_progress_share_pdf">Generar un informe detallado en PDF con tus ejercicios</string>
+    <string name="tooltip_history_compare">Comparar series, volumen y duración lado a lado con otra sesión</string>
+    <string name="tooltip_history_log_past">Registrar manualmente un entrenamiento realizado anteriormente</string>
+    <string name="tooltip_session_repeat">Empezar un entrenamiento nuevo copiando los ejercicios de esta sesión</string>
+    <string name="tooltip_session_edit_info">Editar la fecha, el título o las notas de este entreno completado</string>
+    <string name="tooltip_log_past_save">Guardar este entreno manual en tu historial</string>
+
+    <string name="tooltip_settings_test_sound">Reproducir un tono y voz de prueba con el volumen actual</string>
+    <string name="tooltip_settings_export">Guardar todos tus ejercicios, rutinas, historial y fotos en una copia</string>
+    <string name="tooltip_settings_import">Restaurar desde una copia nativa o archivo JSON de SetCounter PWA</string>
+    <string name="tooltip_settings_auto_backup_now">Crear ahora una copia instantánea local en el dispositivo</string>
+    <string name="tooltip_settings_clean_photos">Borrar archivos de fotos huérfanos que ya no pertenecen a ningún ejercicio</string>
+    <string name="tooltip_settings_open_onboarding">Volver a abrir el asistente guiado para añadir rutinas iniciales</string>
+    <string name="tooltip_settings_reset_all">Borrar permanentemente todos los datos locales de este dispositivo</string>
+    <string name="tooltip_account_sync_now">Subir cambios pendientes y descargar actualizaciones de la nube</string>
+    <string name="tooltip_account_sign_out">Cerrar sesión de la nube en este móvil (tus datos locales se conservan)</string>
+    <string name="tooltip_account_my_trainers">Ver entrenadores vinculados o unirte con un código de invitación</string>
+    <string name="tooltip_password_toggle">Mostrar u ocultar el texto de este campo</string>
+    <string name="tooltip_assistant_new_chat">Abrir una conversación limpia con el asistente IA</string>
+    <string name="tooltip_assistant_history">Ver y retomar conversaciones anteriores con el asistente</string>
+    <string name="tooltip_assistant_delete_chat">Eliminar el historial de la conversación actual</string>
+    <string name="tooltip_assistant_send">Enviar mensaje al asistente de entrenamiento Gemini</string>
+    <string name="tooltip_assistant_stop">Detener la generación de respuesta actual del asistente</string>
+    <string name="tooltip_coach_refresh">Recargar desde la nube los datos más recientes</string>
+    <string name="tooltip_coach_edit_item">Editar este elemento del catálogo del cliente</string>
+    <string name="tooltip_coach_archive_item">Archivar o desarchivar este elemento</string>
+    <string name="tooltip_coach_delete_item">Eliminar este elemento</string>
+    <string name="tooltip_coach_assign">Crear o asignar un elemento nuevo a este cliente</string>
+    <string name="tooltip_coach_create_invite">Generar un enlace o código de invitación para un cliente nuevo</string>
+    <string name="tooltip_coach_join_code">Introducir o pegar un código de invitación de entrenador</string>
+
+    <!-- Tooltips universales para cualquier elemento clicable -->
+    <string name="tooltip_workout_set_pill">Toca para ver o editar la serie %1$d (pendiente)</string>
+    <string name="tooltip_workout_set_pill_done">Toca para revisar o modificar la serie %1$d completada</string>
+    <string name="tooltip_workout_exercise_title">Toca para ver técnica, fotos y opciones de este ejercicio</string>
+    <string name="tooltip_workout_progress_strip">Toca para saltar a otro ejercicio o reordenar la sesión</string>
+    <string name="tooltip_workout_resume_banner">Reanuda el cronómetro del entreno pausado</string>
+    <string name="tooltip_workout_handsfree_banner">Inicia el modo Manos Libres guiado por voz para este ejercicio</string>
+    <string name="tooltip_workout_superset_partner">Cambia directo al compañero de superserie: %1$s</string>
+    <string name="tooltip_workout_entry_notes">Añade o edita notas de este ejercicio para la sesión actual</string>
+    <string name="tooltip_workout_undo_complete">Desmarca esta serie como completada para volver a editarla</string>
+    <string name="tooltip_workout_tabata_work">Toca para establecer manualmente la duración de trabajo (segundos)</string>
+    <string name="tooltip_workout_tabata_rest">Toca para establecer manualmente la duración de descanso (segundos)</string>
+    <string name="tooltip_workout_tabata_rounds">Toca para elegir cuántas rondas Tábata quieres hacer</string>
+    <string name="tooltip_workout_guide_banner">Abre la guía rápida para entender cómo usar series, descansos y controles</string>
+    <string name="tooltip_workout_stepper_minus">Resta un incremento a este valor</string>
+    <string name="tooltip_workout_stepper_plus">Suma un incremento a este valor</string>
+    <string name="tooltip_workout_actions_exercises">Ver y reordenar la lista completa de ejercicios del entreno</string>
+    <string name="tooltip_workout_actions_pause">Pausar o reanudar el cronómetro general de la sesión</string>
+    <string name="tooltip_workout_actions_rest">Iniciar un temporizador de descanso manual ahora mismo</string>
+    <string name="tooltip_workout_actions_notes">Escribir o editar las notas generales de este entrenamiento</string>
+    <string name="tooltip_workout_actions_swap">Cambiar el ejercicio actual por otro alternativo solo en esta sesión</string>
+    <string name="tooltip_workout_actions_tabata">Activar o desactivar el modo de intervalos Tabata en este ejercicio</string>
+    <string name="tooltip_workout_actions_ex_notes">Escribir o editar notas específicas de este ejercicio</string>
+    <string name="tooltip_workout_actions_warmup">Abrir el temporizador guiado de calentamiento</string>
+    <string name="tooltip_workout_actions_discard">Descartar y cancelar este entreno en curso sin guardarlo</string>
+    <string name="tooltip_workout_exercise_row">Toca para ir directamente a este ejercicio</string>
+    <string name="tooltip_workout_photo_zoom">Toca para ampliar esta imagen a pantalla completa</string>
+    <string name="tooltip_workout_summary_expand">Toca para mostrar u ocultar las series registradas de este ejercicio</string>
+    <string name="tooltip_handsfree_prev_set">Retroceder a la serie anterior en modo Manos Libres</string>
+    <string name="tooltip_handsfree_next_set">Avanzar a la siguiente serie en modo Manos Libres</string>
+
+    <string name="tooltip_home_hero_routine">Toca para revisar ejercicios y objetivos de esta rutina antes de empezar</string>
+    <string name="tooltip_home_active_meso">Abre el calendario semanal y progresión de tu mesociclo activo</string>
+    <string name="tooltip_home_last_workout">Toca para revisar series, volumen y récords de tu último entreno</string>
+    <string name="tooltip_home_quick_routine">Toca para ver la rutina o pulsa Play para empezarla al momento</string>
+    <string name="tooltip_home_running_timer">Tienes un temporizador activo en segundo plano; toca para abrirlo</string>
+    <string name="tooltip_home_onboarding">Abre el asistente inicial para añadir ejercicios y rutinas base</string>
+    <string name="tooltip_routine_row">Toca para ver ejercicios, días programados y estadísticas de esta rutina</string>
+    <string name="tooltip_routine_prescription_row">Toca para editar series, repeticiones, peso, descanso o modo Tábata</string>
+    <string name="tooltip_routine_day_pill">Activa o desactiva este día de la semana para entrenar</string>
+    <string name="tooltip_exercise_row">Toca para ver técnica, fotos, récords y rutinas donde aparece</string>
+    <string name="tooltip_exercise_picker_row">Toca para seleccionar o añadir este ejercicio</string>
+    <string name="tooltip_exercise_alt_chip">Toca para quitar este ejercicio alternativo</string>
+    <string name="tooltip_muscle_group_header">Toca para desplegar o contraer los subgrupos musculares</string>
+    <string name="tooltip_template_card">Toca para previsualizar días y ejercicios antes de importarla</string>
+
+    <string name="tooltip_history_session_row">Toca para ver series, volumen y editar este entreno pasado</string>
+    <string name="tooltip_history_calendar_day">Toca para filtrar los entrenamientos realizados en este día</string>
+    <string name="tooltip_history_month_filter">Activa o desactiva el filtro de entrenamientos por este mes</string>
+    <string name="tooltip_session_set_row">Toca para editar o borrar esta serie registrada</string>
+    <string name="tooltip_progress_bw_row">Toca para editar o eliminar este registro de peso corporal</string>
+    <string name="tooltip_progress_meas_row">Toca para editar o ver todas las medidas corporales de esta fecha</string>
+    <string name="tooltip_progress_exercise_row">Toca para ver curvas de 1RM y gráficas de progreso de este ejercicio</string>
+    <string name="tooltip_progress_metric_pill">Cambia la métrica mostrada en la gráfica (1RM, Peso, Reps, Volumen…)</string>
+    <string name="tooltip_meso_row">Abre la planificación semanal, progresión y adherencia de este mesociclo</string>
+    <string name="tooltip_meso_week_override">Toca para personalizar días, carga o descarga de esta semana</string>
+    <string name="tooltip_meso_day_slot">Elige qué rutina (o descanso) corresponde a este día de la semana</string>
+    <string name="tooltip_meso_start_date">Selecciona fecha de inicio de la Semana 1 o déjala sin fecha fija</string>
+    <string name="tooltip_log_past_set_type">Toca para cambiar el tipo de serie (Calentamiento, Efectiva, Dropset, Fallo)</string>
+    <string name="tooltip_log_past_side">Toca para cambiar el lado (Ambos, Izquierdo, Derecho)</string>
+    <string name="tooltip_log_past_date_time">Toca para cambiar la fecha u hora de este entrenamiento</string>
+
+    <string name="tooltip_settings_account_card">Abre tu cuenta en la nube, estado de sincronización y modo entrenador</string>
+    <string name="tooltip_settings_color_swatch">Cambia la paleta de color principal de la aplicación</string>
+    <string name="tooltip_account_change_pw">Actualiza la contraseña de inicio de sesión de tu cuenta</string>
+    <string name="tooltip_account_diagnostics">Muestra u oculta el detalle técnico de sincronización y cursores</string>
+    <string name="tooltip_assistant_suggestion">Toca para enviar esta pregunta de ejemplo al entrenador IA</string>
+    <string name="tooltip_assistant_conversation_row">Toca para reabrir esta conversación anterior con el asistente IA</string>
+    <string name="tooltip_coach_client_row">Ver rutinas compartidas, entrenos, mesociclos y notas de este atleta</string>
+    <string name="tooltip_coach_add_set_inline">Toca para alternar el número de series por defecto (1–8)</string>
+
+    <!-- Extended Exercise Modalities & Station Circuits -->
+    <string name="exercise_kind_assisted_reps">Repeticiones asistidas</string>
+    <string name="exercise_kind_assisted_reps_short">Asistido</string>
+    <string name="exercise_kind_assisted_reps_desc">Dominadas/fondos con máquina o banda: menos peso de asistencia implica más carga efectiva (hacia 0 kg).</string>
+    <string name="exercise_kind_tabata">Tábata / HIIT</string>
+    <string name="exercise_kind_tabata_short">Tábata</string>
+    <string name="exercise_kind_tabata_desc">Intervalos cronometrados de trabajo y descanso por ronda (ej. 20s / 10s × 8).</string>
+    <string name="exercise_kind_emom">EMOM</string>
+    <string name="exercise_kind_emom_short">EMOM</string>
+    <string name="exercise_kind_emom_desc">Objetivo de reps dentro de cada intervalo fijo (ej. cada 60s); el tiempo sobrante es descanso.</string>
+    <string name="exercise_kind_amrap">AMRAP</string>
+    <string name="exercise_kind_amrap_short">AMRAP</string>
+    <string name="exercise_kind_amrap_desc">Cuenta atrás única con botón +1 ronda y conteo total al finalizar.</string>
+    <string name="exercise_kind_hold">Isométrico (Hold)</string>
+    <string name="exercise_kind_hold_short">Hold</string>
+    <string name="exercise_kind_hold_desc">Cuenta atrás isométrica con tolerancia de preparación y avisos de inicio y fin.</string>
+    <string name="exercise_kind_rest_pause">Rest-Pause / Myo-Reps</string>
+    <string name="exercise_kind_rest_pause_short">Rest-Pause</string>
+    <string name="exercise_kind_rest_pause_desc">Serie activadora seguida de minidescansos fijos cortos y mini-series hasta bajar del umbral.</string>
+    <string name="exercise_kind_tempo">Tempo guiado</string>
+    <string name="exercise_kind_tempo_short">Tempo</string>
+    <string name="exercise_kind_tempo_desc">Metrónomo de audio/voz por repetición (excéntrica-pausa-concéntrica-arriba).</string>
+
+    <string name="modality_more_chip">Más…</string>
+    <string name="tooltip_modality_more">Ver los 14 tipos de ejercicio y modalidades de entrenamiento</string>
+    <string name="modality_picker_title">Modalidad del ejercicio</string>
+    <string name="modality_picker_subtitle">Elige cómo se miden y guían las series, el tiempo o la cadencia</string>
+    <string name="modality_group_classic">Clásicos y carga</string>
+    <string name="modality_group_conditioning">Intervalos y metabólicos</string>
+    <string name="modality_group_technique">Control e intensidad</string>
+
+    <string name="modality_config_section">Configuración de modalidad</string>
+    <string name="modality_assisted_hint">Introduce la asistencia (%1$s). Progresar reduce la asistencia hacia 0 %1$s antes de pasar a lastre.</string>
+    <string name="modality_assistance_label">Asistencia (%1$s)</string>
+    <string name="modality_assistance_short">Asist.</string>
+    <string name="modality_effective_load_preview">Carga efectiva: ~%1$s</string>
+
+    <string name="modality_emom_interval_s">Intervalo (s)</string>
+    <string name="modality_emom_rounds">Minutos / rondas</string>
+    <string name="modality_emom_target_reps">Reps por intervalo</string>
+    <string name="modality_emom_preset_10m">10×60s</string>
+    <string name="modality_emom_preset_12m">12×60s</string>
+    <string name="modality_emom_preset_e90s">8×90s</string>
+    <string name="modality_emom_summary">%1$d×%2$ds · %3$d reps</string>
+
+    <string name="modality_amrap_duration_min">Duración (min)</string>
+    <string name="modality_amrap_preset_8">8 min</string>
+    <string name="modality_amrap_preset_10">10 min</string>
+    <string name="modality_amrap_preset_12">12 min</string>
+    <string name="modality_amrap_summary">AMRAP %1$d min</string>
+
+    <string name="modality_hold_target_s">Objetivo aguante (s)</string>
+    <string name="modality_hold_prep_s">Tolerancia preparación (s)</string>
+    <string name="modality_hold_preset_30">Hold 30s</string>
+    <string name="modality_hold_preset_45">Hold 45s</string>
+    <string name="modality_hold_preset_60">Hold 60s</string>
+    <string name="modality_hold_summary">Hold %1$ds</string>
+
+    <string name="modality_rp_mini_rest_s">Minidescanso (s)</string>
+    <string name="modality_rp_mini_sets">Máx. mini-series</string>
+    <string name="modality_rp_threshold">Parar si &lt; reps</string>
+    <string name="modality_rp_preset_15s">15s × 4</string>
+    <string name="modality_rp_preset_20s">20s × 3</string>
+    <string name="modality_rp_summary">Rest-Pause %1$ds</string>
+
+    <string name="modality_tempo_eccentric">Bajada (s)</string>
+    <string name="modality_tempo_bottom">Pausa abajo (s)</string>
+    <string name="modality_tempo_concentric">Subida (s)</string>
+    <string name="modality_tempo_top">Arriba (s)</string>
+    <string name="modality_tempo_preset_3110">3-1-1-0</string>
+    <string name="modality_tempo_preset_4010">4-0-1-0</string>
+    <string name="modality_tempo_preset_2120">2-1-2-0</string>
+    <string name="modality_tempo_summary">Tempo %1$s</string>
+
+    <string name="circuit_btn_label">Circuito</string>
+    <string name="circuit_config_title">Circuito por estaciones</string>
+    <string name="circuit_config_subtitle">Rotación automática entre 2 o más ejercicios con tiempo de transición</string>
+    <string name="circuit_stations_select">Elige las estaciones (%1$d selecc.)</string>
+    <string name="circuit_transition_s">Transición entre estaciones (s)</string>
+    <string name="circuit_round_rest_s">Descanso tras vuelta completa (s)</string>
+    <string name="circuit_station_timed_toggle">Estaciones cronometradas</string>
+    <string name="circuit_station_work_s">Trabajo por estación (s)</string>
+    <string name="circuit_apply_btn">Aplicar circuito</string>
+    <string name="circuit_clear_btn">Quitar circuito</string>
+    <string name="circuit_badge_label">Estación %1$d/%2$d</string>
+    <string name="circuit_next_station">Siguiente: %1$s</string>
+    <string name="circuit_summary_label">Circuito</string>
+
+    <string name="workout_change_modality_menu">Cambiar modalidad</string>
+    <string name="workout_configure_circuit_menu">Configurar circuito por estaciones</string>
+
+    <!-- Active Modality Runners -->
+    <string name="runner_emom_idle">EMOM · %1$d × %2$ds · Obj. %3$d reps</string>
+    <string name="runner_emom_start">Iniciar EMOM</string>
+    <string name="runner_emom_round_active">Minuto %1$d/%2$d · Haz %3$d reps</string>
+    <string name="runner_emom_round_resting">Minuto %1$d/%2$d · Descanso restante</string>
+    <string name="runner_emom_mark_reps">Intervalo listo</string>
+    <string name="runner_emom_reps_logged">Acumulado: %1$d reps</string>
+    <string name="runner_emom_complete">EMOM completado · %1$d reps totales</string>
+
+    <string name="runner_amrap_idle">AMRAP · %1$d min</string>
+    <string name="runner_amrap_start">Iniciar AMRAP</string>
+    <string name="runner_amrap_running">AMRAP en curso</string>
+    <string name="runner_amrap_rounds_count">%1$d rondas</string>
+    <string name="runner_amrap_plus_round">+1 Ronda</string>
+    <string name="runner_amrap_finish_now">Finalizar y anotar</string>
+    <string name="runner_amrap_complete">AMRAP terminado · %1$d rondas</string>
+
+    <string name="runner_hold_idle">Aguante %1$ds · Prep. %2$ds</string>
+    <string name="runner_hold_start">Iniciar Hold</string>
+    <string name="runner_hold_prep">Colócate (%1$ds)</string>
+    <string name="runner_hold_holding">¡AGUANTA! Obj. %1$ds</string>
+    <string name="runner_hold_stop_log">Soltar (%1$ds)</string>
+    <string name="runner_hold_complete">Hold completado · %1$ds</string>
+
+    <string name="runner_rp_idle">Rest-Pause · Minidescanso %1$ds · Parar &lt; %2$d reps</string>
+    <string name="runner_rp_activation_prompt">1. Anota las reps de la serie activadora e inicia el minidescanso</string>
+    <string name="runner_rp_start_minirest">Activadora lista → Minidescanso (%1$ds)</string>
+    <string name="runner_rp_minirest_running">Minidescanso %1$d/%2$d</string>
+    <string name="runner_rp_log_miniset">Anotar mini-serie</string>
+    <string name="runner_rp_miniset_title">Reps mini-serie %1$d</string>
+    <string name="runner_rp_finish_set">Cerrar Rest-Pause</string>
+    <string name="runner_rp_chain">Serie: %1$s (total %2$d)</string>
+
+    <string name="runner_tempo_idle">Cadencia Tempo %1$s</string>
+    <string name="runner_tempo_start">Iniciar metrónomo Tempo</string>
+    <string name="runner_tempo_eccentric">BAJADA (Excéntrica)</string>
+    <string name="runner_tempo_bottom">PAUSA ABAJO</string>
+    <string name="runner_tempo_concentric">SUBIDA (Concéntrica)</string>
+    <string name="runner_tempo_top">ARRIBA</string>
+    <string name="runner_tempo_rep_counter">Rep %1$d</string>
+    <string name="runner_tempo_stop_log">Parar y anotar</string>
+
+    <!-- Modality UX Redesign -->
+    <string name="workout_block_pill_desc">Bloque %1$d</string>
+    <string name="workout_add_block_chip">+ Añadir bloque</string>
+    <string name="workout_round_pill_desc">Vuelta %1$d</string>
+    <string name="workout_complete_station_cta">Completar estación → %1$s</string>
+    <string name="workout_complete_station_only_cta">Completar estación</string>
+    <string name="workout_mark_done_manual">Marcar hecho sin reloj</string>
+    <string name="workout_add_weight_chip">+ Añadir peso</string>
+    <string name="workout_hide_weight_chip">Ocultar peso</string>
+    <string name="workout_assisted_micro_hint">Menos asistencia = más difícil (hacia 0)</string>
+    <string name="workout_assisted_bodyweight_free">0 — Peso corporal libre</string>
+    <string name="workout_assisted_value_short">%1$s asist.</string>
+    <string name="workout_amrap_rounds_unit">rondas</string>
+    <string name="workout_amrap_minus_round">-1 Ronda</string>
+    <string name="runner_emom_reps_done_cta">Reps hechas — Descansar</string>
+    <string name="runner_emom_edit_rounds">Rondas: %1$d</string>
+    <string name="runner_emom_edit_interval">Cada: %1$ds</string>
+    <string name="runner_emom_edit_reps">Reps: %1$d</string>
+    <string name="runner_amrap_edit_duration">Duración: %1$d min</string>
+    <string name="runner_hold_edit_target">Aguante: %1$ds</string>
+    <string name="runner_hold_edit_prep">Prep: %1$ds</string>
+    <string name="runner_hold_manual_seconds">SEGUNDOS SOSTENIDOS</string>
+    <string name="runner_rp_prompt_above">Anota peso y reps de activación arriba y lanza el mini-descanso</string>
+    <string name="runner_rp_complete_without_cta">Completar sin mini-series</string>
+    <string name="runner_tempo_compact_label">Tempo %1$s</string>
+    <string name="runner_tempo_metronome_btn">Metrónomo</string>
+    <string name="runner_tempo_stop_fill">Parar y poner %1$d reps</string>
+    <string name="ex_edit_blocks_label">Bloques</string>
+    <string name="ex_edit_rest_between_blocks">Descanso entre bloques (s)</string>
+    <string name="circuit_rounds_label">Vueltas del circuito</string>
+    <string name="tooltip_workout_add_block">Añadir otro bloque cronometrado para este ejercicio</string>
+    <string name="workout_block_done_status">Bloque completado</string>
+    <string name="workout_other_runner_banner">%1$s en curso en %2$s · %3$s</string>
+    <string name="workout_other_runner_paused">%1$s en pausa en %2$s</string>
+    <string name="tooltip_workout_other_runner_banner">Toca para ir al ejercicio con el temporizador activo</string>
+    <string name="metric_rounds">Rondas</string>
+    <string name="common_rounds_int">%1$d rondas</string>
+    <string name="notif_modality_paused">En pausa · %1$s restantes</string>
 </resources>

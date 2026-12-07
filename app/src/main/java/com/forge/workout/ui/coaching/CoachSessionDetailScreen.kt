@@ -232,6 +232,9 @@ fun CoachSessionDetailScreen(
                                         leftCode = leftCode,
                                         rightCode = rightCode,
                                         repsUnit = repsUnit,
+                                        kind = entryBundle.entry.effectiveKind,
+                                        roundsUnit = stringResource(R.string.workout_amrap_rounds_unit),
+                                        assistSuffix = stringResource(R.string.modality_assistance_short),
                                     )
                                     if (st.rir != null) "$base · RIR ${st.rir}" else base
                                 } else {

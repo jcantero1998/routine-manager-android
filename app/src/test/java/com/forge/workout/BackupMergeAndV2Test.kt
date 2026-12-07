@@ -105,4 +105,16 @@ class BackupMergeAndV2Test {
         assertEquals(listOf(30, 60, 90, 120, 180), decoded.settings.timerPresetsSeconds)
         assertEquals(3, decoded.settings.autoSecondsPerRep)
     }
+
+    @Test
+    fun `payload roundtrips embedded exerciseImages map cleanly`() {
+        val dataUrl = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+        val payload = ForgeBackupPayload(
+            exportedAt = 200_000L,
+            exerciseImages = mapOf("exercise_images/squat.png" to dataUrl),
+        )
+        val encoded = json.encodeToString(payload)
+        val decoded = json.decodeFromString<ForgeBackupPayload>(encoded)
+        assertEquals(payload.exerciseImages, decoded.exerciseImages)
+    }
 }

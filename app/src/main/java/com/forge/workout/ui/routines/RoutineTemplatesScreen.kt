@@ -23,7 +23,6 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
@@ -54,6 +53,7 @@ import com.forge.workout.ui.components.ForgeHairline
 import com.forge.workout.ui.components.ForgePrimaryButton
 import com.forge.workout.ui.components.ForgeSectionLabel
 import com.forge.workout.ui.components.ForgeSurface
+import com.forge.workout.ui.components.ForgeTooltipIconButton
 import com.forge.workout.ui.components.ForgeTopBar
 import com.forge.workout.ui.theme.ForgeThemeTokens
 import kotlinx.coroutines.Dispatchers
@@ -105,6 +105,7 @@ fun RoutineTemplatesScreen(
                     modifier = Modifier.fillMaxWidth(),
                     cornerRadius = 18.dp,
                     contentPadding = PaddingValues(16.dp),
+                    tooltip = stringResource(R.string.tooltip_template_card),
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(
@@ -175,7 +176,10 @@ fun RoutineTemplatesScreen(
                         color = c.inkPrimary,
                         modifier = Modifier.weight(1f),
                     )
-                    IconButton(onClick = { if (!isApplying) previewProgram = null }) {
+                    ForgeTooltipIconButton(
+                        tooltip = stringResource(R.string.common_close),
+                        onClick = { if (!isApplying) previewProgram = null },
+                    ) {
                         Icon(Icons.Default.Close, stringResource(R.string.common_close), tint = c.inkSecondary)
                     }
                 }
@@ -229,6 +233,7 @@ fun RoutineTemplatesScreen(
                     icon = Icons.Default.Check,
                     enabled = !isApplying,
                     loading = isApplying,
+                    tooltip = stringResource(R.string.tooltip_template_apply),
                     onClick = {
                         if (isApplying) return@ForgePrimaryButton
                         isApplying = true

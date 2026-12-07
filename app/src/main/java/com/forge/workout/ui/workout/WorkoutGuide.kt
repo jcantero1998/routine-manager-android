@@ -19,7 +19,6 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
@@ -37,6 +36,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.forge.workout.R
 import com.forge.workout.ui.components.ForgeAccentButton
+import com.forge.workout.ui.components.ForgeTooltipBox
+import com.forge.workout.ui.components.ForgeTooltipIconButton
 import com.forge.workout.ui.theme.ForgeThemeTokens
 
 /**
@@ -50,44 +51,52 @@ fun WorkoutTipCard(
     modifier: Modifier = Modifier,
 ) {
     val c = ForgeThemeTokens.colors
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(c.surfaceSubtle)
-            .clickable(role = Role.Button, onClick = onOpenGuide)
-            .padding(start = 14.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    ForgeTooltipBox(
+        tooltip = stringResource(R.string.tooltip_workout_guide_banner),
+        modifier = modifier.fillMaxWidth(),
     ) {
-        Icon(
-            imageVector = Icons.Default.Lightbulb,
-            contentDescription = null,
-            tint = c.accent,
-            modifier = Modifier.size(18.dp),
-        )
-        Spacer(Modifier.width(10.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = stringResource(R.string.workout_tip_banner),
-                style = MaterialTheme.typography.bodySmall,
-                color = c.inkPrimary,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = "${stringResource(R.string.workout_tip_more)} →",
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = c.accent,
-            )
-        }
-        IconButton(onClick = onDismiss) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(c.surfaceSubtle)
+                .clickable(role = Role.Button, onClick = onOpenGuide)
+                .padding(start = 14.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Icon(
-                imageVector = Icons.Default.Close,
-                contentDescription = stringResource(R.string.common_close),
-                tint = c.inkSecondary,
+                imageVector = Icons.Default.Lightbulb,
+                contentDescription = null,
+                tint = c.accent,
                 modifier = Modifier.size(18.dp),
             )
+            Spacer(Modifier.width(10.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.workout_tip_banner),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = c.inkPrimary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = "${stringResource(R.string.workout_tip_more)} →",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = c.accent,
+                )
+            }
+            ForgeTooltipIconButton(
+                tooltip = stringResource(R.string.common_close),
+                onClick = onDismiss,
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Close,
+                    contentDescription = stringResource(R.string.common_close),
+                    tint = c.inkSecondary,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
         }
     }
 }

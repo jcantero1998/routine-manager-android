@@ -72,12 +72,11 @@ class ExerciseDetailViewModel(
         }.map { it.routine }
 
         val latestBw = bwList.firstOrNull()?.weightKg
-        val bwActive = settings.showEffectiveWeight &&
-            settings.includeBodyweightInE1rm &&
-            (latestBw ?: 0.0) > 0.0
+        val bwActive = StatsEngine.isBodyweightContributionActive(exercise.kind, settings, latestBw)
         val metric = StatsEngine.defaultBestMetric(exercise.kind, bwActive)
+        val lowerIsBetter = StatsEngine.isLowerBetter(exercise.kind, metric, bwActive)
         val norm = StatsEngine.normalizationForExercise(exercise, settings, latestBw)
-        val best = StatsEngine.bestRecord(sessions, exerciseId, metric, norm = norm)
+        val best = StatsEngine.bestRecord(sessions, exerciseId, metric, norm = norm, lowerIsBetter = lowerIsBetter)
         val count = sessions.count { s -> s.entries.any { it.entry.exerciseId == exerciseId } }
 
         ExerciseDetailUiState(

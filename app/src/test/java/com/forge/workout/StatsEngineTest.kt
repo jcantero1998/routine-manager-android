@@ -582,4 +582,166 @@ class StatsEngineTest {
         assertTrue(MuscleGroup.SIDE_DELTS.matchesFilter(MuscleGroup.SIDE_DELTS))
         assertFalse(MuscleGroup.SIDE_DELTS.matchesFilter(MuscleGroup.BACK))
     }
+
+    @Test
+    fun `assistedReps invert load with lowerIsBetter PR and effective weight calculation`() {
+        val assistedPullup = Exercise(
+            id = "ex-assist",
+            name = "Assisted Pull-Up",
+            kind = ExerciseKind.ASSISTED_REPS,
+            muscleGroups = listOf(MuscleGroup.BACK),
+        )
+        val settings = AppSettings(showEffectiveWeight = true)
+        val bwKg = 80.0
+
+        val s1Set = LoggedSet("sa1", "ea1", 0, weightKg = 30.0, reps = 10, completedAt = 1_100L)
+        val s2BetterSet = LoggedSet("sa2", "ea2", 0, weightKg = 20.0, reps = 10, completedAt = 2_100L)
+        val s3WorseSet = LoggedSet("sa3", "ea3", 0, weightKg = 35.0, reps = 10, completedAt = 3_100L)
+
+        val ses1 = WorkoutSessionWithDetails(
+            session = WorkoutSession("sa-1", null, "Pull", SessionStatus.COMPLETED, 1_000L, 1_500L),
+            entries = listOf(
+                SessionEntryWithSets(
+                    SessionEntry("ea1", "sa-1", assistedPullup.id, 0, assistedPullup.name, assistedPullup.kind),
+                    listOf(s1Set),
+                ),
+            ),
+        )
+        val ses2 = WorkoutSessionWithDetails(
+            session = WorkoutSession("sa-2", null, "Pull", SessionStatus.COMPLETED, 2_000L, 2_500L),
+            entries = listOf(
+                SessionEntryWithSets(
+                    SessionEntry("ea2", "sa-2", assistedPullup.id, 0, assistedPullup.name, assistedPullup.kind),
+                    listOf(s2BetterSet),
+                ),
+            ),
+        )
+
+        val assistNorm = com.forge.workout.domain.stats.WeightNormalization(
+            isAssisted = true,
+            bodyweightKg = bwKg,
+        )
+        // Effective load for 20 kg assistance at 80 kg bodyweight = 60 kg
+        assertEquals(60.0, StatsEngine.inputWeightForCalc(s2BetterSet, assistNorm)!!, 0.001)
+        assertEquals(50.0, StatsEngine.inputWeightForCalc(s1Set, assistNorm)!!, 0.001)
+
+        // Raw score (bwContributionActive = false): lower assistance is PR!
+        assertTrue(
+            StatsEngine.isPotentialPR(
+                candidateSet = s2BetterSet,
+                previousCompletedSessions = listOf(ses1),
+                exerciseId = assistedPullup.id,
+                kind = ExerciseKind.ASSISTED_REPS,
+                bodyweightContributionActive = false,
+            ),
+        )
+        assertFalse(
+            StatsEngine.isPotentialPR(
+                candidateSet = s3WorseSet,
+                previousCompletedSessions = listOf(ses1, ses2),
+                exerciseId = assistedPullup.id,
+                kind = ExerciseKind.ASSISTED_REPS,
+                bodyweightContributionActive = false,
+            ),
+        )
+
+        // With bodyweight active (80 - assist): 60kg effective beats 50kg effective even when higher = better
+        assertTrue(
+            StatsEngine.isPotentialPR(
+                candidateSet = s2BetterSet,
+                previousCompletedSessions = listOf(ses1),
+                exerciseId = assistedPullup.id,
+                kind = ExerciseKind.ASSISTED_REPS,
+                bodyweightContributionActive = true,
+                norm = assistNorm,
+            ),
+        )
+        val bestRaw = StatsEngine.bestRecord(
+            sessions = listOf(ses1, ses2),
+            exerciseId = assistedPullup.id,
+            metric = BestMetric.WEIGHT,
+            lowerIsBetter = true,
+        )!!
+        assertEquals(20.0, bestRaw.value, 0.001)
+        assertTrue(
+            StatsEngine.isBodyweightContributionActive(
+                kind = ExerciseKind.ASSISTED_REPS,
+                settings = settings,
+                latestBodyweightKg = bwKg,
+            ),
+        )
+    }
+
+    @Test
+    fun `assisted without bodyweight and AMRAP do not inflate tonnage volume`() {
+        val assistSet = LoggedSet("s1", "ea", 0, weightKg = 25.0, reps = 10, completedAt = 1_000L)
+        val assistEntry = SessionEntryWithSets(
+            entry = SessionEntry("ea", "sa", "ex-ass", 0, "Assisted Dips", ExerciseKind.ASSISTED_REPS),
+            sets = listOf(assistSet),
+        )
+        // Without bodyweight, machine assistance must NOT count as lifted tonnage
+        assertEquals(0.0, StatsEngine.volumeOfEntry(assistEntry, norm = null), 0.001)
+        assertEquals(
+            0.0,
+            StatsEngine.volumeOfEntry(assistEntry, norm = WeightNormalization(isAssisted = true, bodyweightKg = null)),
+            0.001,
+        )
+        // With bodyweight (80 - 25 = 55kg * 10 = 550kg), effective tonnage counts normally
+        assertEquals(
+            550.0,
+            StatsEngine.volumeOfEntry(assistEntry, norm = WeightNormalization(isAssisted = true, bodyweightKg = 80.0)),
+            0.001,
+        )
+
+        // AMRAP reps field stores rounds, not individual reps -> must not multiply weight * rounds as tonnage
+        val amrapSet = LoggedSet("s2", "em", 0, weightKg = 20.0, reps = 8, timeSeconds = 600, completedAt = 2_000L)
+        val amrapEntry = SessionEntryWithSets(
+            entry = SessionEntry("em", "sa", "ex-amrap", 1, "Kettlebell AMRAP", ExerciseKind.AMRAP),
+            sets = listOf(amrapSet),
+        )
+        assertEquals(0.0, StatsEngine.volumeOfEntry(amrapEntry, norm = null), 0.001)
+    }
+
+    @Test
+    fun `TABATA suppresses PR badges and AMRAP compares PRs within matching duration`() {
+        val tabataSet = LoggedSet("t1", "et", 0, timeSeconds = 160, completedAt = 1_000L)
+        assertFalse(
+            StatsEngine.isPotentialPR(
+                candidateSet = tabataSet,
+                previousCompletedSessions = emptyList(),
+                exerciseId = "ex-tab",
+                kind = ExerciseKind.TABATA,
+            ),
+        )
+
+        val amrap12MinSession = WorkoutSessionWithDetails(
+            session = WorkoutSession(id = "s-12m", status = SessionStatus.COMPLETED, startedAt = 1_000L, endedAt = 2_000L),
+            entries = listOf(
+                SessionEntryWithSets(
+                    entry = SessionEntry("e-12m", "s-12m", "ex-amrap", 0, "AMRAP", ExerciseKind.AMRAP),
+                    sets = listOf(LoggedSet("a1", "e-12m", 0, reps = 12, timeSeconds = 720, completedAt = 1_500L)),
+                ),
+            ),
+        )
+        // 8-min AMRAP with 9 rounds is a PR for 8-min duration even though 12-min had 12 rounds
+        val amrap8MinCandidate = LoggedSet("a2", "e-8m", 0, reps = 9, timeSeconds = 480, completedAt = 3_000L)
+        assertTrue(
+            StatsEngine.isPotentialPR(
+                candidateSet = amrap8MinCandidate,
+                previousCompletedSessions = listOf(amrap12MinSession),
+                exerciseId = "ex-amrap",
+                kind = ExerciseKind.AMRAP,
+            ),
+        )
+        // 12-min AMRAP with 10 rounds is NOT a PR vs previous 12-min AMRAP with 12 rounds
+        val amrap12MinWorse = LoggedSet("a3", "e-12m-2", 0, reps = 10, timeSeconds = 720, completedAt = 4_000L)
+        assertFalse(
+            StatsEngine.isPotentialPR(
+                candidateSet = amrap12MinWorse,
+                previousCompletedSessions = listOf(amrap12MinSession),
+                exerciseId = "ex-amrap",
+                kind = ExerciseKind.AMRAP,
+            ),
+        )
+    }
 }

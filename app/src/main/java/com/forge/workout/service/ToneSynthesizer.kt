@@ -77,10 +77,10 @@ object ToneSynthesizer {
         listOf(
             SynthNote(
                 startMs = 0,
-                durationMs = 68,
+                durationMs = 95,
                 frequencyHz = 587.33,
-                peakGain = 0.44,
-                decayRate = 38.0,
+                peakGain = 0.72,
+                decayRate = 22.0,
             ),
         ),
     )
@@ -90,17 +90,17 @@ object ToneSynthesizer {
         listOf(
             SynthNote(
                 startMs = 0,
-                durationMs = 115,
+                durationMs = 135,
                 frequencyHz = 523.25,
-                peakGain = 0.44,
-                decayRate = 18.0,
+                peakGain = 0.78,
+                decayRate = 16.0,
             ),
             SynthNote(
-                startMs = 95,
-                durationMs = 155,
+                startMs = 100,
+                durationMs = 180,
                 frequencyHz = 659.25,
-                peakGain = 0.50,
-                decayRate = 15.0,
+                peakGain = 0.78,
+                decayRate = 13.5,
             ),
         ),
     )
@@ -110,24 +110,24 @@ object ToneSynthesizer {
         listOf(
             SynthNote(
                 startMs = 0,
-                durationMs = 160,
-                frequencyHz = 523.25,
-                peakGain = 0.44,
-                decayRate = 13.0,
-            ),
-            SynthNote(
-                startMs = 90,
                 durationMs = 180,
-                frequencyHz = 659.25,
-                peakGain = 0.48,
+                frequencyHz = 523.25,
+                peakGain = 0.85,
                 decayRate = 12.0,
             ),
             SynthNote(
-                startMs = 180,
-                durationMs = 280,
+                startMs = 95,
+                durationMs = 200,
+                frequencyHz = 659.25,
+                peakGain = 0.85,
+                decayRate = 11.0,
+            ),
+            SynthNote(
+                startMs = 190,
+                durationMs = 310,
                 frequencyHz = 783.99,
-                peakGain = 0.56,
-                decayRate = 9.5,
+                peakGain = 0.85,
+                decayRate = 8.5,
             ),
         ),
     )

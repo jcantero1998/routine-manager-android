@@ -96,14 +96,20 @@ fun MyTrainersScreen(
                 title = stringResource(R.string.my_trainers_title),
                 onBack = onBack,
                 actions = {
-                    IconButton(onClick = { showJoinDialog = true }) {
+                    com.forge.workout.ui.components.ForgeTooltipIconButton(
+                        tooltip = stringResource(R.string.tooltip_coach_join_code),
+                        onClick = { showJoinDialog = true },
+                    ) {
                         Icon(
                             imageVector = Icons.Outlined.PersonAdd,
                             contentDescription = stringResource(R.string.my_trainers_join_cta),
                             tint = c.inkPrimary,
                         )
                     }
-                    IconButton(onClick = { vm.refresh() }) {
+                    com.forge.workout.ui.components.ForgeTooltipIconButton(
+                        tooltip = stringResource(R.string.tooltip_coach_refresh),
+                        onClick = { vm.refresh() },
+                    ) {
                         Icon(
                             imageVector = Icons.Outlined.Refresh,
                             contentDescription = stringResource(R.string.coaching_refresh),
@@ -380,21 +386,28 @@ private fun JoinTrainerCodeDialog(
             }
         },
         confirmButton = {
-            Button(
-                onClick = { extracted?.let(onSubmit) },
-                enabled = extracted != null,
-                shape = RoundedCornerShape(percent = 50),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = c.inkPrimary,
-                    contentColor = c.canvas,
-                ),
-            ) {
-                Text(stringResource(R.string.invite_accept_cta))
+            val acceptLabel = stringResource(R.string.invite_accept_cta)
+            com.forge.workout.ui.components.ForgeTooltipBox(tooltip = acceptLabel) {
+                Button(
+                    onClick = { extracted?.let(onSubmit) },
+                    enabled = extracted != null,
+                    shape = RoundedCornerShape(percent = 50),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = c.inkPrimary,
+                        contentColor = c.canvas,
+                    ),
+                ) {
+                    Text(acceptLabel)
+                }
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.common_cancel), color = c.inkSecondary)
+            val cancelLabel = stringResource(R.string.common_cancel)
+            com.forge.workout.ui.components.ForgeTooltipTextButton(
+                tooltip = cancelLabel,
+                onClick = onDismiss,
+            ) {
+                Text(cancelLabel, color = c.inkSecondary)
             }
         },
     )

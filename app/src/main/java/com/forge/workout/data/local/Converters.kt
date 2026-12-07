@@ -5,6 +5,7 @@ import com.forge.workout.domain.model.Equipment
 import com.forge.workout.domain.model.ExerciseKind
 import com.forge.workout.domain.model.MesoProgression
 import com.forge.workout.domain.model.MesoWeekOverride
+import com.forge.workout.domain.model.ModalityConfig
 import com.forge.workout.domain.model.MuscleGroup
 import com.forge.workout.domain.model.SessionStatus
 import com.forge.workout.domain.model.SetTarget
@@ -26,6 +27,23 @@ class Converters {
     @TypeConverter
     fun toExerciseKind(value: String): ExerciseKind =
         runCatching { ExerciseKind.valueOf(value) }.getOrDefault(ExerciseKind.WEIGHT_REPS)
+
+    @TypeConverter
+    fun fromNullableExerciseKind(value: ExerciseKind?): String? = value?.name
+
+    @TypeConverter
+    fun toNullableExerciseKind(value: String?): ExerciseKind? =
+        value?.let { raw -> runCatching { ExerciseKind.valueOf(raw) }.getOrNull() }
+
+    @TypeConverter
+    fun fromModalityConfig(value: ModalityConfig?): String? =
+        value?.takeUnless { it.isEmpty() }?.let { json.encodeToString(it) }
+
+    @TypeConverter
+    fun toModalityConfig(value: String?): ModalityConfig? =
+        value?.takeIf { it.isNotBlank() }?.let { raw ->
+            runCatching { json.decodeFromString<ModalityConfig>(raw) }.getOrNull()
+        }
 
     @TypeConverter
     fun fromWeightCountMode(value: WeightCountMode): String = value.name

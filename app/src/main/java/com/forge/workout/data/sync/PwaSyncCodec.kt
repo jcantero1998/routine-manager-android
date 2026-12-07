@@ -14,6 +14,7 @@ import com.forge.workout.domain.model.MesoProgression
 import com.forge.workout.domain.model.MesoProgressionMode
 import com.forge.workout.domain.model.MesoWeekOverride
 import com.forge.workout.domain.model.Mesocycle
+import com.forge.workout.domain.model.ModalityConfig
 import com.forge.workout.domain.model.MuscleGroup
 import com.forge.workout.domain.model.Routine
 import com.forge.workout.domain.model.RoutineExercise
@@ -90,10 +91,21 @@ object PwaSyncCodec {
     // Exercise
     // -------------------------------------------------------------------------
 
-    fun encodeExercise(ex: Exercise, deletedAt: Long? = null): JsonObject = buildJsonObject {
+    fun encodeExercise(
+        ex: Exercise,
+        deletedAt: Long? = null,
+        encodedImages: List<String> = emptyList(),
+        preservedImageIds: List<String> = emptyList(),
+    ): JsonObject = buildJsonObject {
         put("id", ex.id)
         put("name", ex.name)
-        put("kind", ex.kind.toWire())
+        put("kind", ex.kind.toPwaBaseWire())
+        if (ex.kind !in ExerciseKind.pwaClassicKinds) {
+            put("forgeExerciseKind", ex.kind.toWire())
+        }
+        ex.modalityConfig?.takeUnless { it.isEmpty() }?.let { cfg ->
+            put("forgeModalityConfig", json.parseToJsonElement(json.encodeToString(cfg)))
+        }
         put(
             "muscleGroups",
             buildJsonArray {
@@ -125,12 +137,31 @@ object PwaSyncCodec {
         put("weightIncludesBar", ex.weightIncludesBar)
         putNullableNumber("barWeightKg", ex.customBarWeightKg)
         put("notes", ex.notes)
-        put("imageIds", JsonArray(emptyList()))
+        put("imageIds", buildJsonArray { preservedImageIds.forEach { add(JsonPrimitive(it)) } })
+        if (encodedImages.isNotEmpty()) {
+            put("forgeImages", buildJsonArray { encodedImages.forEach { add(JsonPrimitive(it)) } })
+        }
         put("archived", ex.isArchived)
         put("order", 0)
         put("createdAt", ex.createdAt)
         put("updatedAt", ex.updatedAt)
         putNullableLong("deletedAt", deletedAt)
+    }
+
+    fun extractRemoteImages(obj: JsonObject): List<String> {
+        val candidates = mutableListOf<String>()
+        listOf("forgeImages", "imageUrls", "images").forEach { key ->
+            (obj[key] as? JsonArray)?.forEach { item ->
+                val raw = item.strSafe()?.trim().orEmpty()
+                if (raw.startsWith("data:image/", ignoreCase = true) ||
+                    raw.startsWith("http://", ignoreCase = true) ||
+                    raw.startsWith("https://", ignoreCase = true)
+                ) {
+                    candidates += raw
+                }
+            }
+        }
+        return candidates.distinct()
     }
 
     fun decodeExercise(obj: JsonObject, fallbackUpdatedAt: Long = 0L): Exercise? {
@@ -156,10 +187,16 @@ object PwaSyncCodec {
             broadFromWire
         }
 
+        val resolvedKind = obj.str("forgeExerciseKind")?.let { parseKindOrNull(it) }
+            ?: parseKind(obj.str("kind"))
+        val resolvedModalityConfig = obj["forgeModalityConfig"]?.let { el ->
+            runCatching { json.decodeFromString<ModalityConfig>(el.toString()) }.getOrNull()
+        }?.takeUnless { it.isEmpty() }
+
         return Exercise(
             id = id,
             name = name,
-            kind = parseKind(obj.str("kind")),
+            kind = resolvedKind,
             muscleGroups = resolvedMuscles,
             equipment = (obj["equipment"] as? JsonArray)
                 ?.mapNotNull { parseEquipment(it.strSafe()) }
@@ -170,7 +207,9 @@ object PwaSyncCodec {
                 ?.mapNotNull { it.strSafe() }
                 .orEmpty(),
             notes = obj.str("notes") ?: "",
-            imagePaths = emptyList(),
+            imagePaths = extractRemoteImages(obj).filter {
+                it.startsWith("http://", ignoreCase = true) || it.startsWith("https://", ignoreCase = true)
+            },
             defaultSets = obj.int("targetSets"),
             defaultWeightKg = obj.dbl("targetWeightKg"),
             defaultReps = obj.int("targetReps"),
@@ -191,6 +230,7 @@ object PwaSyncCodec {
             isArchived = obj.bool("archived") ?: false,
             createdAt = created,
             updatedAt = updated,
+            modalityConfig = resolvedModalityConfig,
         )
     }
 
@@ -368,6 +408,9 @@ object PwaSyncCodec {
                                 // Non-breaking Forge entry snapshot metadata
                                 put("forgeExerciseNameSnapshot", e.exerciseNameSnapshot)
                                 put("forgeExerciseKindSnapshot", e.exerciseKindSnapshot.toWire())
+                                e.modalityConfig?.takeUnless { it.isEmpty() }?.let { cfg ->
+                                    put("forgeModalityConfig", json.parseToJsonElement(json.encodeToString(cfg)))
+                                }
                                 put("forgeUnilateralSnapshot", e.unilateralSnapshot)
                                 put(
                                     "forgeWeightCountModeSnapshot",
@@ -382,6 +425,9 @@ object PwaSyncCodec {
                                 if (!e.supersetGroup.isNullOrBlank()) {
                                     put("forgeSupersetGroup", e.supersetGroup)
                                 }
+                                putNullableInt("forgeTabataWorkSeconds", e.tabataWorkSeconds)
+                                putNullableInt("forgeTabataRestSeconds", e.tabataRestSeconds)
+                                putNullableInt("forgeTabataRounds", e.tabataRounds)
                             },
                         )
                     }
@@ -501,7 +547,13 @@ object PwaSyncCodec {
                     ?: ex?.defaultRestSeconds,
                 targetSummarySnapshot = eObj.str("forgeTargetSummarySnapshot") ?: "",
                 supersetGroup = eObj.str("forgeSupersetGroup")?.takeIf { it.isNotBlank() },
+                tabataWorkSeconds = eObj.int("forgeTabataWorkSeconds"),
+                tabataRestSeconds = eObj.int("forgeTabataRestSeconds"),
+                tabataRounds = eObj.int("forgeTabataRounds"),
                 notes = eObj.str("notes") ?: "",
+                modalityConfig = eObj["forgeModalityConfig"]?.let { el ->
+                    runCatching { json.decodeFromString<ModalityConfig>(el.toString()) }.getOrNull()
+                }?.takeUnless { it.isEmpty() },
             )
 
             val setsArr = eObj["sets"] as? JsonArray ?: JsonArray(emptyList())
@@ -833,6 +885,23 @@ object PwaSyncCodec {
         else -> null
     }
 
+    private fun ExerciseKind.toPwaBaseWire(): String = when (this) {
+        ExerciseKind.WEIGHT_REPS,
+        ExerciseKind.REST_PAUSE,
+        ExerciseKind.TEMPO -> "weight_reps"
+        ExerciseKind.WEIGHT_TIME -> "weight_time"
+        ExerciseKind.WEIGHT_REPS_TIME_DISTANCE -> "weight_reps_time_distance"
+        ExerciseKind.TIME,
+        ExerciseKind.TABATA,
+        ExerciseKind.EMOM,
+        ExerciseKind.AMRAP,
+        ExerciseKind.ISOMETRIC_HOLD -> "time"
+        ExerciseKind.DISTANCE -> "distance"
+        ExerciseKind.BODYWEIGHT_REPS,
+        ExerciseKind.ASSISTED_REPS -> "bodyweight_reps"
+        ExerciseKind.BODYWEIGHT_TIME -> "bodyweight_time"
+    }
+
     private fun ExerciseKind.toWire(): String = when (this) {
         ExerciseKind.WEIGHT_REPS -> "weight_reps"
         ExerciseKind.WEIGHT_TIME -> "weight_time"
@@ -841,9 +910,16 @@ object PwaSyncCodec {
         ExerciseKind.DISTANCE -> "distance"
         ExerciseKind.BODYWEIGHT_REPS -> "bodyweight_reps"
         ExerciseKind.BODYWEIGHT_TIME -> "bodyweight_time"
+        ExerciseKind.ASSISTED_REPS -> "assisted_reps"
+        ExerciseKind.TABATA -> "tabata"
+        ExerciseKind.EMOM -> "emom"
+        ExerciseKind.AMRAP -> "amrap"
+        ExerciseKind.ISOMETRIC_HOLD -> "isometric_hold"
+        ExerciseKind.REST_PAUSE -> "rest_pause"
+        ExerciseKind.TEMPO -> "tempo"
     }
 
-    private fun parseKind(raw: String?): ExerciseKind = when (raw) {
+    private fun parseKindOrNull(raw: String?): ExerciseKind? = when (raw) {
         "weight_reps" -> ExerciseKind.WEIGHT_REPS
         "weight_time" -> ExerciseKind.WEIGHT_TIME
         "weight_reps_time_distance" -> ExerciseKind.WEIGHT_REPS_TIME_DISTANCE
@@ -851,8 +927,18 @@ object PwaSyncCodec {
         "distance" -> ExerciseKind.DISTANCE
         "bodyweight_reps" -> ExerciseKind.BODYWEIGHT_REPS
         "bodyweight_time" -> ExerciseKind.BODYWEIGHT_TIME
-        else -> ExerciseKind.WEIGHT_REPS
+        "assisted_reps" -> ExerciseKind.ASSISTED_REPS
+        "tabata" -> ExerciseKind.TABATA
+        "emom" -> ExerciseKind.EMOM
+        "amrap" -> ExerciseKind.AMRAP
+        "isometric_hold" -> ExerciseKind.ISOMETRIC_HOLD
+        "rest_pause" -> ExerciseKind.REST_PAUSE
+        "tempo" -> ExerciseKind.TEMPO
+        else -> null
     }
+
+    private fun parseKind(raw: String?): ExerciseKind =
+        parseKindOrNull(raw) ?: ExerciseKind.WEIGHT_REPS
 
     private fun MuscleGroup.toWire(): String = when (this) {
         MuscleGroup.CHEST -> "chest"

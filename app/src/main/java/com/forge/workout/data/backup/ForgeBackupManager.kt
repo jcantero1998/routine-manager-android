@@ -5,6 +5,7 @@ import com.forge.workout.data.local.ForgeDatabase
 import com.forge.workout.data.local.toDomain
 import com.forge.workout.data.local.toEntity
 import com.forge.workout.data.preferences.SettingsRepository
+import com.forge.workout.data.repository.ImageStorageManager
 import com.forge.workout.domain.model.AppSettings
 import com.forge.workout.domain.model.BodyMeasurementEntry
 import com.forge.workout.domain.model.BodyweightEntry
@@ -44,6 +45,7 @@ data class ForgeBackupPayload(
     val bodyweight: List<BodyweightEntry> = emptyList(),
     val measurements: List<BodyMeasurementEntry> = emptyList(),
     val mesocycles: List<Mesocycle> = emptyList(),
+    val exerciseImages: Map<String, String> = emptyMap(),
 ) {
     companion object {
         const val FORMAT_ID = "forge_backup"
@@ -75,6 +77,7 @@ interface ForgeBackupGateway {
 class ForgeBackupManager(
     private val db: ForgeDatabase,
     private val settingsRepo: SettingsRepository,
+    private val imageStorageManager: ImageStorageManager? = null,
 ) : ForgeBackupGateway {
     private val json = Json {
         prettyPrint = true
@@ -99,6 +102,19 @@ class ForgeBackupManager(
         val measurements = db.metricsDao().getAllMeasurements().map { it.toDomain() }
         val mesocycles = db.mesocycleDao().getAll().map { it.toDomain() }
         val settings = settingsRepo.getSettings()
+        val exerciseImages = if (imageStorageManager != null) {
+            buildMap {
+                exercises.flatMap { it.imagePaths }.distinct().forEach { path ->
+                    if (!imageStorageManager.isRemoteUrl(path)) {
+                        imageStorageManager.readAsBase64DataUrl(path)?.let { dataUrl ->
+                            put(path, dataUrl)
+                        }
+                    }
+                }
+            }
+        } else {
+            emptyMap()
+        }
 
         val payload = ForgeBackupPayload(
             exportedAt = System.currentTimeMillis(),
@@ -110,6 +126,7 @@ class ForgeBackupManager(
             bodyweight = bodyweight,
             measurements = measurements,
             mesocycles = mesocycles,
+            exerciseImages = exerciseImages,
         )
         return json.encodeToString(payload)
     }
@@ -129,6 +146,21 @@ class ForgeBackupManager(
         var mesocyclesAdded = 0
         var bodyweightAdded = 0
         var measurementsAdded = 0
+
+        val remappedImages = if (imageStorageManager != null && payload.exerciseImages.isNotEmpty()) {
+            buildMap {
+                payload.exerciseImages.forEach { (key, dataUrl) ->
+                    val saved = if (imageStorageManager.isRemoteUrl(dataUrl)) {
+                        dataUrl
+                    } else {
+                        imageStorageManager.importFromBase64DataUrl(dataUrl).getOrNull()
+                    }
+                    if (saved != null) put(key, saved)
+                }
+            }
+        } else {
+            emptyMap()
+        }
 
         db.withTransaction {
             if (mode == ImportMode.REPLACE_ALL) {
@@ -159,7 +191,19 @@ class ForgeBackupManager(
                 db.mesocycleDao().getAll().map { it.id }.toSet()
             } else emptySet()
 
-            val exToInsert = payload.exercises.filter { it.id !in existingExIds }
+            val exToInsert = payload.exercises
+                .filter { it.id !in existingExIds }
+                .map { ex ->
+                    if (remappedImages.isEmpty() || ex.imagePaths.isEmpty()) {
+                        ex
+                    } else {
+                        ex.copy(
+                            imagePaths = ex.imagePaths.map { path ->
+                                remappedImages[path] ?: path
+                            }.distinct(),
+                        )
+                    }
+                }
             if (exToInsert.isNotEmpty()) {
                 db.exerciseDao().upsertAll(exToInsert.map { it.toEntity() })
             }

@@ -6,14 +6,17 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -35,7 +38,6 @@ import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -68,6 +70,7 @@ import com.forge.workout.domain.model.SetType
 import com.forge.workout.domain.model.Side
 import com.forge.workout.ui.components.ForgeEmptyBlock
 import com.forge.workout.ui.components.ForgeHairline
+import com.forge.workout.ui.components.ForgeImeBackHandler
 import com.forge.workout.ui.components.ForgePrimaryButton
 import com.forge.workout.ui.components.ForgeSectionLabel
 import com.forge.workout.ui.components.ForgeSurface
@@ -82,7 +85,7 @@ import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun LogPastWorkoutScreen(
     routineId: String?,
@@ -99,6 +102,7 @@ fun LogPastWorkoutScreen(
     val context = androidx.compose.ui.platform.LocalContext.current
     val locale = LocalAppLocale.current
     val is24Hour = remember(context) { DateFormat.is24HourFormat(context) }
+    val isImeVisible = WindowInsets.isImeVisible
 
     var showRoutinePicker by remember { mutableStateOf(false) }
     var showExercisePicker by remember { mutableStateOf(false) }
@@ -110,7 +114,8 @@ fun LogPastWorkoutScreen(
         DateTimeFormatter.ofPattern(if (is24Hour) "HH:mm" else "h:mm a", locale)
     }
 
-    BackHandler(enabled = !state.isSaving && (showRoutinePicker || showExercisePicker || showDatePicker || showTimePicker)) {
+    ForgeImeBackHandler()
+    BackHandler(enabled = !isImeVisible && !state.isSaving && (showRoutinePicker || showExercisePicker || showDatePicker || showTimePicker)) {
         showRoutinePicker = false
         showExercisePicker = false
         showDatePicker = false
@@ -144,6 +149,7 @@ fun LogPastWorkoutScreen(
                             icon = Icons.Default.Check,
                             enabled = !state.isSaving && state.entries.isNotEmpty(),
                             loading = state.isSaving,
+                            tooltip = stringResource(R.string.tooltip_log_past_save),
                             onClick = { vm.saveWorkout(onSaved) },
                             modifier = Modifier.fillMaxWidth(),
                         )
@@ -181,6 +187,7 @@ fun LogPastWorkoutScreen(
                         modifier = Modifier.fillMaxWidth(),
                         cornerRadius = 16.dp,
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+                        tooltip = stringResource(R.string.tooltip_routine_row),
                     ) {
                         Text(stringResource(R.string.log_past_template_header), style = MaterialTheme.typography.labelSmall, color = c.inkMuted)
                         Spacer(Modifier.height(4.dp))
@@ -211,6 +218,7 @@ fun LogPastWorkoutScreen(
                             modifier = Modifier.weight(1.25f),
                             cornerRadius = 14.dp,
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+                            tooltip = stringResource(R.string.tooltip_log_past_date_time),
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -236,6 +244,7 @@ fun LogPastWorkoutScreen(
                             modifier = Modifier.weight(0.75f),
                             cornerRadius = 14.dp,
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+                            tooltip = stringResource(R.string.tooltip_log_past_date_time),
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -335,32 +344,42 @@ fun LogPastWorkoutScreen(
             ) {
                 Text(stringResource(R.string.log_past_preload_title), style = MaterialTheme.typography.titleMedium, color = c.inkPrimary)
                 Spacer(Modifier.height(12.dp))
-                Text(
-                    text = stringResource(R.string.log_past_none_routine),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = if (state.selectedRoutineId == null) c.accent else c.inkPrimary,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable {
-                            vm.selectRoutine(null)
-                            showRoutinePicker = false
-                        }
-                        .padding(vertical = 12.dp),
-                )
-                ForgeHairline()
-                state.routines.forEachIndexed { idx, rt ->
+                com.forge.workout.ui.components.ForgeTooltipBox(
+                    tooltip = stringResource(R.string.log_past_none_routine),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
                     Text(
-                        text = rt.routine.name,
+                        text = stringResource(R.string.log_past_none_routine),
                         style = MaterialTheme.typography.bodyLarge,
-                        color = if (state.selectedRoutineId == rt.routine.id) c.accent else c.inkPrimary,
+                        color = if (state.selectedRoutineId == null) c.accent else c.inkPrimary,
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable {
-                                vm.selectRoutine(rt.routine.id)
+                                vm.selectRoutine(null)
                                 showRoutinePicker = false
                             }
                             .padding(vertical = 12.dp),
                     )
+                }
+                ForgeHairline()
+                state.routines.forEachIndexed { idx, rt ->
+                    com.forge.workout.ui.components.ForgeTooltipBox(
+                        tooltip = stringResource(R.string.tooltip_routine_row),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            text = rt.routine.name,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = if (state.selectedRoutineId == rt.routine.id) c.accent else c.inkPrimary,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    vm.selectRoutine(rt.routine.id)
+                                    showRoutinePicker = false
+                                }
+                                .padding(vertical = 12.dp),
+                        )
+                    }
                     if (idx < state.routines.lastIndex) ForgeHairline()
                 }
             }
@@ -387,7 +406,9 @@ fun LogPastWorkoutScreen(
         DatePickerDialog(
             onDismissRequest = { showDatePicker = false },
             confirmButton = {
-                TextButton(
+                val okText = stringResource(R.string.common_ok)
+                com.forge.workout.ui.components.ForgeTooltipTextButton(
+                    tooltip = okText,
                     onClick = {
                         pickerState.selectedDateMillis?.let { millis ->
                             vm.setDate(Instant.ofEpochMilli(millis).atZone(java.time.ZoneOffset.UTC).toLocalDate())
@@ -395,12 +416,16 @@ fun LogPastWorkoutScreen(
                         showDatePicker = false
                     },
                 ) {
-                    Text(stringResource(R.string.common_ok), color = c.accent)
+                    Text(okText, color = c.accent)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showDatePicker = false }) {
-                    Text(stringResource(R.string.common_cancel), color = c.inkSecondary)
+                val cancelText = stringResource(R.string.common_cancel)
+                com.forge.workout.ui.components.ForgeTooltipTextButton(
+                    tooltip = cancelText,
+                    onClick = { showDatePicker = false },
+                ) {
+                    Text(cancelText, color = c.inkSecondary)
                 }
             },
         ) {
@@ -420,18 +445,24 @@ fun LogPastWorkoutScreen(
             title = { Text(stringResource(R.string.log_past_start_time_title), color = c.inkPrimary) },
             text = { TimePicker(state = timePickerState) },
             confirmButton = {
-                TextButton(
+                val okText = stringResource(R.string.common_ok)
+                com.forge.workout.ui.components.ForgeTooltipTextButton(
+                    tooltip = okText,
                     onClick = {
                         vm.setStartTime(timePickerState.hour, timePickerState.minute)
                         showTimePicker = false
                     },
                 ) {
-                    Text(stringResource(R.string.common_ok), color = c.accent)
+                    Text(okText, color = c.accent)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showTimePicker = false }) {
-                    Text(stringResource(R.string.common_cancel), color = c.inkSecondary)
+                val cancelText = stringResource(R.string.common_cancel)
+                com.forge.workout.ui.components.ForgeTooltipTextButton(
+                    tooltip = cancelText,
+                    onClick = { showTimePicker = false },
+                ) {
+                    Text(cancelText, color = c.inkSecondary)
                 }
             },
         )
@@ -472,7 +503,11 @@ private fun LogPastEntryCard(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
-                IconButton(onClick = onRemoveEntry, modifier = Modifier.size(44.dp)) {
+                com.forge.workout.ui.components.ForgeTooltipIconButton(
+                    tooltip = stringResource(R.string.rt_builder_remove_exercise),
+                    onClick = onRemoveEntry,
+                    modifier = Modifier.size(44.dp),
+                ) {
                     Icon(Icons.Outlined.Delete, stringResource(R.string.rt_builder_remove_exercise), tint = c.destructive, modifier = Modifier.size(18.dp))
                 }
             }
@@ -485,32 +520,40 @@ private fun LogPastEntryCard(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         val badge = if (set.setType == SetType.WORKING) "${idx + 1}" else set.setType.shortCode
-                        Text(
-                            text = badge,
-                            style = ForgeNumericStyles.metricSmall,
-                            color = c.inkMuted,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
-                                .clickable {
-                                    val next = SetType.entries[(set.setType.ordinal + 1) % SetType.entries.size]
-                                    onUpdateSet(set.copy(setType = next))
-                                }
-                                .padding(horizontal = 6.dp, vertical = 4.dp),
-                        )
-
-                        if (entryDraft.exercise.unilateral) {
+                        com.forge.workout.ui.components.ForgeTooltipBox(
+                            tooltip = stringResource(R.string.tooltip_log_past_set_type),
+                        ) {
                             Text(
-                                text = set.side.shortCode,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = c.accent,
+                                text = badge,
+                                style = ForgeNumericStyles.metricSmall,
+                                color = c.inkMuted,
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(6.dp))
                                     .clickable {
-                                        val nextSide = Side.entries[(set.side.ordinal + 1) % Side.entries.size]
-                                        onUpdateSet(set.copy(side = nextSide))
+                                        val next = SetType.entries[(set.setType.ordinal + 1) % SetType.entries.size]
+                                        onUpdateSet(set.copy(setType = next))
                                     }
                                     .padding(horizontal = 6.dp, vertical = 4.dp),
                             )
+                        }
+
+                        if (entryDraft.exercise.unilateral) {
+                            com.forge.workout.ui.components.ForgeTooltipBox(
+                                tooltip = stringResource(R.string.tooltip_log_past_side),
+                            ) {
+                                Text(
+                                    text = set.side.shortCode,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = c.accent,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .clickable {
+                                            val nextSide = Side.entries[(set.side.ordinal + 1) % Side.entries.size]
+                                            onUpdateSet(set.copy(side = nextSide))
+                                        }
+                                        .padding(horizontal = 6.dp, vertical = 4.dp),
+                                )
+                            }
                         }
 
                         if (kind == ExerciseKind.WEIGHT_REPS_TIME_DISTANCE) {
@@ -554,24 +597,33 @@ private fun LogPastEntryCard(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
                                 if (kind.allowsOptionalWeight) {
+                                    val wLabel = if (kind.isAssisted) {
+                                        stringResource(R.string.modality_assistance_label, unitSymbol)
+                                    } else {
+                                        unitSymbol
+                                    }
                                     CompactSetField(
                                         value = set.weightText,
                                         onValueChange = { onUpdateSet(set.copy(weightText = it)) },
-                                        label = unitSymbol,
+                                        label = wLabel,
                                         decimal = true,
                                         modifier = Modifier.weight(1f),
                                     )
                                 }
-                                if (kind.requiresReps) {
+                                if (kind.tracksRepsOrRounds) {
                                     CompactSetField(
                                         value = set.repsText,
                                         onValueChange = { onUpdateSet(set.copy(repsText = it)) },
-                                        label = repsLabel,
+                                        label = if (kind == ExerciseKind.AMRAP) {
+                                            stringResource(R.string.metric_rounds)
+                                        } else {
+                                            repsLabel
+                                        },
                                         decimal = false,
                                         modifier = Modifier.weight(1f),
                                     )
                                 }
-                                if (kind.requiresTime) {
+                                if (kind.tracksDuration) {
                                     CompactSetField(
                                         value = set.timeText,
                                         onValueChange = { onUpdateSet(set.copy(timeText = it)) },
@@ -593,7 +645,8 @@ private fun LogPastEntryCard(
                         }
 
                         if (entryDraft.sets.size > 1) {
-                            IconButton(
+                            com.forge.workout.ui.components.ForgeTooltipIconButton(
+                                tooltip = stringResource(R.string.tooltip_delete_set),
                                 onClick = { onRemoveSet(set.id) },
                                 modifier = Modifier.size(40.dp),
                             ) {
@@ -604,7 +657,10 @@ private fun LogPastEntryCard(
                 }
             }
 
-            TextButton(onClick = onAddSet) {
+            com.forge.workout.ui.components.ForgeTooltipTextButton(
+                tooltip = stringResource(R.string.tooltip_add_set),
+                onClick = onAddSet,
+            ) {
                 Icon(Icons.Default.Add, null, tint = c.accent, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(4.dp))
                 Text(stringResource(R.string.workout_add_set), color = c.accent, style = MaterialTheme.typography.labelLarge)

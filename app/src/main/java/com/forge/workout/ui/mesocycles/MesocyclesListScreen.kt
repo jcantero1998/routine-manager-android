@@ -18,7 +18,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.DateRange
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -43,6 +42,7 @@ import com.forge.workout.domain.mesocycle.MesocycleProgressionEngine
 import com.forge.workout.domain.model.AppSettings
 import com.forge.workout.ui.components.ForgeEmptyBlock
 import com.forge.workout.ui.components.ForgeSurface
+import com.forge.workout.ui.components.ForgeTooltipIconButton
 import com.forge.workout.ui.components.ForgeTopBar
 import com.forge.workout.ui.i18n.LocalAppLocale
 import com.forge.workout.ui.i18n.localizedLabel
@@ -81,7 +81,10 @@ fun MesocyclesListScreen(
                 title = stringResource(R.string.meso_list_title),
                 onBack = onBack,
                 actions = {
-                    IconButton(onClick = onCreateMesocycle) {
+                    ForgeTooltipIconButton(
+                        tooltip = stringResource(R.string.tooltip_meso_create),
+                        onClick = onCreateMesocycle,
+                    ) {
                         Icon(Icons.Default.Add, stringResource(R.string.meso_create_desc), tint = c.inkPrimary)
                     }
                 },
@@ -102,12 +105,17 @@ fun MesocyclesListScreen(
                     title = stringResource(R.string.meso_empty_title),
                     description = stringResource(R.string.meso_empty_desc),
                     primaryActionLabel = stringResource(R.string.meso_create_btn),
+                    primaryActionTooltip = stringResource(R.string.tooltip_meso_create),
                     onPrimaryAction = onCreateMesocycle,
                 )
                 if (hasArchived && !showArchived) {
                     Spacer(Modifier.height(10.dp))
-                    TextButton(onClick = { showArchived = true }) {
-                        Text(stringResource(R.string.meso_show_archived_blocks), color = c.accent)
+                    val showArchLabel = stringResource(R.string.meso_show_archived_blocks)
+                    com.forge.workout.ui.components.ForgeTooltipTextButton(
+                        tooltip = showArchLabel,
+                        onClick = { showArchived = true },
+                    ) {
+                        Text(showArchLabel, color = c.accent)
                     }
                 }
             }
@@ -129,9 +137,13 @@ fun MesocyclesListScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.End,
                     ) {
-                        TextButton(onClick = { showArchived = !showArchived }) {
+                        val toggleLabel = if (showArchived) stringResource(R.string.meso_hide_archived) else stringResource(R.string.meso_show_archived)
+                        com.forge.workout.ui.components.ForgeTooltipTextButton(
+                            tooltip = toggleLabel,
+                            onClick = { showArchived = !showArchived },
+                        ) {
                             Text(
-                                text = if (showArchived) stringResource(R.string.meso_hide_archived) else stringResource(R.string.meso_show_archived),
+                                text = toggleLabel,
                                 color = c.accent,
                             )
                         }
@@ -150,6 +162,7 @@ fun MesocyclesListScreen(
                     modifier = Modifier.fillMaxWidth(),
                     cornerRadius = 18.dp,
                     contentPadding = PaddingValues(16.dp),
+                    tooltip = stringResource(R.string.tooltip_meso_row),
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(
@@ -213,6 +226,8 @@ fun MesocyclesListScreen(
                                 progress = { adherence.ratio.toFloat().coerceIn(0f, 1f) },
                                 color = c.accent,
                                 trackColor = c.hairline,
+                                gapSize = 0.dp,
+                                drawStopIndicator = {},
                                 modifier = Modifier.fillMaxWidth(),
                             )
                         }

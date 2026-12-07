@@ -97,14 +97,22 @@ fun CoachClientsScreen(
                         onSwitchToAthlete()
                     },
                 )
-                IconButton(onClick = vm::refresh, modifier = Modifier.size(44.dp)) {
+                com.forge.workout.ui.components.ForgeTooltipIconButton(
+                    tooltip = stringResource(R.string.tooltip_coach_refresh),
+                    onClick = vm::refresh,
+                    modifier = Modifier.size(44.dp),
+                ) {
                     Icon(
                         imageVector = Icons.Outlined.Refresh,
                         contentDescription = stringResource(R.string.coaching_refresh),
                         tint = c.inkSecondary,
                     )
                 }
-                IconButton(onClick = onOpenSettings, modifier = Modifier.size(44.dp)) {
+                com.forge.workout.ui.components.ForgeTooltipIconButton(
+                    tooltip = stringResource(R.string.home_settings_desc),
+                    onClick = onOpenSettings,
+                    modifier = Modifier.size(44.dp),
+                ) {
                     Icon(
                         imageVector = Icons.Outlined.Settings,
                         contentDescription = stringResource(R.string.home_settings_desc),
@@ -182,6 +190,7 @@ private fun ClientRowCard(
         modifier = Modifier.fillMaxWidth(),
         onClick = onClick,
         contentPadding = PaddingValues(18.dp),
+        tooltip = stringResource(R.string.tooltip_coach_client_row),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),

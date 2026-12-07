@@ -8,14 +8,19 @@ import com.forge.workout.di.AppContainer
 import com.forge.workout.domain.model.ActiveRestTimerState
 import com.forge.workout.domain.model.AppSettings
 import com.forge.workout.domain.model.Exercise
+import com.forge.workout.domain.model.ExerciseKind
 import com.forge.workout.domain.model.LoggedSet
+import com.forge.workout.domain.model.ModalityConfig
 import com.forge.workout.domain.model.SessionEntryWithSets
 import com.forge.workout.domain.model.SessionStatus
 import com.forge.workout.domain.model.SetType
 import com.forge.workout.domain.model.Side
 import com.forge.workout.domain.model.WorkoutSessionWithDetails
 import com.forge.workout.domain.stats.StatsEngine
+import com.forge.workout.domain.util.SpeechScripts
 import com.forge.workout.domain.util.UnitConverter
+import com.forge.workout.domain.workout.WorkoutModalityRunnerState
+import com.forge.workout.domain.workout.WorkoutTabataState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -51,6 +56,8 @@ data class ActiveWorkoutUiState(
     val completedSessions: List<WorkoutSessionWithDetails> = emptyList(),
     val isAutomaticRoutine: Boolean = false,
     val latestBodyweightKg: Double? = null,
+    val workoutTabata: WorkoutTabataState = WorkoutTabataState(),
+    val modalityRunner: WorkoutModalityRunnerState = WorkoutModalityRunnerState(),
     val nowEpochMs: Long = System.currentTimeMillis(),
 ) {
     val currentEntry: SessionEntryWithSets?
@@ -98,20 +105,43 @@ class ActiveWorkoutViewModel(
                     }
                 }
         }
+        viewModelScope.launch {
+            container.modalityRunnerController.autoCompletedEvents.collect { event ->
+                val active = container.workoutRepository.getActiveSession() ?: return@collect
+                if (event.nextEntryIndex != null) {
+                    currentEntryIndexState.value = event.nextEntryIndex
+                } else if (event.entryAllDone) {
+                    val curIdx = currentEntryIndexState.value
+                    val curEntryId = active.entries.getOrNull(curIdx)?.entry?.id
+                    if (curEntryId == event.entryId) {
+                        val nextPendingIdx = active.entries.indices.firstOrNull { idx ->
+                            idx > curIdx && active.entries[idx].sets.any { s -> !s.isCompleted }
+                        }
+                        if (nextPendingIdx != null) {
+                            currentEntryIndexState.value = nextPendingIdx
+                        }
+                    }
+                }
+            }
+        }
     }
 
     private data class LocalUiFlags(
         val entryIndex: Int,
         val restCollapsed: Boolean,
+        val tabata: WorkoutTabataState,
+        val modalityRunner: WorkoutModalityRunnerState,
         val nowMs: Long,
     )
 
     private val localFlagsFlow = combine(
         currentEntryIndexState,
         restCollapsedState,
+        container.modalityRunnerController.tabataState,
+        container.modalityRunnerController.modalityRunnerState,
         tickerMsState,
-    ) { idx, collapsed, now ->
-        LocalUiFlags(idx, collapsed, now)
+    ) { idx, collapsed, tabata, modRunner, now ->
+        LocalUiFlags(idx, collapsed, tabata, modRunner, now)
     }
 
     val uiState: StateFlow<ActiveWorkoutUiState> = combine(
@@ -170,6 +200,8 @@ class ActiveWorkoutViewModel(
             completedSessions = history,
             isAutomaticRoutine = isAutomatic,
             latestBodyweightKg = bwList.firstOrNull()?.weightKg,
+            workoutTabata = flags.tabata,
+            modalityRunner = flags.modalityRunner,
             nowEpochMs = flags.nowMs,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), ActiveWorkoutUiState())
@@ -209,10 +241,11 @@ class ActiveWorkoutViewModel(
             slotIndex = slotIndex,
             preferredRoutineId = state.sessionDetails?.session?.routineId,
         )
-        val bwActive = state.settings.showEffectiveWeight &&
-            state.settings.includeBodyweightInE1rm &&
-            entryWithSets.entry.exerciseKindSnapshot == com.forge.workout.domain.model.ExerciseKind.BODYWEIGHT_REPS &&
-            (state.latestBodyweightKg ?: 0.0) > 0.0
+        val bwActive = StatsEngine.isBodyweightContributionActive(
+            kind = entryWithSets.entry.effectiveKind,
+            settings = state.settings,
+            latestBodyweightKg = state.latestBodyweightKg,
+        )
         val exById = state.catalogExercises.associateBy { it.id }
         val norm = StatsEngine.normalizationForEntry(
             entry = entryWithSets,
@@ -224,7 +257,7 @@ class ActiveWorkoutViewModel(
             candidateSet = set,
             previousCompletedSessions = state.completedSessions,
             exerciseId = entryWithSets.entry.exerciseId,
-            kind = entryWithSets.entry.exerciseKindSnapshot,
+            kind = entryWithSets.entry.effectiveKind,
             bodyweightContributionActive = bwActive,
             norm = norm,
         )
@@ -248,8 +281,32 @@ class ActiveWorkoutViewModel(
                 }
 
                 if (!wasCompleted && outcome.updatedSet.isCompleted) {
+                    val prevIdx = active.entries.indexOfFirst { it.entry.id == entryWithSets.entry.id }
                     if (outcome.nextEntryIndex != null) {
                         currentEntryIndexState.value = outcome.nextEntryIndex
+                        if (entryWithSets.entry.isCircuitStation && settings.autoVoiceCues) {
+                            val nextEntry = active.entries.getOrNull(outcome.nextEntryIndex)
+                            val modCfg = entryWithSets.entry.resolvedModalityConfig()
+                            val es = SpeechScripts.isSpanish(settings.language)
+                            val speechLocale = SpeechScripts.targetLocale(settings.language)
+                            if (outcome.nextEntryIndex <= prevIdx) {
+                                val roundRest = modCfg.resolvedCircuitRoundRest()
+                                if (roundRest > 0) {
+                                    container.voiceCuePlayer.speak(
+                                        SpeechScripts.circuitRoundRest(es, roundRest),
+                                        locale = speechLocale,
+                                    )
+                                }
+                            } else if (nextEntry != null) {
+                                val transSec = modCfg.resolvedCircuitTransition()
+                                if (transSec > 0) {
+                                    container.voiceCuePlayer.speak(
+                                        SpeechScripts.circuitTransition(es, transSec, nextEntry.entry.exerciseNameSnapshot),
+                                        locale = speechLocale,
+                                    )
+                                }
+                            }
+                        }
                     } else {
                         val curIdx = currentEntryIndexState.value
                         val entryAllDone = entryWithSets.sets.all { it.id == set.id || it.isCompleted }
@@ -269,10 +326,15 @@ class ActiveWorkoutViewModel(
                     container.restTimerController.skip()
                 } else if (restSec != null && restSec > 0) {
                     val lctx = container.localizedContext(settings.language)
+                    val completedLabel = if (entryWithSets.entry.effectiveKind.isTimedBlock) {
+                        lctx.getString(R.string.workout_block_pill_desc, set.position + 1)
+                    } else {
+                        lctx.getString(R.string.workout_set_completed_label, set.position + 1)
+                    }
                     container.restTimerController.start(
                         durationSeconds = restSec,
                         exerciseName = entryWithSets.entry.exerciseNameSnapshot,
-                        setLabel = lctx.getString(R.string.workout_set_completed_label, set.position + 1),
+                        setLabel = completedLabel,
                     )
                 }
             }
@@ -399,6 +461,14 @@ class ActiveWorkoutViewModel(
         }
     }
 
+    fun restoreSet(entryId: String, deletedSet: LoggedSet) {
+        viewModelScope.launch {
+            mutationMutex.withLock {
+                container.workoutEngine.restoreSet(entryId, deletedSet)
+            }
+        }
+    }
+
     fun reorderSet(entryId: String, fromIndex: Int, toIndex: Int) {
         viewModelScope.launch {
             mutationMutex.withLock {
@@ -423,6 +493,7 @@ class ActiveWorkoutViewModel(
     }
 
     fun removeEntry(entryId: String) {
+        container.modalityRunnerController.resetForEntry(entryId)
         viewModelScope.launch {
             mutationMutex.withLock {
                 val active = container.workoutRepository.getActiveSession() ?: return@withLock
@@ -484,6 +555,118 @@ class ActiveWorkoutViewModel(
         }
     }
 
+    fun updateEntryTabata(entryId: String, workSeconds: Int?, restSeconds: Int?, rounds: Int?) {
+        viewModelScope.launch {
+            mutationMutex.withLock {
+                val sessionId = container.workoutRepository.getActiveSession()?.session?.id ?: return@withLock
+                container.workoutEngine.updateEntryTabata(sessionId, entryId, workSeconds, restSeconds, rounds)
+            }
+            container.modalityRunnerController.syncTabataConfigIfIdle(entryId, workSeconds, restSeconds, rounds)
+        }
+    }
+
+    fun startWorkoutTabata(
+        entry: SessionEntryWithSets,
+        targetSetId: String?,
+        workSeconds: Int,
+        restSeconds: Int,
+        rounds: Int,
+    ) = container.modalityRunnerController.startWorkoutTabata(entry, targetSetId, workSeconds, restSeconds, rounds)
+
+    fun pauseWorkoutTabata() = container.modalityRunnerController.pauseWorkoutTabata()
+
+    fun resumeWorkoutTabata() = container.modalityRunnerController.resumeWorkoutTabata()
+
+    fun skipWorkoutTabataPhase() = container.modalityRunnerController.skipWorkoutTabataPhase()
+
+    fun resetWorkoutTabata() = container.modalityRunnerController.resetWorkoutTabata()
+
+    fun changeEntryModality(entryId: String, kind: ExerciseKind, config: ModalityConfig?) {
+        viewModelScope.launch {
+            mutationMutex.withLock {
+                val sessionId = container.workoutRepository.getActiveSession()?.session?.id ?: return@withLock
+                container.workoutEngine.updateEntryModality(sessionId, entryId, kind, config)
+            }
+            container.modalityRunnerController.resetForEntry(entryId)
+        }
+    }
+
+    fun updateEntryModalityConfig(entryId: String, config: ModalityConfig) {
+        viewModelScope.launch {
+            mutationMutex.withLock {
+                val active = container.workoutRepository.getActiveSession() ?: return@withLock
+                val entry = active.entries.firstOrNull { it.entry.id == entryId }?.entry ?: return@withLock
+                container.workoutEngine.updateEntryModality(active.session.id, entryId, entry.effectiveKind, config)
+            }
+        }
+    }
+
+    fun configureSessionCircuit(
+        stationEntryIds: List<String>,
+        transitionSeconds: Int,
+        roundRestSeconds: Int,
+        stationWorkSeconds: Int?,
+        rounds: Int? = null,
+    ) {
+        viewModelScope.launch {
+            mutationMutex.withLock {
+                val sessionId = container.workoutRepository.getActiveSession()?.session?.id ?: return@withLock
+                container.workoutEngine.configureCircuit(
+                    sessionId = sessionId,
+                    stationEntryIds = stationEntryIds,
+                    transitionSeconds = transitionSeconds,
+                    roundRestSeconds = roundRestSeconds,
+                    stationWorkSeconds = stationWorkSeconds,
+                    rounds = rounds,
+                )
+            }
+        }
+    }
+
+    fun startEmom(entry: SessionEntryWithSets, targetSetId: String?, config: ModalityConfig) =
+        container.modalityRunnerController.startEmom(entry, targetSetId, config)
+
+    fun markEmomIntervalDone() = container.modalityRunnerController.markEmomIntervalDone()
+
+    fun startAmrap(entry: SessionEntryWithSets, targetSetId: String?, config: ModalityConfig) =
+        container.modalityRunnerController.startAmrap(entry, targetSetId, config)
+
+    fun incrementAmrapRound() = container.modalityRunnerController.incrementAmrapRound()
+
+    fun decrementAmrapRound() = container.modalityRunnerController.decrementAmrapRound()
+
+    fun finishAmrapEarly() = container.modalityRunnerController.finishAmrapEarly()
+
+    fun startHold(entry: SessionEntryWithSets, targetSetId: String?, config: ModalityConfig) =
+        container.modalityRunnerController.startHold(entry, targetSetId, config)
+
+    fun stopHoldAndLog() = container.modalityRunnerController.stopHoldAndLog()
+
+    fun startRestPauseMiniRest(
+        entry: SessionEntryWithSets,
+        targetSetId: String?,
+        activationReps: Int,
+        config: ModalityConfig,
+    ) = container.modalityRunnerController.startRestPauseMiniRest(entry, targetSetId, activationReps, config)
+
+    fun submitRestPauseMiniSet(reps: Int) = container.modalityRunnerController.submitRestPauseMiniSet(reps)
+
+    fun finishRestPauseNow() = container.modalityRunnerController.finishRestPauseNow()
+
+    fun startTempo(entry: SessionEntryWithSets, targetSetId: String?, config: ModalityConfig) =
+        container.modalityRunnerController.startTempo(entry, targetSetId, config)
+
+    fun stopTempoAndLog() = container.modalityRunnerController.stopTempoAndLog()
+
+    fun startCircuitStationClock(entry: SessionEntryWithSets, targetSetId: String?, workSeconds: Int) =
+        container.modalityRunnerController.startCircuitStationClock(entry, targetSetId, workSeconds)
+
+    fun pauseModalityRunner() = container.modalityRunnerController.pauseModalityRunner()
+
+    fun resumeModalityRunner() = container.modalityRunnerController.resumeModalityRunner()
+
+    fun resetModalityRunner() = container.modalityRunnerController.resetModalityRunner()
+
     fun updateSessionNotes(notes: String) {
         viewModelScope.launch {
             mutationMutex.withLock {
@@ -534,6 +717,10 @@ class ActiveWorkoutViewModel(
         viewModelScope.launch { container.restTimerController.adjustBy(deltaSeconds) }
     }
 
+    fun setRestRemainingSeconds(seconds: Int) {
+        viewModelScope.launch { container.restTimerController.setRemainingSeconds(seconds) }
+    }
+
     fun skipRest() {
         viewModelScope.launch { container.restTimerController.skip() }
     }
@@ -541,6 +728,8 @@ class ActiveWorkoutViewModel(
     fun finishWorkout(onFinished: (String) -> Unit) {
         if (_isFinishing.value) return
         _isFinishing.value = true
+        resetWorkoutTabata()
+        resetModalityRunner()
         viewModelScope.launch {
             try {
                 val finishedId = mutationMutex.withLock {
@@ -562,6 +751,8 @@ class ActiveWorkoutViewModel(
     fun discardWorkout(onDiscarded: () -> Unit) {
         if (_isFinishing.value) return
         _isFinishing.value = true
+        resetWorkoutTabata()
+        resetModalityRunner()
         viewModelScope.launch {
             try {
                 mutationMutex.withLock {
@@ -577,6 +768,11 @@ class ActiveWorkoutViewModel(
                 _isFinishing.value = false
             }
         }
+    }
+
+    override fun onCleared() {
+        // Modality & Tabata runners live in container.modalityRunnerController so minimizing keeps them running.
+        super.onCleared()
     }
 
     companion object {

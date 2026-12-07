@@ -36,7 +36,6 @@ import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
@@ -297,8 +296,8 @@ fun rememberProgressShareCardData(state: ProgressUiState): ProgressShareCardData
     val prRows = state.recentPrs.map { pr ->
         SharePrRow(
             exerciseName = pr.exerciseName.ifBlank { stringResource(R.string.common_exercise_fallback) },
-            metricLabel = pr.metric.localizedLabel(),
-            valueText = pr.metric.localizedValue(pr.value, unit),
+            metricLabel = pr.metric.localizedLabel(pr.exerciseKind),
+            valueText = pr.metric.localizedValue(pr.value, unit, pr.exerciseKind),
             improvementText = dateFormat.format(Date(pr.date)),
         )
     }
@@ -307,8 +306,8 @@ fun rememberProgressShareCardData(state: ProgressUiState): ProgressShareCardData
         ProgressExerciseRow(
             name = ex.name.ifBlank { stringResource(R.string.common_exercise_fallback) },
             sessionsText = localizedPluralsSessions(ex.sessionCount),
-            bestMetricLabel = ex.bestRecord?.let { ex.bestMetric.localizedLabel() },
-            bestValueText = ex.bestRecord?.let { ex.bestMetric.localizedValue(it.value, unit) },
+            bestMetricLabel = ex.bestRecord?.let { ex.bestMetric.localizedLabel(ex.kind) },
+            bestValueText = ex.bestRecord?.let { ex.bestMetric.localizedValue(it.value, unit, ex.kind) },
         )
     }
 
@@ -1149,7 +1148,10 @@ fun ProgressSharePreviewSheet(
                     color = c.inkPrimary,
                     modifier = Modifier.weight(1f),
                 )
-                IconButton(onClick = onDismiss) {
+                com.forge.workout.ui.components.ForgeTooltipIconButton(
+                    tooltip = stringResource(R.string.common_close),
+                    onClick = onDismiss,
+                ) {
                     Icon(Icons.Default.Close, contentDescription = stringResource(R.string.common_close), tint = c.inkSecondary)
                 }
             }
@@ -1215,6 +1217,7 @@ fun ProgressSharePreviewSheet(
                 icon = Icons.Default.Share,
                 enabled = previewBitmap != null && !isSharing,
                 loading = isSharing,
+                tooltip = stringResource(R.string.tooltip_progress_share_image),
                 onClick = {
                     val bmp = previewBitmap ?: return@ForgePrimaryButton
                     isSharing = true
@@ -1247,6 +1250,7 @@ fun ProgressSharePreviewSheet(
                 text = stringResource(R.string.summary_share_as_pdf),
                 icon = Icons.Outlined.Description,
                 enabled = !isSharing,
+                tooltip = stringResource(R.string.tooltip_progress_share_pdf),
                 onClick = {
                     isSharing = true
                     scope.launch {

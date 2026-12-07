@@ -87,6 +87,7 @@ class DataStoreSettingsRepository(
         val SOUND_ENABLED = booleanPreferencesKey("sound_enabled")
         val VIBRATION_ENABLED = booleanPreferencesKey("vibration_enabled")
         val NOTIFICATIONS_ENABLED = booleanPreferencesKey("notifications_enabled")
+        val SHOW_REST_COUNTDOWN_NOTIFICATION = booleanPreferencesKey("show_rest_countdown_notification")
         val WARMUP_SCREEN_ENABLED = booleanPreferencesKey("warmup_screen_enabled")
         val COOLDOWN_SCREEN_ENABLED = booleanPreferencesKey("cooldown_screen_enabled")
         val UNILATERAL_HALF_SETS = booleanPreferencesKey("unilateral_half_sets")
@@ -265,6 +266,7 @@ class DataStoreSettingsRepository(
             soundEnabled = prefs[Keys.SOUND_ENABLED] ?: defaults.soundEnabled,
             vibrationEnabled = prefs[Keys.VIBRATION_ENABLED] ?: defaults.vibrationEnabled,
             notificationsEnabled = prefs[Keys.NOTIFICATIONS_ENABLED] ?: defaults.notificationsEnabled,
+            showRestCountdownNotification = prefs[Keys.SHOW_REST_COUNTDOWN_NOTIFICATION] ?: defaults.showRestCountdownNotification,
             warmupScreenEnabled = prefs[Keys.WARMUP_SCREEN_ENABLED] ?: defaults.warmupScreenEnabled,
             cooldownScreenEnabled = prefs[Keys.COOLDOWN_SCREEN_ENABLED] ?: defaults.cooldownScreenEnabled,
             unilateralHalfSets = prefs[Keys.UNILATERAL_HALF_SETS] ?: defaults.unilateralHalfSets,
@@ -312,6 +314,7 @@ class DataStoreSettingsRepository(
         prefs[Keys.SOUND_ENABLED] = s.soundEnabled
         prefs[Keys.VIBRATION_ENABLED] = s.vibrationEnabled
         prefs[Keys.NOTIFICATIONS_ENABLED] = s.notificationsEnabled
+        prefs[Keys.SHOW_REST_COUNTDOWN_NOTIFICATION] = s.showRestCountdownNotification
         prefs[Keys.WARMUP_SCREEN_ENABLED] = s.warmupScreenEnabled
         prefs[Keys.COOLDOWN_SCREEN_ENABLED] = s.cooldownScreenEnabled
         prefs[Keys.UNILATERAL_HALF_SETS] = s.unilateralHalfSets

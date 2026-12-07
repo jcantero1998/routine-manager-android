@@ -5,11 +5,13 @@ import com.forge.workout.data.auth.TrainerProfile
 import com.forge.workout.data.auth.UserProfile
 import com.forge.workout.data.local.ForgeDatabase
 import com.forge.workout.data.local.toDomain
+import com.forge.workout.data.repository.ImageStorageManager
 
 class InitialSyncSeeder(
     private val db: ForgeDatabase,
     private val outboxStore: SyncOutboxStore,
     private val metadataStorage: SyncMetadataStorage,
+    private val imageStorageManager: ImageStorageManager? = null,
 ) {
     suspend fun seedIfNeeded(userId: String) {
         if (userId in metadataStorage.getSeededUsers()) return
@@ -32,11 +34,18 @@ class InitialSyncSeeder(
         val exercises = exerciseDao.getAll().map { it.toDomain() }
         for (ex in exercises) {
             liveKeys += outboxKey(SyncTable.EXERCISES, ex.id)
+            val encodedImages = if (imageStorageManager != null && ex.imagePaths.isNotEmpty()) {
+                ex.imagePaths.take(3).mapNotNull { path ->
+                    imageStorageManager.encodeSyncThumbnailDataUrl(path)
+                }
+            } else {
+                emptyList()
+            }
             outboxStore.enqueue(
                 table = SyncTable.EXERCISES,
                 entityId = ex.id,
                 op = SyncOutboxStore.OP_UPSERT,
-                payloadJson = PwaSyncCodec.encodeExercise(ex).toString(),
+                payloadJson = PwaSyncCodec.encodeExercise(ex, encodedImages = encodedImages).toString(),
                 updatedAt = ex.updatedAt,
             )
         }

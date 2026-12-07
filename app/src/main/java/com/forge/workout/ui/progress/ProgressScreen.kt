@@ -11,11 +11,13 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -41,6 +43,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -75,10 +78,12 @@ import com.forge.workout.domain.util.UnitConverter
 import com.forge.workout.ui.components.ForgeConfirmDialog
 import com.forge.workout.ui.components.ForgeEmptyBlock
 import com.forge.workout.ui.components.ForgeHairline
+import com.forge.workout.ui.components.ForgeImeBackHandler
 import com.forge.workout.ui.components.ForgePrimaryButton
 import com.forge.workout.ui.components.ForgeSectionLabel
 import com.forge.workout.ui.components.ForgeSegmentedControl
 import com.forge.workout.ui.components.ForgeSurface
+import com.forge.workout.ui.components.ForgeTooltipIconButton
 import com.forge.workout.ui.components.forgeFieldColors
 import com.forge.workout.ui.history.HistoryCalendarCard
 import com.forge.workout.ui.history.HistoryTabContent
@@ -134,7 +139,8 @@ fun ProgressScreen(
                 color = c.inkPrimary,
             )
             if (hasShareableData) {
-                IconButton(
+                ForgeTooltipIconButton(
+                    tooltip = stringResource(R.string.progress_share_desc),
                     onClick = { showShareSheet = true },
                     modifier = Modifier.size(44.dp),
                 ) {
@@ -156,6 +162,11 @@ fun ProgressScreen(
             ),
             selectedIndex = selectedSegment.coerceIn(0, 2),
             onSelect = onSelectSegment,
+            tooltips = listOf(
+                stringResource(R.string.tooltip_progress_tab_history),
+                stringResource(R.string.tooltip_progress_tab_analytics),
+                stringResource(R.string.tooltip_progress_tab_body),
+            ),
             modifier = Modifier.padding(horizontal = 20.dp),
         )
         Spacer(Modifier.height(14.dp))
@@ -332,28 +343,34 @@ private fun TrendsSegment(
                                 .padding(2.dp),
                             horizontalArrangement = Arrangement.spacedBy(2.dp),
                         ) {
-                            Text(
-                                text = stringResource(R.string.progress_muscle_view_detailed),
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = if (!groupByParent) FontWeight.SemiBold else FontWeight.Normal,
-                                color = if (!groupByParent) c.onAccentTint else c.inkSecondary,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(999.dp))
-                                    .background(if (!groupByParent) c.accentTint else androidx.compose.ui.graphics.Color.Transparent)
-                                    .clickable { groupByParent = false }
-                                    .padding(horizontal = 10.dp, vertical = 4.dp),
-                            )
-                            Text(
-                                text = stringResource(R.string.progress_muscle_view_grouped),
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = if (groupByParent) FontWeight.SemiBold else FontWeight.Normal,
-                                color = if (groupByParent) c.onAccentTint else c.inkSecondary,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(999.dp))
-                                    .background(if (groupByParent) c.accentTint else androidx.compose.ui.graphics.Color.Transparent)
-                                    .clickable { groupByParent = true }
-                                    .padding(horizontal = 10.dp, vertical = 4.dp),
-                            )
+                            val detailedLabel = stringResource(R.string.progress_muscle_view_detailed)
+                            com.forge.workout.ui.components.ForgeTooltipBox(tooltip = detailedLabel) {
+                                Text(
+                                    text = detailedLabel,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = if (!groupByParent) FontWeight.SemiBold else FontWeight.Normal,
+                                    color = if (!groupByParent) c.onAccentTint else c.inkSecondary,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(if (!groupByParent) c.accentTint else androidx.compose.ui.graphics.Color.Transparent)
+                                        .clickable { groupByParent = false }
+                                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                                )
+                            }
+                            val groupedLabel = stringResource(R.string.progress_muscle_view_grouped)
+                            com.forge.workout.ui.components.ForgeTooltipBox(tooltip = groupedLabel) {
+                                Text(
+                                    text = groupedLabel,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = if (groupByParent) FontWeight.SemiBold else FontWeight.Normal,
+                                    color = if (groupByParent) c.onAccentTint else c.inkSecondary,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(if (groupByParent) c.accentTint else androidx.compose.ui.graphics.Color.Transparent)
+                                        .clickable { groupByParent = true }
+                                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                                )
+                            }
                         }
                     }
                 }
@@ -408,35 +425,40 @@ private fun TrendsSegment(
                 items = state.recentPrs.take(5),
                 key = { idx, pr -> "pr_${pr.sessionId}_${pr.exerciseId}_${pr.metric}_$idx" },
             ) { idx, pr ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onOpenExerciseProgress(pr.exerciseId) }
-                        .padding(vertical = 14.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+                com.forge.workout.ui.components.ForgeTooltipBox(
+                    tooltip = stringResource(R.string.tooltip_progress_exercise_row),
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onOpenExerciseProgress(pr.exerciseId) }
+                            .padding(vertical = 14.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                            Text(
+                                text = pr.exerciseName.ifBlank { stringResource(R.string.common_exercise_fallback) },
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = c.inkPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = "${pr.metric.localizedLabel()} · ${dateFormat.format(Date(pr.date))}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = c.inkSecondary,
+                            )
+                        }
                         Text(
-                            text = pr.exerciseName.ifBlank { stringResource(R.string.common_exercise_fallback) },
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = c.inkPrimary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            text = "${pr.metric.localizedLabel()} · ${dateFormat.format(Date(pr.date))}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = c.inkSecondary,
+                            text = pr.metric.localizedValue(pr.value, state.settings.weightUnit),
+                            style = ForgeNumericStyles.metricMedium,
+                            color = c.accent,
                         )
                     }
-                    Text(
-                        text = pr.metric.localizedValue(pr.value, state.settings.weightUnit),
-                        style = ForgeNumericStyles.metricMedium,
-                        color = c.accent,
-                    )
                 }
                 if (idx < state.recentPrs.take(5).lastIndex) {
                     ForgeHairline()
@@ -457,14 +479,18 @@ private fun TrendsSegment(
                 items = state.trainedExercises,
                 key = { _, ex -> "trained_${ex.exerciseId}" },
             ) { idx, ex ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onOpenExerciseProgress(ex.exerciseId) }
-                        .padding(vertical = 15.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+                com.forge.workout.ui.components.ForgeTooltipBox(
+                    tooltip = stringResource(R.string.tooltip_progress_exercise_row),
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onOpenExerciseProgress(ex.exerciseId) }
+                            .padding(vertical = 15.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                     Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                         Text(
                             text = ex.name.ifBlank { stringResource(R.string.common_exercise_fallback) },
@@ -484,7 +510,7 @@ private fun TrendsSegment(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         ex.bestRecord?.let { best ->
                             Text(
-                                text = ex.bestMetric.localizedValue(best.value, state.settings.weightUnit),
+                                text = ex.bestMetric.localizedValue(best.value, state.settings.weightUnit, ex.kind),
                                 style = ForgeNumericStyles.metricMedium,
                                 color = c.inkPrimary,
                             )
@@ -497,6 +523,7 @@ private fun TrendsSegment(
                             modifier = Modifier.size(18.dp),
                         )
                     }
+                }
                 }
                 if (idx < state.trainedExercises.lastIndex) {
                     ForgeHairline()
@@ -531,37 +558,42 @@ private fun TrendsSegment(
                 Spacer(Modifier.height(12.dp))
                 ids.forEachIndexed { idx, sId ->
                     val ses = state.sessionsById[sId]
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                pickerDaySessionIds = null
-                                onOpenSession(sId)
-                            }
-                            .padding(vertical = 13.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
+                    com.forge.workout.ui.components.ForgeTooltipBox(
+                        tooltip = stringResource(R.string.tooltip_history_session_row),
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = ses?.session?.routineNameSnapshot?.ifBlank { stringResource(R.string.common_free_workout) }
-                                    ?: stringResource(R.string.common_workout_fallback),
-                                style = MaterialTheme.typography.titleSmall,
-                                color = c.inkPrimary,
-                            )
-                            if (ses != null) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    pickerDaySessionIds = null
+                                    onOpenSession(sId)
+                                }
+                                .padding(vertical = 13.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "${timeFormat.format(Date(ses.session.startedAt))} · ${localizedPluralsSets(ses.totalCompletedSets)}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = c.inkSecondary,
+                                    text = ses?.session?.routineNameSnapshot?.ifBlank { stringResource(R.string.common_free_workout) }
+                                        ?: stringResource(R.string.common_workout_fallback),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = c.inkPrimary,
                                 )
+                                if (ses != null) {
+                                    Text(
+                                        text = "${timeFormat.format(Date(ses.session.startedAt))} · ${localizedPluralsSets(ses.totalCompletedSets)}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = c.inkSecondary,
+                                    )
+                                }
                             }
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                contentDescription = null,
+                                tint = c.inkMuted,
+                            )
                         }
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                            contentDescription = null,
-                            tint = c.inkMuted,
-                        )
                     }
                     if (idx < ids.lastIndex) ForgeHairline()
                 }
@@ -622,18 +654,22 @@ private fun BodySegment(
                         style = MaterialTheme.typography.labelMedium,
                         color = c.inkSecondary,
                     )
-                    Text(
-                        text = stringResource(R.string.progress_log_weight),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = c.accent,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable {
-                                editingBw = null
-                                showBwSheet = true
-                            }
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
-                    )
+                    com.forge.workout.ui.components.ForgeTooltipBox(
+                        tooltip = stringResource(R.string.tooltip_progress_log_bw),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.progress_log_weight),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = c.accent,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable {
+                                    editingBw = null
+                                    showBwSheet = true
+                                }
+                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                        )
+                    }
                 }
                 Spacer(Modifier.height(6.dp))
                 Text(
@@ -693,17 +729,21 @@ private fun BodySegment(
                         "$sign${UnitConverter.formatDecimal(disp, 1)} ${unit.symbol}"
                     } else null
                 }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable {
-                            editingBw = bw
-                            showBwSheet = true
-                        }
-                        .padding(vertical = 13.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+                com.forge.workout.ui.components.ForgeTooltipBox(
+                    tooltip = stringResource(R.string.tooltip_progress_bw_row),
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                editingBw = bw
+                                showBwSheet = true
+                            }
+                            .padding(vertical = 13.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                     Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
@@ -735,7 +775,10 @@ private fun BodySegment(
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
-                    IconButton(onClick = { pendingDeleteBwId = bw.id }) {
+                    ForgeTooltipIconButton(
+                        tooltip = stringResource(R.string.progress_delete_weigh_in_desc),
+                        onClick = { pendingDeleteBwId = bw.id },
+                    ) {
                         Icon(
                             imageVector = Icons.Outlined.Delete,
                             contentDescription = stringResource(R.string.progress_delete_weigh_in_desc),
@@ -743,6 +786,7 @@ private fun BodySegment(
                             modifier = Modifier.size(18.dp),
                         )
                     }
+                }
                 }
                 if (idx < state.bodyweightEntries.lastIndex) {
                     ForgeHairline()
@@ -762,6 +806,7 @@ private fun BodySegment(
                     editingMeas = null
                     showMeasSheet = true
                 },
+                actionTooltip = stringResource(R.string.tooltip_progress_log_meas),
             )
             Spacer(Modifier.height(8.dp))
         }
@@ -773,6 +818,7 @@ private fun BodySegment(
                     title = stringResource(R.string.progress_meas_empty_title),
                     description = stringResource(R.string.progress_meas_empty_desc),
                     primaryActionLabel = stringResource(R.string.progress_log_measurements),
+                    primaryActionTooltip = stringResource(R.string.tooltip_progress_log_meas),
                     onPrimaryAction = {
                         editingMeas = null
                         showMeasSheet = true
@@ -817,17 +863,21 @@ private fun BodySegment(
                         add("${part.localizedLabel()} ${UnitConverter.formatDecimal(v, 1)}cm")
                     }
                 }.joinToString(" · ")
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable {
-                            editingMeas = entry
-                            showMeasSheet = true
-                        }
-                        .padding(vertical = 13.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+                com.forge.workout.ui.components.ForgeTooltipBox(
+                    tooltip = stringResource(R.string.tooltip_progress_meas_row),
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                editingMeas = entry
+                                showMeasSheet = true
+                            }
+                            .padding(vertical = 13.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                     Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
                         Text(
                             text = dateFormat.format(Date(entry.takenAt)),
@@ -853,7 +903,10 @@ private fun BodySegment(
                             )
                         }
                     }
-                    IconButton(onClick = { pendingDeleteMeasId = entry.id }) {
+                    ForgeTooltipIconButton(
+                        tooltip = stringResource(R.string.progress_delete_measurement_desc),
+                        onClick = { pendingDeleteMeasId = entry.id },
+                    ) {
                         Icon(
                             imageVector = Icons.Outlined.Delete,
                             contentDescription = stringResource(R.string.progress_delete_measurement_desc),
@@ -861,6 +914,7 @@ private fun BodySegment(
                             modifier = Modifier.size(18.dp),
                         )
                     }
+                }
                 }
                 if (idx < state.measurementEntries.lastIndex) {
                     ForgeHairline()
@@ -950,7 +1004,7 @@ private fun TrendStatColumn(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun BodyweightEntrySheet(
     existing: BodyweightEntry?,
@@ -973,13 +1027,16 @@ private fun BodyweightEntrySheet(
     var notes by remember(existing) { mutableStateOf(existing?.notes ?: "") }
     var showDatePicker by remember { mutableStateOf(false) }
 
-        var weightTouched by remember(existing) { mutableStateOf(false) }
+    var weightTouched by remember(existing) { mutableStateOf(false) }
+    val isImeVisible = WindowInsets.isImeVisible
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = c.surfaceSheet,
+        properties = ModalBottomSheetProperties(shouldDismissOnBackPress = !isImeVisible),
     ) {
+        ForgeImeBackHandler()
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1021,8 +1078,12 @@ private fun BodyweightEntrySheet(
                     style = MaterialTheme.typography.bodyMedium,
                     color = c.inkSecondary,
                 )
-                TextButton(onClick = { showDatePicker = true }) {
-                    Text(stringResource(R.string.progress_change_date), color = c.accent)
+                val changeDateLabel = stringResource(R.string.progress_change_date)
+                com.forge.workout.ui.components.ForgeTooltipTextButton(
+                    tooltip = changeDateLabel,
+                    onClick = { showDatePicker = true },
+                ) {
+                    Text(changeDateLabel, color = c.accent)
                 }
             }
             OutlinedTextField(
@@ -1053,17 +1114,23 @@ private fun BodyweightEntrySheet(
         DatePickerDialog(
             onDismissRequest = { showDatePicker = false },
             confirmButton = {
-                TextButton(
+                val okText = stringResource(R.string.common_ok)
+                com.forge.workout.ui.components.ForgeTooltipTextButton(
+                    tooltip = okText,
                     onClick = {
                         pickerState.selectedDateMillis?.let {
                             takenAtMs = UnitConverter.utcPickerMillisToLocalNoonMs(it)
                         }
                         showDatePicker = false
                     },
-                ) { Text(stringResource(R.string.common_ok), color = c.accent) }
+                ) { Text(okText, color = c.accent) }
             },
             dismissButton = {
-                TextButton(onClick = { showDatePicker = false }) { Text(stringResource(R.string.common_cancel), color = c.inkSecondary) }
+                val cancelText = stringResource(R.string.common_cancel)
+                com.forge.workout.ui.components.ForgeTooltipTextButton(
+                    tooltip = cancelText,
+                    onClick = { showDatePicker = false },
+                ) { Text(cancelText, color = c.inkSecondary) }
             },
         ) {
             DatePicker(state = pickerState)
@@ -1071,7 +1138,7 @@ private fun BodyweightEntrySheet(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun BodyMeasurementEntrySheet(
     existing: BodyMeasurementEntry?,
@@ -1092,16 +1159,20 @@ private fun BodyMeasurementEntrySheet(
     }
     var notes by remember(existing) { mutableStateOf(existing?.notes ?: "") }
     var showDatePicker by remember { mutableStateOf(false) }
+    val isImeVisible = WindowInsets.isImeVisible
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = c.surfaceSheet,
+        properties = ModalBottomSheetProperties(shouldDismissOnBackPress = !isImeVisible),
     ) {
+        ForgeImeBackHandler()
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
+                .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 24.dp),
@@ -1122,7 +1193,11 @@ private fun BodyMeasurementEntrySheet(
                     style = MaterialTheme.typography.bodyMedium,
                     color = c.inkSecondary,
                 )
-                TextButton(onClick = { showDatePicker = true }) { Text(stringResource(R.string.progress_change_date), color = c.accent) }
+                val changeDateLabel = stringResource(R.string.progress_change_date)
+                com.forge.workout.ui.components.ForgeTooltipTextButton(
+                    tooltip = changeDateLabel,
+                    onClick = { showDatePicker = true },
+                ) { Text(changeDateLabel, color = c.accent) }
             }
 
             BodyPart.entries.chunked(2).forEach { pair ->
@@ -1199,17 +1274,23 @@ private fun BodyMeasurementEntrySheet(
         DatePickerDialog(
             onDismissRequest = { showDatePicker = false },
             confirmButton = {
-                TextButton(
+                val okText = stringResource(R.string.common_ok)
+                com.forge.workout.ui.components.ForgeTooltipTextButton(
+                    tooltip = okText,
                     onClick = {
                         pickerState.selectedDateMillis?.let {
                             takenAtMs = UnitConverter.utcPickerMillisToLocalNoonMs(it)
                         }
                         showDatePicker = false
                     },
-                ) { Text(stringResource(R.string.common_ok), color = c.accent) }
+                ) { Text(okText, color = c.accent) }
             },
             dismissButton = {
-                TextButton(onClick = { showDatePicker = false }) { Text(stringResource(R.string.common_cancel), color = c.inkSecondary) }
+                val cancelText = stringResource(R.string.common_cancel)
+                com.forge.workout.ui.components.ForgeTooltipTextButton(
+                    tooltip = cancelText,
+                    onClick = { showDatePicker = false },
+                ) { Text(cancelText, color = c.inkSecondary) }
             },
         ) {
             DatePicker(state = pickerState)
@@ -1222,10 +1303,14 @@ fun formatMetricVal(
     value: Double,
     settings: AppSettings,
     context: Context,
+    kind: com.forge.workout.domain.model.ExerciseKind? = null,
 ): String = when (metric) {
     BestMetric.E1RM, BestMetric.WEIGHT -> UnitConverter.formatWeight(value, settings.weightUnit)
     BestMetric.VOLUME -> UnitConverter.formatVolume(value, settings.weightUnit)
-    BestMetric.REPS -> context.getString(R.string.common_reps_int, value.toInt())
+    BestMetric.REPS -> context.getString(
+        if (kind == com.forge.workout.domain.model.ExerciseKind.AMRAP) R.string.common_rounds_int else R.string.common_reps_int,
+        value.toInt(),
+    )
     BestMetric.TIME -> context.getString(R.string.common_seconds_short, value.toInt())
     BestMetric.DISTANCE -> UnitConverter.formatDistanceMeters(value)
 }

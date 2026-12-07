@@ -95,4 +95,54 @@ class SupersetLayoutTest {
         assertEquals(1, workingT.nextEntryIndex)
         assertTrue(workingT.suppressRestTimer)
     }
+
+    @Test
+    fun `circuit groups label C1 C2 C3 and emit transition and round rest seconds`() {
+        val circuitGroup = "${SupersetLayout.CIRCUIT_PREFIX}main"
+        assertTrue(SupersetLayout.isCircuitGroup(circuitGroup))
+        assertFalse(SupersetLayout.isCircuitGroup("g1"))
+
+        val labels = SupersetLayout.computeLabels(
+            listOf(circuitGroup, circuitGroup, null, "g1", "g1", circuitGroup),
+        )
+        assertEquals(listOf("C1", "C2", null, "A1", "A2", "C3"), labels)
+
+        val cfg = com.forge.workout.domain.model.ModalityConfig(
+            circuitTransitionSeconds = 12,
+            circuitRoundRestSeconds = 75,
+        )
+        fun circuitEntry(id: String, pos: Int, completed: Int) = entry(id, pos, circuitGroup, completed, totalSets = 2).let {
+            it.copy(entry = it.entry.copy(modalityConfig = cfg))
+        }
+
+        val entries = listOf(
+            circuitEntry("c0", 0, 0),
+            circuitEntry("c1", 1, 0),
+        )
+        val t1 = SupersetLayout.resolveTransition(entries, currentIndex = 0, completedSet = entries[0].sets[0])
+        assertEquals(1, t1.nextEntryIndex)
+        assertTrue(t1.isCircuitTransition)
+        assertFalse(t1.suppressRestTimer)
+        assertEquals(12, t1.circuitTransitionSeconds)
+
+        val entriesAfterC0 = listOf(
+            circuitEntry("c0", 0, 1),
+            circuitEntry("c1", 1, 0),
+        )
+        val tWrap = SupersetLayout.resolveTransition(entriesAfterC0, currentIndex = 1, completedSet = entriesAfterC0[1].sets[0])
+        assertEquals(0, tWrap.nextEntryIndex)
+        assertTrue(tWrap.isCircuitTransition)
+        assertEquals(75, tWrap.circuitTransitionSeconds)
+
+        // Final station of the final round -> no wrap and no automatic rest
+        val entriesFinal = listOf(
+            circuitEntry("c0", 0, 2),
+            circuitEntry("c1", 1, 1),
+        )
+        val tEnd = SupersetLayout.resolveTransition(entriesFinal, currentIndex = 1, completedSet = entriesFinal[1].sets[1])
+        assertNull(tEnd.nextEntryIndex)
+        assertTrue(tEnd.isCircuitTransition)
+        assertTrue(tEnd.suppressRestTimer)
+        assertEquals(0, tEnd.circuitTransitionSeconds)
+    }
 }

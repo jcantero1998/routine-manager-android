@@ -114,6 +114,22 @@ class SettingsViewModel(
         RestTimerForegroundService.ensureChannels(context.applicationContext, language)
     }
 
+    fun setShowRestCountdownNotification(enabled: Boolean) {
+        viewModelScope.launch {
+            container.settingsRepository.updateSettings {
+                it.copy(showRestCountdownNotification = enabled)
+            }
+            container.restTimerController.refreshServiceState()
+        }
+    }
+
+    fun testSound() {
+        container.alertPlayer.playRestComplete(
+            soundEnabled = true,
+            vibrationEnabled = settings.value.vibrationEnabled,
+        )
+    }
+
     fun setWeightUnit(unit: WeightUnit) = update { it.copy(weightUnit = unit) }
 
     fun setDefaultBarbellFromDisplay(displayValue: Double) {
@@ -194,7 +210,9 @@ class SettingsViewModel(
                 }
                 val result = container.backupManager.restoreBackup(payload, mode)
                 if (mode == ImportMode.REPLACE_ALL) {
-                    val referenced = payload.exercises.flatMap { it.imagePaths }.toSet()
+                    val referenced = container.exerciseRepository.getAll()
+                        .flatMap { it.imagePaths }
+                        .toSet()
                     container.imageStorageManager.pruneOrphans(referenced)
                 }
                 result

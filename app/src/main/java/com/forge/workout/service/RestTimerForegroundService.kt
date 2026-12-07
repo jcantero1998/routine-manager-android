@@ -18,9 +18,11 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import android.util.Log
 import com.forge.workout.ForgeApplication
 import com.forge.workout.MainActivity
 import com.forge.workout.R
+import com.forge.workout.data.preferences.SettingsRepository
 import com.forge.workout.domain.model.ActiveRestTimerState
 import com.forge.workout.domain.model.AppLanguage
 import com.forge.workout.domain.util.UnitConverter
@@ -239,7 +241,7 @@ class RestTimerForegroundService : Service() {
                 fresh.copy(lastAlertedTargetEpochMs = fresh.targetEndsAtEpochMs),
             )
         }
-        app.container.alertPlayer.playRestComplete(
+        app.container.alertPlayer.playRestCompleteAndWait(
             soundEnabled = settings.soundEnabled,
             vibrationEnabled = settings.vibrationEnabled,
         )
@@ -291,7 +293,8 @@ class RestTimerForegroundService : Service() {
     }
 
     companion object {
-        const val CHANNEL_ONGOING = "rest_timer_ongoing"
+        const val CHANNEL_ONGOING = "rest_timer_ongoing_v2"
+        private const val LEGACY_CHANNEL_ONGOING = "rest_timer_ongoing"
         const val CHANNEL_ALERT_V2 = "forge_rest_complete_v2"
         private const val LEGACY_CHANNEL_ALERT = "rest_timer_alert"
         const val ONGOING_NOTIFICATION_ID = 4001
@@ -315,13 +318,17 @@ class RestTimerForegroundService : Service() {
             val lCtx = ForgeLocale.localizedContext(context, language)
             val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
             nm.deleteNotificationChannel(LEGACY_CHANNEL_ALERT)
+            nm.deleteNotificationChannel(LEGACY_CHANNEL_ONGOING)
             val ongoing = NotificationChannel(
                 CHANNEL_ONGOING,
                 lCtx.getString(R.string.rest_channel_ongoing_name),
-                NotificationManager.IMPORTANCE_LOW,
+                NotificationManager.IMPORTANCE_DEFAULT,
             ).apply {
                 description = lCtx.getString(R.string.rest_channel_ongoing_desc)
+                setSound(null, null)
+                enableVibration(false)
                 setShowBadge(false)
+                lockscreenVisibility = Notification.VISIBILITY_PUBLIC
             }
             // Silent high-importance channel: AlertPlayer controls sound/vibration strictly by user settings.
             val alert = NotificationChannel(
@@ -409,6 +416,7 @@ class RestTimerForegroundService : Service() {
                 )
             } else if (state.targetEndsAtEpochMs > 0L) {
                 builder
+                    .setShowWhen(true)
                     .setUsesChronometer(true)
                     .setChronometerCountDown(true)
                     .setWhen(state.targetEndsAtEpochMs)
@@ -518,31 +526,141 @@ class RestTimerForegroundService : Service() {
 
 class AndroidRestServiceBridge(
     private val context: Context,
+    private val settingsRepo: SettingsRepository,
+    private val alertPlayer: AlertPlayer,
+    private val scope: CoroutineScope,
 ) : RestServiceBridge {
+    private var dispatchJob: Job? = null
+    private var inProcessWatcherJob: Job? = null
+
     override fun onRestStartedOrUpdated(state: ActiveRestTimerState) {
         RestTimerForegroundService.cancelAlertNotification(context)
-        dispatch(RestTimerForegroundService.ACTION_START_OR_UPDATE)
+        dispatchJob?.cancel()
+        dispatchJob = scope.launch {
+            val settings = settingsRepo.getSettings()
+            if (settings.showRestCountdownNotification) {
+                inProcessWatcherJob?.cancel()
+                val fgsStarted = dispatch(RestTimerForegroundService.ACTION_START_OR_UPDATE)
+                if (!fgsStarted) {
+                    RestTimerForegroundService.scheduleAlarm(context, state.targetEndsAtEpochMs)
+                    startInProcessWatcher(state)
+                }
+            } else {
+                stopForegroundServiceOnly()
+                RestTimerForegroundService.scheduleAlarm(context, state.targetEndsAtEpochMs)
+                startInProcessWatcher(state)
+            }
+        }
     }
 
     override fun onRestPaused(state: ActiveRestTimerState) {
-        dispatch(RestTimerForegroundService.ACTION_START_OR_UPDATE)
+        dispatchJob?.cancel()
+        inProcessWatcherJob?.cancel()
+        RestTimerForegroundService.cancelAlarm(context)
+        dispatchJob = scope.launch {
+            val settings = settingsRepo.getSettings()
+            if (settings.showRestCountdownNotification) {
+                dispatch(RestTimerForegroundService.ACTION_START_OR_UPDATE)
+            } else {
+                stopForegroundServiceOnly()
+            }
+        }
     }
 
     override fun onRestStopped() {
+        dispatchJob?.cancel()
+        inProcessWatcherJob?.cancel()
         RestTimerForegroundService.cancelAlarm(context)
         RestTimerForegroundService.cancelOngoingNotification(context)
         RestTimerForegroundService.cancelAlertNotification(context)
+        stopForegroundServiceOnly()
+    }
+
+    private fun stopForegroundServiceOnly() {
+        RestTimerForegroundService.cancelOngoingNotification(context)
         runCatching {
             context.stopService(Intent(context, RestTimerForegroundService::class.java))
         }
     }
 
-    private fun dispatch(action: String) {
+    private fun dispatch(action: String): Boolean {
         val intent = Intent(context, RestTimerForegroundService::class.java).apply {
             this.action = action
         }
-        runCatching {
+        return runCatching {
             ContextCompat.startForegroundService(context, intent)
+            true
+        }.onFailure { err ->
+            Log.w("AndroidRestBridge", "startForegroundService failed for $action", err)
+        }.getOrDefault(false)
+    }
+
+    private fun startInProcessWatcher(state: ActiveRestTimerState) {
+        inProcessWatcherJob?.cancel()
+        if (!state.isActive || state.isPaused || state.targetEndsAtEpochMs <= 0L) return
+        inProcessWatcherJob = scope.launch {
+            val remainingMs = state.targetEndsAtEpochMs - System.currentTimeMillis()
+            if (remainingMs <= 0L) {
+                handleInProcessExpired(state)
+                return@launch
+            }
+            val initialSettings = settingsRepo.getSettings()
+            val warnSec = initialSettings.preWarningSeconds.coerceIn(0, 60)
+            val warnWindowMs = warnSec * 1000L
+
+            if (warnWindowMs > 0L && remainingMs > warnWindowMs) {
+                delay(remainingMs - warnWindowMs)
+            }
+
+            if (warnSec > 5 && state.targetEndsAtEpochMs - System.currentTimeMillis() > 5000L) {
+                val live = settingsRepo.getSettings()
+                alertPlayer.playWarningCue(
+                    soundEnabled = live.soundEnabled,
+                    vibrationEnabled = live.vibrationEnabled,
+                )
+            }
+
+            var currentLeft = state.targetEndsAtEpochMs - System.currentTimeMillis()
+            var lastSec = -1
+            val finalTickMax = warnSec.coerceAtMost(5)
+            while (currentLeft > 0L) {
+                val sec = ceil(currentLeft / 1000.0).toInt()
+                if (sec in 1..finalTickMax && sec != lastSec) {
+                    lastSec = sec
+                    val liveSettings = settingsRepo.getSettings()
+                    alertPlayer.playCountdownTick(
+                        soundEnabled = liveSettings.soundEnabled,
+                        vibrationEnabled = liveSettings.vibrationEnabled,
+                    )
+                }
+                delay(minOf(250L, currentLeft))
+                currentLeft = state.targetEndsAtEpochMs - System.currentTimeMillis()
+            }
+
+            handleInProcessExpired(state)
+        }
+    }
+
+    private suspend fun handleInProcessExpired(state: ActiveRestTimerState) {
+        val fresh = settingsRepo.getRestTimerState()
+        if (!fresh.isActive || fresh.isPaused) return
+        if (fresh.lastAlertedTargetEpochMs == fresh.targetEndsAtEpochMs) return
+
+        RestTimerForegroundService.cancelAlarm(context)
+        val settings = settingsRepo.getSettings()
+        if (settings.autoCloseRest) {
+            settingsRepo.clearRestTimerState()
+        } else {
+            settingsRepo.saveRestTimerState(
+                fresh.copy(lastAlertedTargetEpochMs = fresh.targetEndsAtEpochMs),
+            )
+        }
+        alertPlayer.playRestCompleteAndWait(
+            soundEnabled = settings.soundEnabled,
+            vibrationEnabled = settings.vibrationEnabled,
+        )
+        if (settings.notificationsEnabled) {
+            RestTimerForegroundService.showCompletionNotification(context, state, settings.language)
         }
     }
 }

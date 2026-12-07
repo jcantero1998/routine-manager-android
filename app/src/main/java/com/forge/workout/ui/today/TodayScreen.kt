@@ -36,6 +36,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -46,6 +47,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -62,11 +66,15 @@ import com.forge.workout.data.auth.AuthState
 import com.forge.workout.data.coaching.AppView
 import com.forge.workout.data.sync.SyncStatus
 import com.forge.workout.di.AppContainer
+import com.forge.workout.domain.model.ActiveRestTimerState
 import com.forge.workout.domain.model.SessionStatus
 import com.forge.workout.domain.util.UnitConverter
+import com.forge.workout.ui.components.ActiveWorkoutHeroCard
 import com.forge.workout.ui.components.ForgeHairline
 import com.forge.workout.ui.components.ForgeHeroCard
 import com.forge.workout.ui.components.ForgePrimaryButton
+import com.forge.workout.ui.components.ForgeTooltipBox
+import com.forge.workout.ui.components.ForgeTooltipIconButton
 import com.forge.workout.ui.components.ForgeSectionLabel
 import com.forge.workout.ui.components.ForgeSurface
 import com.forge.workout.ui.i18n.LocalAppLocale
@@ -95,6 +103,8 @@ fun TodayScreen(
     onCreateRoutine: () -> Unit,
     onOpenSessionDetail: (String) -> Unit,
     onWorkoutStarted: (withWarmup: Boolean) -> Unit,
+    restState: ActiveRestTimerState = ActiveRestTimerState(),
+    onActiveHeroVisibleChanged: (Boolean) -> Unit = {},
 ) {
     val vm: TodayViewModel = viewModel(factory = TodayViewModel.factory(container))
     val state by vm.uiState.collectAsStateWithLifecycle()
@@ -114,6 +124,16 @@ fun TodayScreen(
     val active = state.activeSession
     val mesoToday = state.activeMesoToday
     val heroRoutine = state.suggestedRoutine
+    val density = LocalDensity.current
+
+    DisposableEffect(active?.session?.id) {
+        if (active == null) {
+            onActiveHeroVisibleChanged(false)
+        }
+        onDispose {
+            onActiveHeroVisibleChanged(false)
+        }
+    }
 
     var heroNowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(active?.session?.id, active?.session?.status) {
@@ -169,7 +189,8 @@ fun TodayScreen(
                         syncState.fatalCount > 0)
                 ) {
                     val hasError = syncState.status == SyncStatus.ERROR || syncState.fatalCount > 0
-                    IconButton(
+                    ForgeTooltipIconButton(
+                        tooltip = stringResource(R.string.home_sync_desc),
                         onClick = onOpenAccount,
                         modifier = Modifier.size(48.dp),
                     ) {
@@ -180,7 +201,8 @@ fun TodayScreen(
                         )
                     }
                 }
-                IconButton(
+                ForgeTooltipIconButton(
+                    tooltip = stringResource(R.string.home_settings_desc),
                     onClick = onOpenSettings,
                     modifier = Modifier.size(48.dp),
                 ) {
@@ -207,6 +229,7 @@ fun TodayScreen(
                     label = stringResource(R.string.app_mode_coach_chip),
                     icon = Icons.Outlined.Groups,
                     iconTint = c.accent,
+                    tooltip = stringResource(R.string.tooltip_home_coach_portal),
                     onClick = {
                         container.appModeManager.setAppView(AppView.TRAINER)
                         onOpenCoachPortal()
@@ -216,11 +239,13 @@ fun TodayScreen(
             HomeQuickActionChip(
                 label = stringResource(R.string.home_assistant_desc),
                 icon = Icons.Outlined.AutoAwesome,
+                tooltip = stringResource(R.string.tooltip_home_assistant),
                 onClick = onOpenAssistant,
             )
             HomeQuickActionChip(
                 label = stringResource(R.string.home_timers_desc),
                 icon = Icons.Outlined.Timer,
+                tooltip = stringResource(R.string.tooltip_home_timers),
                 onClick = onOpenTimers,
             )
         }
@@ -245,62 +270,24 @@ fun TodayScreen(
         // 1. Single Hero Spotlight
         when {
             active != null -> {
-                ForgeHeroCard(modifier = Modifier.fillMaxWidth()) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .size(7.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    if (active.session.status == SessionStatus.PAUSED) c.inkMuted else c.accent,
-                                ),
-                        )
-                        Spacer(Modifier.width(7.dp))
-                        Text(
-                            text = stringResource(
-                                if (active.session.status == SessionStatus.PAUSED) {
-                                    R.string.home_workout_paused_badge
-                                } else {
-                                    R.string.home_workout_in_progress_badge
-                                },
-                            ),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (active.session.status == SessionStatus.PAUSED) c.inkSecondary else c.accent,
-                        )
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    Text(
-                        text = active.session.routineNameSnapshot.ifBlank { stringResource(R.string.common_empty_workout) },
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = c.inkPrimary,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = stringResource(
-                            R.string.home_sets_of_total,
-                            active.totalCompletedSets,
-                            active.totalSets,
-                            UnitConverter.formatDurationMs(active.session.netDurationMs(heroNowMs)),
-                        ),
-                        style = ForgeNumericStyles.metricSmall,
-                        color = c.inkSecondary,
-                    )
-                    Spacer(Modifier.height(20.dp))
-                    ForgePrimaryButton(
-                        text = stringResource(R.string.home_continue_workout),
-                        icon = Icons.Default.PlayArrow,
-                        onClick = { onWorkoutStarted(false) },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
+                val thresholdPx = with(density) { 80.dp.toPx() }
+                ActiveWorkoutHeroCard(
+                    sessionDetails = active,
+                    restState = restState,
+                    onContinueClick = { onWorkoutStarted(false) },
+                    modifier = Modifier.onGloballyPositioned { coords ->
+                        if (coords.isAttached) {
+                            onActiveHeroVisibleChanged(coords.boundsInWindow().bottom > thresholdPx)
+                        }
+                    },
+                )
             }
 
             heroRoutine != null -> {
                 ForgeHeroCard(
                     modifier = Modifier.fillMaxWidth(),
                     onClick = { onOpenRoutine(heroRoutine.routine.id) },
+                    tooltip = stringResource(R.string.tooltip_home_hero_routine),
                 ) {
                     val badgeText = when {
                         mesoToday != null && heroRoutine.routine.id == mesoToday.routineId ->
@@ -380,6 +367,13 @@ fun TodayScreen(
                         loading = isStarting,
                         onClick = { vm.startRoutine(heroRoutine.routine.id, onWorkoutStarted) },
                         modifier = Modifier.fillMaxWidth(),
+                        tooltip = stringResource(
+                            if (mesoToday != null && heroRoutine.routine.id == mesoToday.routineId) {
+                                R.string.tooltip_home_start_meso_today
+                            } else {
+                                R.string.tooltip_home_start_routine
+                            },
+                        ),
                     )
                 }
             }
@@ -408,29 +402,38 @@ fun TodayScreen(
                         text = stringResource(R.string.home_create_routine),
                         onClick = onCreateRoutine,
                         modifier = Modifier.fillMaxWidth(),
+                        tooltip = stringResource(R.string.routines_new_desc),
                     )
                     Spacer(Modifier.height(14.dp))
-                    Text(
-                        text = stringResource(R.string.home_empty_workout_short),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = c.inkSecondary,
-                        modifier = Modifier
-                            .align(Alignment.CenterHorizontally)
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable { vm.startFreeWorkout(onWorkoutStarted) }
-                            .padding(horizontal = 10.dp, vertical = 6.dp),
-                    )
+                    ForgeTooltipBox(
+                        tooltip = stringResource(R.string.tooltip_home_start_free),
+                        modifier = Modifier.align(Alignment.CenterHorizontally),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.home_empty_workout_short),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = c.inkSecondary,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { vm.startFreeWorkout(onWorkoutStarted) }
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                        )
+                    }
                     Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = stringResource(R.string.onboarding_open_from_home),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = c.accent,
-                        modifier = Modifier
-                            .align(Alignment.CenterHorizontally)
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable(onClick = onOpenOnboarding)
-                            .padding(horizontal = 10.dp, vertical = 6.dp),
-                    )
+                    ForgeTooltipBox(
+                        tooltip = stringResource(R.string.tooltip_home_onboarding),
+                        modifier = Modifier.align(Alignment.CenterHorizontally),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.onboarding_open_from_home),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = c.accent,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable(onClick = onOpenOnboarding)
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                        )
+                    }
                 }
             }
         }
@@ -442,6 +445,7 @@ fun TodayScreen(
                 onClick = { onOpenMesocycle(activeBlock.mesocycle.id) },
                 modifier = Modifier.fillMaxWidth(),
                 cornerRadius = 16.dp,
+                tooltip = stringResource(R.string.tooltip_home_active_meso),
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -486,6 +490,7 @@ fun TodayScreen(
                 onClick = onOpenTimers,
                 modifier = Modifier.fillMaxWidth(),
                 cornerRadius = 16.dp,
+                tooltip = stringResource(R.string.tooltip_home_running_timer),
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -523,40 +528,45 @@ fun TodayScreen(
         if (active == null && heroRoutine != null) {
             Spacer(Modifier.height(16.dp))
             ForgeHairline()
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(enabled = !isStarting) { vm.startFreeWorkout(onWorkoutStarted) }
-                    .padding(vertical = 15.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
+            ForgeTooltipBox(
+                tooltip = stringResource(R.string.tooltip_home_start_free),
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(enabled = !isStarting) { vm.startFreeWorkout(onWorkoutStarted) }
+                        .padding(vertical = 15.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Bolt,
+                            contentDescription = null,
+                            tint = c.inkSecondary,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            text = stringResource(R.string.home_start_empty_workout),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Medium,
+                            color = c.inkPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                     Icon(
-                        imageVector = Icons.Default.Bolt,
+                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                         contentDescription = null,
-                        tint = c.inkSecondary,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(Modifier.width(10.dp))
-                    Text(
-                        text = stringResource(R.string.home_start_empty_workout),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Medium,
-                        color = c.inkPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        tint = c.inkMuted,
+                        modifier = Modifier.size(20.dp),
                     )
                 }
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                    contentDescription = null,
-                    tint = c.inkMuted,
-                    modifier = Modifier.size(20.dp),
-                )
             }
             ForgeHairline()
         }
@@ -568,56 +578,61 @@ fun TodayScreen(
             ForgeSectionLabel(title = stringResource(R.string.home_last_workout_section))
             Spacer(Modifier.height(8.dp))
             ForgeHairline()
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onOpenSessionDetail(last.session.id) }
-                    .padding(vertical = 15.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
+            ForgeTooltipBox(
+                tooltip = stringResource(R.string.tooltip_home_last_workout),
+                modifier = Modifier.fillMaxWidth(),
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = last.session.routineNameSnapshot.ifBlank { stringResource(R.string.common_empty_workout) },
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = c.inkPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Spacer(Modifier.height(3.dp))
-                    val relativeDay = when (val daysAgo = state.lastSessionDaysAgo ?: 0) {
-                        0 -> stringResource(R.string.common_today)
-                        1 -> stringResource(R.string.common_yesterday)
-                        else -> stringResource(R.string.common_days_ago, daysAgo)
-                    }
-                    val humanDur = formatHumanDuration(last.session.netDurationMs())
-                    val setStr = localizedPluralsSets(last.totalCompletedSets)
-                    val summary = buildString {
-                        append(relativeDay)
-                        append(" · ")
-                        append(humanDur)
-                        append(" · ")
-                        append(setStr)
-                        if (state.lastSessionVolumeKg > 0.0) {
-                            append(" · ")
-                            append(UnitConverter.formatVolume(state.lastSessionVolumeKg, state.settings.weightUnit))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onOpenSessionDetail(last.session.id) }
+                        .padding(vertical = 15.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = last.session.routineNameSnapshot.ifBlank { stringResource(R.string.common_empty_workout) },
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = c.inkPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Spacer(Modifier.height(3.dp))
+                        val relativeDay = when (val daysAgo = state.lastSessionDaysAgo ?: 0) {
+                            0 -> stringResource(R.string.common_today)
+                            1 -> stringResource(R.string.common_yesterday)
+                            else -> stringResource(R.string.common_days_ago, daysAgo)
                         }
+                        val humanDur = formatHumanDuration(last.session.netDurationMs())
+                        val setStr = localizedPluralsSets(last.totalCompletedSets)
+                        val summary = buildString {
+                            append(relativeDay)
+                            append(" · ")
+                            append(humanDur)
+                            append(" · ")
+                            append(setStr)
+                            if (state.lastSessionVolumeKg > 0.0) {
+                                append(" · ")
+                                append(UnitConverter.formatVolume(state.lastSessionVolumeKg, state.settings.weightUnit))
+                            }
+                        }
+                        Text(
+                            text = summary,
+                            style = ForgeNumericStyles.metricSmall,
+                            color = c.inkSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
-                    Text(
-                        text = summary,
-                        style = ForgeNumericStyles.metricSmall,
-                        color = c.inkSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = c.inkMuted,
+                        modifier = Modifier.size(20.dp),
                     )
                 }
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                    contentDescription = null,
-                    tint = c.inkMuted,
-                    modifier = Modifier.size(20.dp),
-                )
             }
             ForgeHairline()
         }
@@ -634,88 +649,97 @@ fun TodayScreen(
                 title = stringResource(R.string.home_routines_section),
                 actionLabel = stringResource(R.string.home_routines_all),
                 onActionClick = onOpenRoutinesTab,
+                actionTooltip = stringResource(R.string.tooltip_nav_routines),
             )
             Spacer(Modifier.height(8.dp))
             ForgeHairline()
             quickRoutines.forEach { rwe ->
                 val scheduledToday = state.todayDate.dayOfWeek.value in rwe.routine.scheduledDays
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onOpenRoutine(rwe.routine.id) }
-                        .padding(vertical = 15.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                ForgeTooltipBox(
+                    tooltip = stringResource(R.string.tooltip_home_quick_routine),
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onOpenRoutine(rwe.routine.id) }
+                            .padding(vertical = 15.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = rwe.routine.name,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = c.inkPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false),
+                                )
+                                if (scheduledToday) {
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(
+                                        text = stringResource(R.string.common_today),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = c.accent,
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.height(2.dp))
+                            val allRowMuscles = rwe.items
+                                .flatMap { it.exercise.muscleGroups }
+                                .distinct()
+                            val rowMuscleText = if (allRowMuscles.isEmpty()) {
+                                ""
+                            } else {
+                                val shown = allRowMuscles.take(2).map { it.localizedLabel() }.joinToString(", ")
+                                val extra = allRowMuscles.size - 2
+                                if (extra > 0) "$shown +$extra" else shown
+                            }
+                            val rowSets = rwe.items.sumOf { it.prescription.targetSets }
+                            val rowSub = buildList {
+                                if (rowMuscleText.isNotEmpty()) add(rowMuscleText)
+                                add(localizedPluralsExercises(rwe.items.size))
+                                if (rowSets > 0) add(localizedPluralsSets(rowSets))
+                            }.joinToString(" · ")
                             Text(
-                                text = rwe.routine.name,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = c.inkPrimary,
+                                text = rowSub,
+                                style = ForgeNumericStyles.metricSmall,
+                                color = c.inkSecondary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f, fill = false),
                             )
-                            if (scheduledToday) {
-                                Spacer(Modifier.width(8.dp))
-                                Text(
-                                    text = stringResource(R.string.common_today),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = c.accent,
-                                )
-                            }
                         }
-                        Spacer(Modifier.height(2.dp))
-                        val allRowMuscles = rwe.items
-                            .flatMap { it.exercise.muscleGroups }
-                            .distinct()
-                        val rowMuscleText = if (allRowMuscles.isEmpty()) {
-                            ""
-                        } else {
-                            val shown = allRowMuscles.take(2).map { it.localizedLabel() }.joinToString(", ")
-                            val extra = allRowMuscles.size - 2
-                            if (extra > 0) "$shown +$extra" else shown
-                        }
-                        val rowSets = rwe.items.sumOf { it.prescription.targetSets }
-                        val rowSub = buildList {
-                            if (rowMuscleText.isNotEmpty()) add(rowMuscleText)
-                            add(localizedPluralsExercises(rwe.items.size))
-                            if (rowSets > 0) add(localizedPluralsSets(rowSets))
-                        }.joinToString(" · ")
-                        Text(
-                            text = rowSub,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = c.inkSecondary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    if (active == null) {
-                        Spacer(Modifier.width(8.dp))
-                        Box(
-                            modifier = Modifier
-                                .size(48.dp)
-                                .clip(CircleShape)
-                                .clickable(enabled = !isStarting) {
-                                    vm.startRoutine(rwe.routine.id, onWorkoutStarted)
-                                },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(38.dp)
-                                    .clip(CircleShape)
-                                    .background(c.surfaceSubtle),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.PlayArrow,
-                                    contentDescription = stringResource(R.string.home_start_routine_desc, rwe.routine.name),
-                                    tint = c.inkPrimary,
-                                    modifier = Modifier.size(18.dp),
-                                )
+                        if (active == null) {
+                            Spacer(Modifier.width(8.dp))
+                            val startRoutineDesc = stringResource(R.string.home_start_routine_desc, rwe.routine.name)
+                            ForgeTooltipBox(tooltip = startRoutineDesc) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .clip(CircleShape)
+                                        .clickable(enabled = !isStarting) {
+                                            vm.startRoutine(rwe.routine.id, onWorkoutStarted)
+                                        },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(38.dp)
+                                            .clip(CircleShape)
+                                            .background(c.surfaceSubtle),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.PlayArrow,
+                                            contentDescription = startRoutineDesc,
+                                            tint = c.inkPrimary,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -734,13 +758,15 @@ private fun HomeQuickActionChip(
     icon: ImageVector,
     onClick: () -> Unit,
     iconTint: Color = ForgeThemeTokens.colors.inkSecondary,
+    tooltip: String = label,
     modifier: Modifier = Modifier,
 ) {
     val c = ForgeThemeTokens.colors
-    Surface(
-        modifier = modifier
-            .clip(RoundedCornerShape(percent = 50))
-            .clickable(role = Role.Button, onClick = onClick),
+    ForgeTooltipBox(tooltip = tooltip, modifier = modifier) {
+        Surface(
+            modifier = Modifier
+                .clip(RoundedCornerShape(percent = 50))
+                .clickable(role = Role.Button, onClick = onClick),
         shape = RoundedCornerShape(percent = 50),
         color = c.surfaceSubtle,
         border = null,
@@ -764,6 +790,7 @@ private fun HomeQuickActionChip(
                 maxLines = 1,
             )
         }
+    }
     }
 }
 

@@ -10,6 +10,7 @@ import com.forge.workout.domain.model.AppSettings
 import com.forge.workout.domain.model.Equipment
 import com.forge.workout.domain.model.Exercise
 import com.forge.workout.domain.model.ExerciseKind
+import com.forge.workout.domain.model.ModalityConfig
 import com.forge.workout.domain.model.MuscleGroup
 import com.forge.workout.domain.model.SetTarget
 import com.forge.workout.domain.model.WeightCountMode
@@ -41,6 +42,7 @@ data class ExerciseEditUiState(
     val name: String = "",
     val nameError: UiText? = null,
     val kind: ExerciseKind = ExerciseKind.WEIGHT_REPS,
+    val modalityConfig: ModalityConfig = ModalityConfig(),
     val muscleGroups: Set<MuscleGroup> = emptySet(),
     val equipment: Set<Equipment> = emptySet(),
     val unilateral: Boolean = false,
@@ -121,6 +123,7 @@ class ExerciseEditViewModel(
                         isLoaded = true,
                         name = existing.name,
                         kind = existing.kind,
+                        modalityConfig = existing.modalityConfig ?: ModalityConfig.defaultFor(existing.kind) ?: ModalityConfig(),
                         muscleGroups = existing.muscleGroups.toSet(),
                         equipment = existing.equipment.toSet(),
                         unilateral = existing.unilateral,
@@ -164,7 +167,59 @@ class ExerciseEditViewModel(
     }
 
     fun setKind(kind: ExerciseKind) {
-        _uiState.update { it.copy(kind = kind) }
+        _uiState.update { s ->
+            val seededConfig = ModalityConfig.defaultFor(kind)?.let { def ->
+                val cur = s.modalityConfig
+                when (kind) {
+                    ExerciseKind.TABATA -> cur.copy(
+                        tabataWorkSeconds = cur.tabataWorkSeconds ?: def.tabataWorkSeconds,
+                        tabataRestSeconds = cur.tabataRestSeconds ?: def.tabataRestSeconds,
+                        tabataRounds = cur.tabataRounds ?: def.tabataRounds,
+                    )
+                    ExerciseKind.EMOM -> cur.copy(
+                        emomIntervalSeconds = cur.emomIntervalSeconds ?: def.emomIntervalSeconds,
+                        emomRounds = cur.emomRounds ?: def.emomRounds,
+                        emomTargetReps = cur.emomTargetReps ?: def.emomTargetReps,
+                    )
+                    ExerciseKind.AMRAP -> cur.copy(
+                        amrapDurationSeconds = cur.amrapDurationSeconds ?: def.amrapDurationSeconds,
+                    )
+                    ExerciseKind.ISOMETRIC_HOLD -> cur.copy(
+                        holdTargetSeconds = cur.holdTargetSeconds ?: def.holdTargetSeconds,
+                        holdPrepSeconds = cur.holdPrepSeconds ?: def.holdPrepSeconds,
+                    )
+                    ExerciseKind.REST_PAUSE -> cur.copy(
+                        restPauseMiniRestSeconds = cur.restPauseMiniRestSeconds ?: def.restPauseMiniRestSeconds,
+                        restPauseTargetMiniSets = cur.restPauseTargetMiniSets ?: def.restPauseTargetMiniSets,
+                        restPauseRepThreshold = cur.restPauseRepThreshold ?: def.restPauseRepThreshold,
+                    )
+                    ExerciseKind.TEMPO -> cur.copy(
+                        tempoEccentricSec = cur.tempoEccentricSec ?: def.tempoEccentricSec,
+                        tempoBottomPauseSec = cur.tempoBottomPauseSec ?: def.tempoBottomPauseSec,
+                        tempoConcentricSec = cur.tempoConcentricSec ?: def.tempoConcentricSec,
+                        tempoTopPauseSec = cur.tempoTopPauseSec ?: def.tempoTopPauseSec,
+                    )
+                    else -> cur
+                }
+            } ?: s.modalityConfig
+            val adjustedSets = when {
+                s.isEditing -> s.defaultSetsText
+                (kind.isTimedBlock || kind == ExerciseKind.REST_PAUSE) && s.defaultSetsText == "3" -> "1"
+                !kind.isTimedBlock && kind != ExerciseKind.REST_PAUSE && s.defaultSetsText == "1" -> "3"
+                else -> s.defaultSetsText
+            }
+            val nextPerSet = if (kind.isTimedBlock) false else s.perSetEnabled
+            s.copy(
+                kind = kind,
+                modalityConfig = seededConfig,
+                defaultSetsText = adjustedSets,
+                perSetEnabled = nextPerSet,
+            )
+        }
+    }
+
+    fun setModalityConfig(config: ModalityConfig) {
+        _uiState.update { it.copy(modalityConfig = config) }
     }
 
     fun toggleMuscle(muscle: MuscleGroup) {
@@ -366,6 +421,7 @@ class ExerciseEditViewModel(
                 id = id,
                 name = trimmedName,
                 kind = s.kind,
+                modalityConfig = if (s.kind.hasModalityConfig) s.modalityConfig.takeUnless { it.isEmpty() } else null,
                 muscleGroups = s.muscleGroups.toList(),
                 equipment = s.equipment.toList(),
                 unilateral = s.unilateral,

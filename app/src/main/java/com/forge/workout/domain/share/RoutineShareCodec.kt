@@ -5,6 +5,7 @@ import com.forge.workout.data.repository.RoutineRepository
 import com.forge.workout.domain.model.Equipment
 import com.forge.workout.domain.model.Exercise
 import com.forge.workout.domain.model.ExerciseKind
+import com.forge.workout.domain.model.ModalityConfig
 import com.forge.workout.domain.model.MuscleGroup
 import com.forge.workout.domain.model.Routine
 import com.forge.workout.domain.model.RoutineExercise
@@ -49,6 +50,8 @@ data class SharedExerciseWire(
     val createdAt: Long = 0L,
     val updatedAt: Long = 0L,
     val deletedAt: Long? = null,
+    val forgeExerciseKind: String? = null,
+    val modalityConfig: ModalityConfig? = null,
 )
 
 @Serializable
@@ -65,6 +68,8 @@ data class SharedRoutineWire(
     val createdAt: Long = 0L,
     val updatedAt: Long = 0L,
     val deletedAt: Long? = null,
+    val forgeExerciseKind: String? = null,
+    val modalityConfig: ModalityConfig? = null,
 )
 
 @Serializable
@@ -82,7 +87,12 @@ data class SharedPrescriptionWire(
     val restSeconds: Int? = null,
     val setTargets: List<SetTarget> = emptyList(),
     val supersetGroup: String? = null,
+    val tabataWorkSeconds: Int? = null,
+    val tabataRestSeconds: Int? = null,
+    val tabataRounds: Int? = null,
     val notes: String = "",
+    val kindOverride: ExerciseKind? = null,
+    val modalityConfig: ModalityConfig? = null,
 )
 
 @Serializable
@@ -185,6 +195,8 @@ object RoutineShareCodec {
                 createdAt = ex.createdAt,
                 updatedAt = ex.updatedAt,
                 deletedAt = null,
+                forgeExerciseKind = if (ex.kind !in ExerciseKind.pwaClassicKinds) toForgeKind(ex.kind) else null,
+                modalityConfig = ex.modalityConfig?.takeUnless { it.isEmpty() },
             )
         }
 
@@ -204,7 +216,12 @@ object RoutineShareCodec {
                 restSeconds = rx.restSeconds,
                 setTargets = rx.setTargets,
                 supersetGroup = rx.supersetGroup,
+                tabataWorkSeconds = rx.tabataWorkSeconds,
+                tabataRestSeconds = rx.tabataRestSeconds,
+                tabataRounds = rx.tabataRounds,
                 notes = rx.notes,
+                kindOverride = rx.kindOverride,
+                modalityConfig = rx.modalityConfig?.takeUnless { it.isEmpty() },
             )
         }
 
@@ -288,7 +305,7 @@ object RoutineShareCodec {
                 toCreate += Exercise(
                     id = newId,
                     name = src.name.trim().ifEmpty { "Shared Exercise" },
-                    kind = fromPwaKind(src.kind),
+                    kind = src.forgeExerciseKind?.let(::fromPwaKind) ?: fromPwaKind(src.kind),
                     muscleGroups = resolvedMuscles,
                     equipment = src.equipment.mapNotNull(::fromPwaEquipment).distinct(),
                     unilateral = src.unilateral,
@@ -311,6 +328,7 @@ object RoutineShareCodec {
                     isArchived = false,
                     createdAt = nowEpochMs,
                     updatedAt = nowEpochMs,
+                    modalityConfig = src.modalityConfig?.takeUnless { it.isEmpty() },
                 )
             }
         }
@@ -371,7 +389,12 @@ object RoutineShareCodec {
                 restSeconds = customRx?.restSeconds ?: srcEx?.restSeconds,
                 setTargets = customRx?.setTargets ?: srcEx?.setTargets.orEmpty(),
                 supersetGroup = customRx?.supersetGroup,
+                tabataWorkSeconds = customRx?.tabataWorkSeconds,
+                tabataRestSeconds = customRx?.tabataRestSeconds,
+                tabataRounds = customRx?.tabataRounds,
                 notes = customRx?.notes.orEmpty(),
+                kindOverride = customRx?.kindOverride,
+                modalityConfig = customRx?.modalityConfig?.takeUnless { it.isEmpty() },
             )
         }
 
@@ -409,6 +432,23 @@ object RoutineShareCodec {
     }
 
     private fun toPwaKind(kind: ExerciseKind): String = when (kind) {
+        ExerciseKind.WEIGHT_REPS,
+        ExerciseKind.REST_PAUSE,
+        ExerciseKind.TEMPO -> "weight_reps"
+        ExerciseKind.WEIGHT_TIME -> "weight_time"
+        ExerciseKind.WEIGHT_REPS_TIME_DISTANCE -> "weight_reps_time_distance"
+        ExerciseKind.TIME,
+        ExerciseKind.TABATA,
+        ExerciseKind.EMOM,
+        ExerciseKind.AMRAP,
+        ExerciseKind.ISOMETRIC_HOLD -> "time"
+        ExerciseKind.DISTANCE -> "distance"
+        ExerciseKind.BODYWEIGHT_REPS,
+        ExerciseKind.ASSISTED_REPS -> "bodyweight_reps"
+        ExerciseKind.BODYWEIGHT_TIME -> "bodyweight_time"
+    }
+
+    private fun toForgeKind(kind: ExerciseKind): String = when (kind) {
         ExerciseKind.WEIGHT_REPS -> "weight_reps"
         ExerciseKind.WEIGHT_TIME -> "weight_time"
         ExerciseKind.WEIGHT_REPS_TIME_DISTANCE -> "weight_reps_time_distance"
@@ -416,6 +456,13 @@ object RoutineShareCodec {
         ExerciseKind.DISTANCE -> "distance"
         ExerciseKind.BODYWEIGHT_REPS -> "bodyweight_reps"
         ExerciseKind.BODYWEIGHT_TIME -> "bodyweight_time"
+        ExerciseKind.ASSISTED_REPS -> "assisted_reps"
+        ExerciseKind.TABATA -> "tabata"
+        ExerciseKind.EMOM -> "emom"
+        ExerciseKind.AMRAP -> "amrap"
+        ExerciseKind.ISOMETRIC_HOLD -> "isometric_hold"
+        ExerciseKind.REST_PAUSE -> "rest_pause"
+        ExerciseKind.TEMPO -> "tempo"
     }
 
     private fun fromPwaKind(raw: String): ExerciseKind = when (raw) {
@@ -425,6 +472,13 @@ object RoutineShareCodec {
         "distance" -> ExerciseKind.DISTANCE
         "bodyweight_reps" -> ExerciseKind.BODYWEIGHT_REPS
         "bodyweight_time" -> ExerciseKind.BODYWEIGHT_TIME
+        "assisted_reps" -> ExerciseKind.ASSISTED_REPS
+        "tabata" -> ExerciseKind.TABATA
+        "emom" -> ExerciseKind.EMOM
+        "amrap" -> ExerciseKind.AMRAP
+        "isometric_hold" -> ExerciseKind.ISOMETRIC_HOLD
+        "rest_pause" -> ExerciseKind.REST_PAUSE
+        "tempo" -> ExerciseKind.TEMPO
         else -> ExerciseKind.WEIGHT_REPS
     }
 

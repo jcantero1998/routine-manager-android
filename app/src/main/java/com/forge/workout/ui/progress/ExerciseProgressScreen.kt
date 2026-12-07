@@ -102,7 +102,7 @@ fun ExerciseProgressScreen(
         ) {
             // 1. Focal All-Time Best Hero Surface
             item(key = "hero_best") {
-                val metricLabel = state.selectedMetric.localizedLabel()
+                val metricLabel = state.selectedMetric.localizedLabel(state.exerciseKind)
                 val sessionsTotalLabel = stringResource(
                     R.string.ex_prog_sessions_total,
                     localizedPluralsSessions(state.allTimeSessionCount),
@@ -117,7 +117,7 @@ fun ExerciseProgressScreen(
                     val best = state.bestRecord
                     Text(
                         text = best?.let {
-                            state.selectedMetric.localizedValue(it.value, state.settings.weightUnit)
+                            state.selectedMetric.localizedValue(it.value, state.settings.weightUnit, state.exerciseKind)
                         } ?: stringResource(R.string.ex_prog_no_records),
                         style = ForgeNumericStyles.metricLarge,
                         color = c.inkPrimary,
@@ -147,7 +147,7 @@ fun ExerciseProgressScreen(
                     ) {
                         state.availableMetrics.forEach { metric ->
                             ForgeTonalChip(
-                                label = metric.localizedLabel(),
+                                label = metric.localizedLabel(state.exerciseKind),
                                 selected = state.selectedMetric == metric,
                                 onClick = { vm.selectMetric(metric) },
                             )
@@ -177,12 +177,12 @@ fun ExerciseProgressScreen(
 
             // 3. Trend Curve
             item(key = "trend_chart") {
-                ForgeSectionLabel(title = stringResource(R.string.ex_prog_metric_trend, state.selectedMetric.localizedLabel()))
+                ForgeSectionLabel(title = stringResource(R.string.ex_prog_metric_trend, state.selectedMetric.localizedLabel(state.exerciseKind)))
                 Spacer(Modifier.height(10.dp))
                 ForgeLineChart(
                     points = state.metricSeries,
                     prSessionIds = state.prSessionIds,
-                    valueFormatter = { v -> formatMetricVal(state.selectedMetric, v, state.settings, context) },
+                    valueFormatter = { v -> formatMetricVal(state.selectedMetric, v, state.settings, context, state.exerciseKind) },
                 )
                 Spacer(Modifier.height(26.dp))
             }
@@ -236,45 +236,50 @@ fun ExerciseProgressScreen(
                     val deltaText = prevPt?.let {
                         formatSignedMetricDelta(state.selectedMetric, pt.value - it.value, state.settings)
                     }
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onOpenSession(pt.sessionId) }
-                            .padding(vertical = 15.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
+                    com.forge.workout.ui.components.ForgeTooltipBox(
+                        tooltip = stringResource(R.string.tooltip_history_session_row),
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text(
-                            text = dateFormat.format(Date(pt.date)),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = c.inkSecondary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (deltaText != null) {
-                                Text(
-                                    text = deltaText,
-                                    style = ForgeNumericStyles.metricSmall,
-                                    color = if (deltaText.startsWith("+")) c.accent else c.inkMuted,
-                                )
-                                Spacer(Modifier.width(10.dp))
-                            }
-                            if (isPr) {
-                                Text(
-                                    text = stringResource(R.string.common_pr_badge),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = c.accent,
-                                    fontWeight = FontWeight.SemiBold,
-                                )
-                                Spacer(Modifier.width(10.dp))
-                            }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onOpenSession(pt.sessionId) }
+                                .padding(vertical = 15.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
                             Text(
-                                text = state.selectedMetric.localizedValue(pt.value, state.settings.weightUnit),
-                                style = ForgeNumericStyles.metricMedium,
-                                color = c.inkPrimary,
+                                text = dateFormat.format(Date(pt.date)),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = c.inkSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
                             )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (deltaText != null) {
+                                    Text(
+                                        text = deltaText,
+                                        style = ForgeNumericStyles.metricSmall,
+                                        color = if (deltaText.startsWith("+")) c.accent else c.inkMuted,
+                                    )
+                                    Spacer(Modifier.width(10.dp))
+                                }
+                                if (isPr) {
+                                    Text(
+                                        text = stringResource(R.string.common_pr_badge),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = c.accent,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                    Spacer(Modifier.width(10.dp))
+                                }
+                                Text(
+                                    text = state.selectedMetric.localizedValue(pt.value, state.settings.weightUnit, state.exerciseKind),
+                                    style = ForgeNumericStyles.metricMedium,
+                                    color = c.inkPrimary,
+                                )
+                            }
                         }
                     }
                     if (idx < reverseSeries.lastIndex) {

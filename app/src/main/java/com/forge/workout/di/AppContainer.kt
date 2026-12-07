@@ -69,7 +69,9 @@ import com.forge.workout.domain.util.UnitConverter
 import com.forge.workout.domain.workout.AutoWorkoutRunner
 import com.forge.workout.domain.workout.RestTimerController
 import com.forge.workout.domain.workout.WorkoutEngine
+import com.forge.workout.domain.workout.WorkoutModalityRunnerController
 import com.forge.workout.service.AlertPlayer
+import com.forge.workout.service.AndroidModalityNotificationBridge
 import com.forge.workout.service.AndroidRestServiceBridge
 import com.forge.workout.service.VoiceCuePlayer
 import com.forge.workout.ui.i18n.ForgeLocale
@@ -187,7 +189,10 @@ class AppContainer(context: Context) {
     }
 
     val syncApplier: SyncApplier by lazy {
-        SyncApplier(syncApplierBackend)
+        SyncApplier(
+            backend = syncApplierBackend,
+            imageImporter = { dataUrl -> imageStorageManager.importFromBase64DataUrl(dataUrl).getOrNull() },
+        )
     }
 
     val syncTransport: SyncTransport by lazy {
@@ -217,6 +222,7 @@ class AppContainer(context: Context) {
                 authManager.currentUser.value != null || syncMetadataStorage.getLastSyncedUserId() != null
             },
             notifyChange = { syncOrchestrator.notifyLocalChange() },
+            imageStorageManager = imageStorageManager,
         )
     }
 
@@ -255,6 +261,7 @@ class AppContainer(context: Context) {
             db = database,
             outboxStore = syncOutboxStore,
             metadataStorage = syncMetadataStorage,
+            imageStorageManager = imageStorageManager,
         )
     }
 
@@ -329,7 +336,12 @@ class AppContainer(context: Context) {
     val restTimerController: RestTimerController by lazy {
         RestTimerController(
             settingsRepo = settingsRepository,
-            bridge = AndroidRestServiceBridge(appContext),
+            bridge = AndroidRestServiceBridge(
+                context = appContext,
+                settingsRepo = settingsRepository,
+                alertPlayer = alertPlayer,
+                scope = appScope,
+            ),
         )
     }
 
@@ -354,10 +366,32 @@ class AppContainer(context: Context) {
         )
     }
 
+    val modalityRunnerController: WorkoutModalityRunnerController by lazy {
+        WorkoutModalityRunnerController(
+            workoutRepo = workoutRepository,
+            workoutEngine = workoutEngine,
+            restTimerController = restTimerController,
+            settingsRepo = settingsRepository,
+            alertPlayer = alertPlayer,
+            voiceCuePlayer = voiceCuePlayer,
+            notificationBridge = AndroidModalityNotificationBridge(appContext),
+            formatBlockOrSetLabel = { isTimedBlock, pos, lang ->
+                val lctx = localizedContext(lang)
+                if (isTimedBlock) {
+                    lctx.getString(com.forge.workout.R.string.workout_block_pill_desc, pos)
+                } else {
+                    lctx.getString(com.forge.workout.R.string.workout_set_completed_label, pos)
+                }
+            },
+            scope = appScope,
+        )
+    }
+
     val backupManager: ForgeBackupManager by lazy {
         ForgeBackupManager(
             db = database,
             settingsRepo = settingsRepository,
+            imageStorageManager = imageStorageManager,
         )
     }
 

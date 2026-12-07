@@ -330,47 +330,52 @@ fun AccountScreen(
 
                     ForgeSectionLabel(title = stringResource(R.string.account_section_coaching))
                     ForgeSurface(modifier = Modifier.fillMaxWidth()) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .clickable { onOpenMyTrainers() }
-                                .padding(vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                        com.forge.workout.ui.components.ForgeTooltipBox(
+                            tooltip = stringResource(R.string.account_my_trainers_subtitle),
+                            modifier = Modifier.fillMaxWidth(),
                         ) {
                             Row(
-                                modifier = Modifier.weight(1f),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable { onOpenMyTrainers() }
+                                    .padding(vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Groups,
-                                    contentDescription = null,
-                                    tint = c.accent,
-                                )
-                                Column {
-                                    Text(
-                                        text = stringResource(R.string.my_trainers_title),
-                                        style = MaterialTheme.typography.titleSmall,
-                                        color = c.inkPrimary,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
+                                Row(
+                                    modifier = Modifier.weight(1f),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Groups,
+                                        contentDescription = null,
+                                        tint = c.accent,
                                     )
-                                    Text(
-                                        text = stringResource(R.string.account_my_trainers_subtitle),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = c.inkSecondary,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
+                                    Column {
+                                        Text(
+                                            text = stringResource(R.string.my_trainers_title),
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = c.inkPrimary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        Text(
+                                            text = stringResource(R.string.account_my_trainers_subtitle),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = c.inkSecondary,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
                                 }
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                                    contentDescription = null,
+                                    tint = c.inkMuted,
+                                )
                             }
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-                                contentDescription = null,
-                                tint = c.inkMuted,
-                            )
                         }
                         Spacer(Modifier.height(10.dp))
                         ForgeTonalButton(
@@ -385,45 +390,50 @@ fun AccountScreen(
                         ForgeHairline()
                         Spacer(Modifier.height(12.dp))
 
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .toggleable(
-                                    value = trainerToggleDraft,
-                                    enabled = !isBusy,
-                                    role = Role.Switch,
-                                    onValueChange = { checked ->
-                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        if (!checked && savedIsTrainer) {
-                                            showDisableTrainerConfirm = true
-                                        } else {
-                                            trainerToggleDraft = checked
-                                        }
-                                    },
-                                )
-                                .padding(vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                        com.forge.workout.ui.components.ForgeTooltipBox(
+                            tooltip = stringResource(R.string.account_trainer_toggle_hint),
+                            modifier = Modifier.fillMaxWidth(),
                         ) {
-                            Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                                Text(
-                                    text = stringResource(R.string.account_trainer_toggle_title),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = c.inkPrimary,
-                                )
-                                Text(
-                                    text = stringResource(R.string.account_trainer_toggle_hint),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = c.inkSecondary,
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .toggleable(
+                                        value = trainerToggleDraft,
+                                        enabled = !isBusy,
+                                        role = Role.Switch,
+                                        onValueChange = { checked ->
+                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            if (!checked && savedIsTrainer) {
+                                                showDisableTrainerConfirm = true
+                                            } else {
+                                                trainerToggleDraft = checked
+                                            }
+                                        },
+                                    )
+                                    .padding(vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                                    Text(
+                                        text = stringResource(R.string.account_trainer_toggle_title),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = c.inkPrimary,
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.account_trainer_toggle_hint),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = c.inkSecondary,
+                                    )
+                                }
+                                Switch(
+                                    checked = trainerToggleDraft,
+                                    enabled = !isBusy,
+                                    colors = forgeSwitchColors(),
+                                    onCheckedChange = null,
                                 )
                             }
-                            Switch(
-                                checked = trainerToggleDraft,
-                                enabled = !isBusy,
-                                colors = forgeSwitchColors(),
-                                onCheckedChange = null,
-                            )
                         }
 
                         if (trainerToggleDraft) {
@@ -615,6 +625,7 @@ fun AccountScreen(
                                 enabled = !isBusy && syncState.status != SyncStatus.SYNCING,
                                 loading = syncState.status == SyncStatus.SYNCING,
                                 containerColor = c.canvas,
+                                tooltip = stringResource(R.string.tooltip_account_sync_now),
                                 onClick = vm::syncNow,
                             )
                             ForgeTonalButton(
@@ -707,33 +718,38 @@ fun AccountScreen(
 
                     // 4. Collapsible Diagnostics
                     ForgeSurface(modifier = Modifier.fillMaxWidth()) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { showDiagnostics = !showDiagnostics },
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                        com.forge.workout.ui.components.ForgeTooltipBox(
+                            tooltip = stringResource(R.string.tooltip_account_diagnostics),
+                            modifier = Modifier.fillMaxWidth(),
                         ) {
-                            Text(
-                                text = stringResource(R.string.account_diagnostics_toggle),
-                                style = MaterialTheme.typography.titleSmall,
-                                color = c.inkPrimary,
-                            )
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { showDiagnostics = !showDiagnostics },
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
                                 Text(
-                                    text = stringResource(
-                                        if (showDiagnostics) R.string.account_diagnostics_hide
-                                        else R.string.account_diagnostics_show,
-                                    ),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = c.inkMuted,
+                                    text = stringResource(R.string.account_diagnostics_toggle),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = c.inkPrimary,
                                 )
-                                Spacer(Modifier.width(4.dp))
-                                Icon(
-                                    imageVector = if (showDiagnostics) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
-                                    contentDescription = null,
-                                    tint = c.inkMuted,
-                                )
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = stringResource(
+                                            if (showDiagnostics) R.string.account_diagnostics_hide
+                                            else R.string.account_diagnostics_show,
+                                        ),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = c.inkMuted,
+                                    )
+                                    Spacer(Modifier.width(4.dp))
+                                    Icon(
+                                        imageVector = if (showDiagnostics) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                                        contentDescription = null,
+                                        tint = c.inkMuted,
+                                    )
+                                }
                             }
                         }
                         if (showDiagnostics) {
@@ -764,48 +780,57 @@ fun AccountScreen(
                     // 5. Security
                     ForgeSectionLabel(title = stringResource(R.string.account_section_security))
                     ForgeSurface(modifier = Modifier.fillMaxWidth()) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .clickable(enabled = !isBusy) { showChangePasswordDialog = true }
-                                .padding(vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
+                        com.forge.workout.ui.components.ForgeTooltipBox(
+                            tooltip = stringResource(R.string.tooltip_account_change_pw),
+                            modifier = Modifier.fillMaxWidth(),
                         ) {
-                            Icon(
-                                imageVector = Icons.Outlined.LockReset,
-                                contentDescription = null,
-                                tint = c.inkSecondary,
-                            )
-                            Spacer(Modifier.width(12.dp))
-                            Text(
-                                text = stringResource(R.string.account_change_password),
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = c.inkPrimary,
-                            )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable(enabled = !isBusy) { showChangePasswordDialog = true }
+                                    .padding(vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.LockReset,
+                                    contentDescription = null,
+                                    tint = c.inkSecondary,
+                                )
+                                Spacer(Modifier.width(12.dp))
+                                Text(
+                                    text = stringResource(R.string.account_change_password),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = c.inkPrimary,
+                                )
+                            }
                         }
                         Spacer(Modifier.height(6.dp))
                         ForgeHairline()
                         Spacer(Modifier.height(6.dp))
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .clickable(enabled = !isBusy) { showSignOutConfirm = true }
-                                .padding(vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
+                        com.forge.workout.ui.components.ForgeTooltipBox(
+                            tooltip = stringResource(R.string.tooltip_account_sign_out),
                         ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Outlined.Logout,
-                                contentDescription = null,
-                                tint = c.inkSecondary,
-                            )
-                            Spacer(Modifier.width(12.dp))
-                            Text(
-                                text = stringResource(R.string.account_sign_out),
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = c.inkPrimary,
-                            )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable(enabled = !isBusy) { showSignOutConfirm = true }
+                                    .padding(vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Outlined.Logout,
+                                    contentDescription = null,
+                                    tint = c.inkSecondary,
+                                )
+                                Spacer(Modifier.width(12.dp))
+                                Text(
+                                    text = stringResource(R.string.account_sign_out),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = c.inkPrimary,
+                                )
+                            }
                         }
                     }
 
@@ -965,7 +990,10 @@ private fun ChangePasswordDialog(
                     singleLine = true,
                     visualTransformation = if (showPw) VisualTransformation.None else PasswordVisualTransformation(),
                     trailingIcon = {
-                        IconButton(onClick = { showPw = !showPw }) {
+                        com.forge.workout.ui.components.ForgeTooltipIconButton(
+                            tooltip = stringResource(R.string.tooltip_password_toggle),
+                            onClick = { showPw = !showPw },
+                        ) {
                             Icon(
                                 imageVector = if (showPw) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
                                 contentDescription = stringResource(
@@ -1008,7 +1036,10 @@ private fun ChangePasswordDialog(
                     singleLine = true,
                     visualTransformation = if (showConfirm) VisualTransformation.None else PasswordVisualTransformation(),
                     trailingIcon = {
-                        IconButton(onClick = { showConfirm = !showConfirm }) {
+                        com.forge.workout.ui.components.ForgeTooltipIconButton(
+                            tooltip = stringResource(R.string.tooltip_password_toggle),
+                            onClick = { showConfirm = !showConfirm },
+                        ) {
                             Icon(
                                 imageVector = if (showConfirm) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
                                 contentDescription = stringResource(
@@ -1031,29 +1062,37 @@ private fun ChangePasswordDialog(
             }
         },
         confirmButton = {
-            Button(
-                onClick = { trySubmit() },
-                enabled = !isBusy,
-                shape = RoundedCornerShape(percent = 50),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = c.inkPrimary,
-                    contentColor = c.canvas,
-                ),
-            ) {
-                if (isBusy) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(16.dp),
-                        strokeWidth = 2.dp,
-                        color = c.inkMuted,
-                    )
-                    Spacer(Modifier.width(8.dp))
+            val updateLabel = stringResource(R.string.auth_update_password_cta)
+            com.forge.workout.ui.components.ForgeTooltipBox(tooltip = updateLabel) {
+                Button(
+                    onClick = { trySubmit() },
+                    enabled = !isBusy,
+                    shape = RoundedCornerShape(percent = 50),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = c.inkPrimary,
+                        contentColor = c.canvas,
+                    ),
+                ) {
+                    if (isBusy) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            strokeWidth = 2.dp,
+                            color = c.inkMuted,
+                        )
+                        Spacer(Modifier.width(8.dp))
+                    }
+                    Text(updateLabel)
                 }
-                Text(stringResource(R.string.auth_update_password_cta))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !isBusy) {
-                Text(stringResource(R.string.common_cancel), color = c.inkSecondary)
+            val cancelLabel = stringResource(R.string.common_cancel)
+            com.forge.workout.ui.components.ForgeTooltipTextButton(
+                tooltip = cancelLabel,
+                onClick = onDismiss,
+                enabled = !isBusy,
+            ) {
+                Text(cancelLabel, color = c.inkSecondary)
             }
         },
     )

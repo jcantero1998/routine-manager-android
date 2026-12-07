@@ -21,7 +21,7 @@ object ForgeLocale {
     ): Locale = when (language) {
         AppLanguage.SYSTEM -> system
         AppLanguage.EN -> Locale.ENGLISH
-        AppLanguage.ES -> Locale("es", "ES")
+        AppLanguage.ES -> Locale.forLanguageTag("es-ES")
     }
 
     fun isSpanish(

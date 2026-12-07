@@ -38,7 +38,6 @@ import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -82,13 +81,17 @@ import com.forge.workout.domain.timer.TabataPhase
 import com.forge.workout.domain.timer.TabataUiState
 import com.forge.workout.domain.util.UnitConverter
 import com.forge.workout.ui.components.ForgeAccentButton
+import com.forge.workout.ui.components.ForgeCustomNumberDialog
 import com.forge.workout.ui.components.ForgeHairline
+import com.forge.workout.ui.components.ForgeImeBackHandler
 import com.forge.workout.ui.components.ForgePrimaryButton
 import com.forge.workout.ui.components.ForgeSectionLabel
 import com.forge.workout.ui.components.ForgeSegmentedControl
 import com.forge.workout.ui.components.ForgeSurface
 import com.forge.workout.ui.components.ForgeTonalButton
 import com.forge.workout.ui.components.ForgeTonalChip
+import com.forge.workout.ui.components.ForgeTooltipBox
+import com.forge.workout.ui.components.ForgeTooltipIconButton
 import com.forge.workout.ui.components.ForgeTopBar
 import com.forge.workout.ui.components.KeepScreenOnEffect
 import com.forge.workout.ui.components.forgeFieldColors
@@ -131,7 +134,10 @@ fun TimersScreen(
                 title = stringResource(R.string.timers_title),
                 onBack = onBack,
                 actions = {
-                    IconButton(onClick = { showQuickSettings = true }) {
+                    ForgeTooltipIconButton(
+                        tooltip = stringResource(R.string.timers_settings_desc),
+                        onClick = { showQuickSettings = true },
+                    ) {
                         Icon(
                             imageVector = Icons.Outlined.Tune,
                             contentDescription = stringResource(R.string.timers_settings_desc),
@@ -158,6 +164,11 @@ fun TimersScreen(
                 ),
                 selectedIndex = selectedTab,
                 onSelect = { selectedTab = it },
+                tooltips = listOf(
+                    stringResource(R.string.tooltip_timers_tab_stopwatch),
+                    stringResource(R.string.tooltip_timers_tab_countdown),
+                    stringResource(R.string.tooltip_timers_tab_tabata),
+                ),
             )
             Spacer(Modifier.height(20.dp))
 
@@ -330,6 +341,7 @@ private fun StopwatchPane(
                     icon = Icons.Default.PlayArrow,
                     onClick = onStart,
                     modifier = Modifier.fillMaxWidth(),
+                    tooltip = stringResource(R.string.tooltip_timers_start),
                 )
             }
             StopwatchPhase.PREP, StopwatchPhase.RUNNING -> {
@@ -343,6 +355,7 @@ private fun StopwatchPane(
                             icon = Icons.Default.Flag,
                             onClick = onLap,
                             modifier = Modifier.weight(1f),
+                            tooltip = stringResource(R.string.tooltip_timers_lap),
                         )
                     }
                     ForgeAccentButton(
@@ -350,6 +363,7 @@ private fun StopwatchPane(
                         icon = Icons.Default.Pause,
                         onClick = onPause,
                         modifier = Modifier.weight(1f),
+                        tooltip = stringResource(R.string.tooltip_timers_pause),
                     )
                 }
             }
@@ -363,12 +377,14 @@ private fun StopwatchPane(
                         icon = Icons.Default.Refresh,
                         onClick = onReset,
                         modifier = Modifier.weight(1f),
+                        tooltip = stringResource(R.string.tooltip_timers_reset),
                     )
                     ForgePrimaryButton(
                         text = stringResource(R.string.common_resume),
                         icon = Icons.Default.PlayArrow,
                         onClick = onResume,
                         modifier = Modifier.weight(1f),
+                        tooltip = stringResource(R.string.tooltip_timers_resume),
                     )
                 }
             }
@@ -478,12 +494,14 @@ private fun CountdownPane(
                 selected = false,
                 enabled = canAdjustMinus,
                 onClick = { onAdjust(-15) },
+                tooltip = stringResource(R.string.rest_panel_minus_desc),
             )
             ForgeTonalChip(
                 label = "+15s",
                 selected = false,
                 enabled = canAdjustPlus,
                 onClick = { onAdjust(15) },
+                tooltip = stringResource(R.string.rest_panel_plus_desc),
             )
         }
 
@@ -496,6 +514,7 @@ private fun CountdownPane(
                     icon = Icons.Default.PlayArrow,
                     onClick = onStart,
                     modifier = Modifier.fillMaxWidth(),
+                    tooltip = stringResource(R.string.tooltip_timers_start),
                 )
             }
             CountdownPhase.PREP, CountdownPhase.RUNNING -> {
@@ -508,12 +527,14 @@ private fun CountdownPane(
                         icon = Icons.Default.Refresh,
                         onClick = onReset,
                         modifier = Modifier.weight(1f),
+                        tooltip = stringResource(R.string.tooltip_timers_reset),
                     )
                     ForgeAccentButton(
                         text = stringResource(R.string.common_pause),
                         icon = Icons.Default.Pause,
                         onClick = onPause,
                         modifier = Modifier.weight(1f),
+                        tooltip = stringResource(R.string.tooltip_timers_pause),
                     )
                 }
             }
@@ -527,23 +548,27 @@ private fun CountdownPane(
                         icon = Icons.Default.Refresh,
                         onClick = onReset,
                         modifier = Modifier.weight(1f),
+                        tooltip = stringResource(R.string.tooltip_timers_reset),
                     )
                     ForgePrimaryButton(
                         text = stringResource(R.string.common_resume),
                         icon = Icons.Default.PlayArrow,
                         onClick = onResume,
                         modifier = Modifier.weight(1f),
+                        tooltip = stringResource(R.string.tooltip_timers_resume),
                     )
                 }
             }
         }
 
         if (state.phase == CountdownPhase.IDLE || state.phase == CountdownPhase.FINISHED) {
+            var showCustomCountdown by remember { mutableStateOf(false) }
             Spacer(Modifier.height(22.dp))
             ForgeSectionLabel(
                 title = stringResource(R.string.timers_presets_header),
                 actionLabel = stringResource(R.string.common_edit),
                 onActionClick = onOpenEditPresets,
+                actionTooltip = stringResource(R.string.tooltip_timers_edit_presets),
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(8.dp))
@@ -559,6 +584,30 @@ private fun CountdownPane(
                         onClick = { onSelectDuration(sec) },
                     )
                 }
+                val isCustomDur = state.configuredSeconds !in presetsSeconds
+                ForgeTonalChip(
+                    label = if (isCustomDur) {
+                        stringResource(R.string.common_custom_value_param, formatCompactSeconds(state.configuredSeconds))
+                    } else {
+                        stringResource(R.string.common_custom)
+                    },
+                    selected = isCustomDur,
+                    onClick = { showCustomCountdown = true },
+                )
+            }
+            if (showCustomCountdown) {
+                ForgeCustomNumberDialog(
+                    title = stringResource(R.string.timers_custom_duration_title),
+                    initialValue = state.configuredSeconds.toString(),
+                    unitSuffix = "s",
+                    minValue = 5.0,
+                    maxValue = 36000.0,
+                    onConfirm = { v ->
+                        showCustomCountdown = false
+                        onSelectDuration(v.toInt().coerceIn(5, 36000))
+                    },
+                    onDismiss = { showCustomCountdown = false },
+                )
             }
         }
         Spacer(Modifier.height(20.dp))
@@ -624,6 +673,7 @@ private fun TabataPane(
                     icon = Icons.Default.PlayArrow,
                     onClick = onStart,
                     modifier = Modifier.fillMaxWidth(),
+                    tooltip = stringResource(R.string.tooltip_timers_start),
                 )
             }
             state.paused -> {
@@ -636,12 +686,14 @@ private fun TabataPane(
                         icon = Icons.Default.Refresh,
                         onClick = onReset,
                         modifier = Modifier.weight(1f),
+                        tooltip = stringResource(R.string.tooltip_timers_reset),
                     )
                     ForgePrimaryButton(
                         text = stringResource(R.string.common_resume),
                         icon = Icons.Default.PlayArrow,
                         onClick = onResume,
                         modifier = Modifier.weight(1f),
+                        tooltip = stringResource(R.string.tooltip_timers_resume),
                     )
                 }
             }
@@ -655,12 +707,14 @@ private fun TabataPane(
                         icon = Icons.Default.SkipNext,
                         onClick = onSkip,
                         modifier = Modifier.weight(1f),
+                        tooltip = stringResource(R.string.tooltip_timers_skip),
                     )
                     ForgeAccentButton(
                         text = stringResource(R.string.common_pause),
                         icon = Icons.Default.Pause,
                         onClick = onPause,
                         modifier = Modifier.weight(1f),
+                        tooltip = stringResource(R.string.tooltip_timers_pause),
                     )
                 }
             }
@@ -692,6 +746,7 @@ private fun TabataPane(
                 )
             }
             Spacer(Modifier.height(14.dp))
+            var editingTabataField by remember { mutableStateOf<String?>(null) }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -703,6 +758,7 @@ private fun TabataPane(
                     canPlus = state.workSeconds < 600,
                     onMinus = { onConfigure((state.workSeconds - 5).coerceAtLeast(5), state.restSeconds, state.totalRounds) },
                     onPlus = { onConfigure((state.workSeconds + 5).coerceAtMost(600), state.restSeconds, state.totalRounds) },
+                    onEditValue = { editingTabataField = "work" },
                     modifier = Modifier.weight(1f),
                 )
                 TabataStepperTile(
@@ -712,6 +768,7 @@ private fun TabataPane(
                     canPlus = state.restSeconds < 600,
                     onMinus = { onConfigure(state.workSeconds, (state.restSeconds - 5).coerceAtLeast(0), state.totalRounds) },
                     onPlus = { onConfigure(state.workSeconds, (state.restSeconds + 5).coerceAtMost(600), state.totalRounds) },
+                    onEditValue = { editingTabataField = "rest" },
                     modifier = Modifier.weight(1f),
                 )
                 TabataStepperTile(
@@ -721,7 +778,52 @@ private fun TabataPane(
                     canPlus = state.totalRounds < 50,
                     onMinus = { onConfigure(state.workSeconds, state.restSeconds, (state.totalRounds - 1).coerceAtLeast(1)) },
                     onPlus = { onConfigure(state.workSeconds, state.restSeconds, (state.totalRounds + 1).coerceAtMost(50)) },
+                    onEditValue = { editingTabataField = "rounds" },
                     modifier = Modifier.weight(1f),
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = stringResource(R.string.tabata_edit_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = c.inkMuted,
+            )
+            when (editingTabataField) {
+                "work" -> ForgeCustomNumberDialog(
+                    title = stringResource(R.string.timers_col_work_s),
+                    initialValue = state.workSeconds.toString(),
+                    unitSuffix = "s",
+                    minValue = 5.0,
+                    maxValue = 600.0,
+                    onConfirm = { v ->
+                        editingTabataField = null
+                        onConfigure(v.toInt().coerceIn(5, 600), state.restSeconds, state.totalRounds)
+                    },
+                    onDismiss = { editingTabataField = null },
+                )
+                "rest" -> ForgeCustomNumberDialog(
+                    title = stringResource(R.string.timers_col_rest_s),
+                    initialValue = state.restSeconds.toString(),
+                    unitSuffix = "s",
+                    minValue = 0.0,
+                    maxValue = 600.0,
+                    onConfirm = { v ->
+                        editingTabataField = null
+                        onConfigure(state.workSeconds, v.toInt().coerceIn(0, 600), state.totalRounds)
+                    },
+                    onDismiss = { editingTabataField = null },
+                )
+                "rounds" -> ForgeCustomNumberDialog(
+                    title = stringResource(R.string.timers_col_rounds),
+                    initialValue = state.totalRounds.toString(),
+                    unitSuffix = "",
+                    minValue = 1.0,
+                    maxValue = 50.0,
+                    onConfirm = { v ->
+                        editingTabataField = null
+                        onConfigure(state.workSeconds, state.restSeconds, v.toInt().coerceIn(1, 50))
+                    },
+                    onDismiss = { editingTabataField = null },
                 )
             }
         }
@@ -737,6 +839,7 @@ private fun TabataStepperTile(
     canPlus: Boolean,
     onMinus: () -> Unit,
     onPlus: () -> Unit,
+    onEditValue: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val c = ForgeThemeTokens.colors
@@ -752,12 +855,22 @@ private fun TabataStepperTile(
         ) {
             Text(label, style = MaterialTheme.typography.labelSmall, color = c.inkMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(4.dp))
-            Text(value.toString(), style = ForgeNumericStyles.metricMedium, color = c.inkPrimary)
+            ForgeTooltipBox(tooltip = stringResource(R.string.tabata_edit_hint)) {
+                Text(
+                    text = value.toString(),
+                    style = ForgeNumericStyles.metricMedium,
+                    color = c.accent,
+                    modifier = Modifier
+                        .clickable(onClick = onEditValue)
+                        .padding(horizontal = 8.dp, vertical = 2.dp),
+                )
+            }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceEvenly,
             ) {
-                IconButton(
+                ForgeTooltipIconButton(
+                    tooltip = stringResource(R.string.common_decrease_param, label),
                     onClick = {
                         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onMinus()
@@ -772,7 +885,8 @@ private fun TabataStepperTile(
                         modifier = Modifier.size(18.dp),
                     )
                 }
-                IconButton(
+                ForgeTooltipIconButton(
+                    tooltip = stringResource(R.string.common_increase_param, label),
                     onClick = {
                         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onPlus()
@@ -882,7 +996,9 @@ private fun CountdownPresetsEditorSheet(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(stringResource(R.string.timers_presets_sheet_title), style = MaterialTheme.typography.titleMedium, color = c.inkPrimary)
-                IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, stringResource(R.string.common_close), tint = c.inkSecondary) }
+                ForgeTooltipIconButton(tooltip = stringResource(R.string.common_close), onClick = onDismiss) {
+                    Icon(Icons.Default.Close, stringResource(R.string.common_close), tint = c.inkSecondary)
+                }
             }
 
             FlowRow(
@@ -930,7 +1046,8 @@ private fun CountdownPresetsEditorSheet(
                     colors = forgeFieldColors(),
                     modifier = Modifier.weight(1f),
                 )
-                IconButton(
+                ForgeTooltipIconButton(
+                    tooltip = stringResource(R.string.tooltip_timers_add_preset),
                     onClick = addPendingPreset,
                     enabled = canAddPreset,
                 ) {
@@ -944,6 +1061,7 @@ private fun CountdownPresetsEditorSheet(
 
             ForgePrimaryButton(
                 text = stringResource(R.string.timers_save_presets),
+                tooltip = stringResource(R.string.tooltip_timers_save_presets),
                 onClick = {
                     val pending = newPresetText.toIntOrNull()?.coerceIn(5, 36000)
                     val merged = if (pending != null && pending !in items) {
@@ -1002,10 +1120,13 @@ private fun QuickTimerSettingsSheet(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
-                IconButton(onClick = onDismiss) {
+                ForgeTooltipIconButton(tooltip = stringResource(R.string.common_close), onClick = onDismiss) {
                     Icon(Icons.Default.Close, contentDescription = stringResource(R.string.common_close), tint = c.inkSecondary)
                 }
             }
+
+            var showCustomPrep by remember { mutableStateOf(false) }
+            var showCustomBeep by remember { mutableStateOf(false) }
 
             Text(stringResource(R.string.settings_prep_countdown), style = MaterialTheme.typography.titleSmall, color = c.inkPrimary)
             FlowRow(
@@ -1019,6 +1140,16 @@ private fun QuickTimerSettingsSheet(
                         onClick = { prep = sec },
                     )
                 }
+                val isCustomPrep = prep !in listOf(0, 3, 5, 10)
+                ForgeTonalChip(
+                    label = if (isCustomPrep) {
+                        stringResource(R.string.common_custom_value_param, "${prep}s")
+                    } else {
+                        stringResource(R.string.common_custom)
+                    },
+                    selected = isCustomPrep,
+                    onClick = { showCustomPrep = true },
+                )
             }
 
             Row(
@@ -1049,7 +1180,46 @@ private fun QuickTimerSettingsSheet(
                             onClick = { beepSec = sec },
                         )
                     }
+                    val isCustomBeep = beepSec !in listOf(15, 30, 60, 120)
+                    ForgeTonalChip(
+                        label = if (isCustomBeep) {
+                            stringResource(R.string.common_custom_value_param, formatCompactSeconds(beepSec))
+                        } else {
+                            stringResource(R.string.common_custom)
+                        },
+                        selected = isCustomBeep,
+                        onClick = { showCustomBeep = true },
+                    )
                 }
+            }
+
+            if (showCustomPrep) {
+                ForgeCustomNumberDialog(
+                    title = stringResource(R.string.settings_prep_countdown),
+                    initialValue = prep.coerceAtLeast(1).toString(),
+                    unitSuffix = "s",
+                    minValue = 1.0,
+                    maxValue = 60.0,
+                    onConfirm = { v ->
+                        prep = v.toInt().coerceIn(1, 60)
+                        showCustomPrep = false
+                    },
+                    onDismiss = { showCustomPrep = false },
+                )
+            }
+            if (showCustomBeep) {
+                ForgeCustomNumberDialog(
+                    title = stringResource(R.string.settings_interval_beep_title),
+                    initialValue = beepSec.toString(),
+                    unitSuffix = "s",
+                    minValue = 5.0,
+                    maxValue = 600.0,
+                    onConfirm = { v ->
+                        beepSec = v.toInt().coerceIn(5, 600)
+                        showCustomBeep = false
+                    },
+                    onDismiss = { showCustomBeep = false },
+                )
             }
 
             ForgePrimaryButton(

@@ -403,7 +403,7 @@ private fun buildExerciseComparisonRows(
             (state.latestBodyweightKg ?: 0.0) > 0.0
         val metric = StatsEngine.defaultBestMetric(entry.entry.exerciseKindSnapshot, bwActive)
         val bestSet = completed.maxByOrNull { StatsEngine.scoreSet(it, metric, norm) ?: Double.NEGATIVE_INFINITY }
-        val bestLabel = bestSet?.let { formatHistoricalSetMetrics(it, entry.entry.exerciseKindSnapshot, settings) }
+        val bestLabel = bestSet?.let { formatHistoricalSetMetrics(it, entry.entry.effectiveKind, settings) }
             ?.takeIf { it.isNotBlank() }
         val vol = StatsEngine.volumeOfEntry(entry, norm)
         val setsStr = setsLabel(completed.size)

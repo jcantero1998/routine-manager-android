@@ -143,7 +143,10 @@ fun LoginScreen(
                 enabled = !form.isBusy,
                 visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
                 trailingIcon = {
-                    IconButton(onClick = { showPassword = !showPassword }) {
+                    com.forge.workout.ui.components.ForgeTooltipIconButton(
+                        tooltip = stringResource(R.string.tooltip_password_toggle),
+                        onClick = { showPassword = !showPassword },
+                    ) {
                         Icon(
                             imageVector = if (showPassword) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
                             contentDescription = stringResource(
@@ -168,9 +171,14 @@ fun LoginScreen(
             )
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = onOpenResetPassword, enabled = !form.isBusy) {
+                val forgotLabel = stringResource(R.string.auth_forgot_password)
+                com.forge.workout.ui.components.ForgeTooltipTextButton(
+                    tooltip = forgotLabel,
+                    onClick = onOpenResetPassword,
+                    enabled = !form.isBusy,
+                ) {
                     Text(
-                        text = stringResource(R.string.auth_forgot_password),
+                        text = forgotLabel,
                         style = MaterialTheme.typography.labelLarge,
                         color = c.inkSecondary,
                     )
@@ -203,9 +211,14 @@ fun LoginScreen(
             )
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                TextButton(onClick = onOpenSignUp, enabled = !form.isBusy) {
+                val noAccLabel = stringResource(R.string.auth_no_account)
+                com.forge.workout.ui.components.ForgeTooltipTextButton(
+                    tooltip = noAccLabel,
+                    onClick = onOpenSignUp,
+                    enabled = !form.isBusy,
+                ) {
                     Text(
-                        text = stringResource(R.string.auth_no_account),
+                        text = noAccLabel,
                         style = MaterialTheme.typography.labelLarge,
                         color = c.accent,
                     )
@@ -298,7 +311,10 @@ fun SignUpScreen(
                 enabled = !form.isBusy,
                 visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
                 trailingIcon = {
-                    IconButton(onClick = { showPassword = !showPassword }) {
+                    com.forge.workout.ui.components.ForgeTooltipIconButton(
+                        tooltip = stringResource(R.string.tooltip_password_toggle),
+                        onClick = { showPassword = !showPassword },
+                    ) {
                         Icon(
                             imageVector = if (showPassword) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
                             contentDescription = stringResource(
@@ -369,9 +385,14 @@ fun SignUpScreen(
             )
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                TextButton(onClick = onOpenLogin, enabled = !form.isBusy) {
+                val hasAccLabel = stringResource(R.string.auth_has_account)
+                com.forge.workout.ui.components.ForgeTooltipTextButton(
+                    tooltip = hasAccLabel,
+                    onClick = onOpenLogin,
+                    enabled = !form.isBusy,
+                ) {
                     Text(
-                        text = stringResource(R.string.auth_has_account),
+                        text = hasAccLabel,
                         style = MaterialTheme.typography.labelLarge,
                         color = c.accent,
                     )
@@ -449,7 +470,10 @@ fun ResetPasswordScreen(
                     enabled = !form.isBusy,
                     visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
                     trailingIcon = {
-                        IconButton(onClick = { showPassword = !showPassword }) {
+                        com.forge.workout.ui.components.ForgeTooltipIconButton(
+                            tooltip = stringResource(R.string.tooltip_password_toggle),
+                            onClick = { showPassword = !showPassword },
+                        ) {
                             Icon(
                                 imageVector = if (showPassword) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
                                 contentDescription = stringResource(

@@ -74,8 +74,8 @@ class LocalizationTest {
 
     @Test
     fun `ForgeLocale resolves explicit EN ES and SYSTEM with regional Spanish locales`() {
-        val esSpain = Locale("es", "ES")
-        val esMexico = Locale("es", "MX")
+        val esSpain = Locale.forLanguageTag("es-ES")
+        val esMexico = Locale.forLanguageTag("es-MX")
         val enUs = Locale.US
 
         assertEquals(esSpain, ForgeLocale.resolveLocale(AppLanguage.SYSTEM, system = esSpain))
@@ -92,7 +92,7 @@ class LocalizationTest {
 
     @Test
     fun `SpeechScripts produces Spanish and English cues for AutoWorkoutRunner and Tabata`() {
-        val esLocale = Locale("es", "ES")
+        val esLocale = Locale.forLanguageTag("es-ES")
         assertTrue(SpeechScripts.isSpanish(AppLanguage.ES, systemLocale = Locale.US))
         assertTrue(SpeechScripts.isSpanish(AppLanguage.SYSTEM, systemLocale = esLocale))
         assertFalse(SpeechScripts.isSpanish(AppLanguage.EN, systemLocale = esLocale))

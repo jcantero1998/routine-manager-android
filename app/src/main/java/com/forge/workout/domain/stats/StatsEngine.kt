@@ -34,6 +34,7 @@ data class WeightNormalization(
     val unilateral: Boolean = false,
     val barKg: Double = 20.0,
     val bodyweightKg: Double? = null,
+    val isAssisted: Boolean = false,
 )
 
 data class BestRecord(
@@ -90,18 +91,34 @@ object StatsEngine {
     const val STANDARD_BAR_KG = 20.0
     const val MAX_EPLEY_REPS = 20
 
+    fun isBodyweightContributionActive(
+        kind: ExerciseKind,
+        settings: AppSettings,
+        latestBodyweightKg: Double?,
+    ): Boolean {
+        if (!settings.showEffectiveWeight) return false
+        val bw = latestBodyweightKg ?: return false
+        if (bw <= 0.0) return false
+        return when (kind) {
+            ExerciseKind.BODYWEIGHT_REPS -> settings.includeBodyweightInE1rm
+            ExerciseKind.ASSISTED_REPS -> true
+            else -> false
+        }
+    }
+
+    fun isLowerBetter(
+        kind: ExerciseKind?,
+        metric: BestMetric,
+        bodyweightContributionActive: Boolean,
+    ): Boolean = kind == ExerciseKind.ASSISTED_REPS && metric == BestMetric.WEIGHT && !bodyweightContributionActive
+
     fun normalizationForExercise(
         exercise: Exercise?,
         settings: AppSettings,
         latestBodyweightKg: Double?,
     ): WeightNormalization? {
         if (!settings.showEffectiveWeight || exercise == null) return null
-        val bw = if (
-            settings.includeBodyweightInE1rm &&
-            exercise.kind == ExerciseKind.BODYWEIGHT_REPS &&
-            latestBodyweightKg != null &&
-            latestBodyweightKg > 0.0
-        ) {
+        val bw = if (isBodyweightContributionActive(exercise.kind, settings, latestBodyweightKg)) {
             latestBodyweightKg
         } else {
             null
@@ -113,6 +130,7 @@ object StatsEngine {
             unilateral = exercise.unilateral,
             barKg = exercise.customBarWeightKg ?: settings.defaultBarbellKg,
             bodyweightKg = bw,
+            isAssisted = exercise.kind.isAssisted,
         )
     }
 
@@ -126,12 +144,8 @@ object StatsEngine {
         val catalogExercise = exercisesById[entry.entry.exerciseId]
         val usesBar = catalogExercise?.usesBar
             ?: (entry.entry.barWeightKgSnapshot != null || !entry.entry.weightIncludesBarSnapshot)
-        val bw = if (
-            settings.includeBodyweightInE1rm &&
-            entry.entry.exerciseKindSnapshot == ExerciseKind.BODYWEIGHT_REPS &&
-            latestBodyweightKg != null &&
-            latestBodyweightKg > 0.0
-        ) {
+        val kind = entry.entry.effectiveKind
+        val bw = if (isBodyweightContributionActive(kind, settings, latestBodyweightKg)) {
             latestBodyweightKg
         } else {
             null
@@ -143,6 +157,7 @@ object StatsEngine {
             unilateral = entry.entry.unilateralSnapshot,
             barKg = entry.entry.barWeightKgSnapshot ?: settings.defaultBarbellKg,
             bodyweightKg = bw,
+            isAssisted = kind.isAssisted,
         )
     }
 
@@ -164,6 +179,12 @@ object StatsEngine {
 
     private fun effectiveSideWeightKg(rawWeightKg: Double?, norm: WeightNormalization?): Double? {
         val bw = norm?.bodyweightKg
+        if (norm?.isAssisted == true) {
+            if (bw != null && bw > 0.0) {
+                return (bw - (rawWeightKg ?: 0.0).coerceAtLeast(0.0)).coerceAtLeast(0.0)
+            }
+            return rawWeightKg
+        }
         if (bw != null && bw > 0.0) {
             return (bw + (rawWeightKg ?: 0.0)).coerceAtLeast(0.0)
         }
@@ -197,11 +218,19 @@ object StatsEngine {
         kind: ExerciseKind,
         bodyweightContributionActive: Boolean = false,
     ): BestMetric = when (kind) {
-        ExerciseKind.WEIGHT_REPS -> BestMetric.E1RM
+        ExerciseKind.WEIGHT_REPS,
+        ExerciseKind.REST_PAUSE,
+        ExerciseKind.TEMPO -> BestMetric.E1RM
         ExerciseKind.WEIGHT_TIME -> BestMetric.WEIGHT
         ExerciseKind.WEIGHT_REPS_TIME_DISTANCE -> BestMetric.TIME
         ExerciseKind.BODYWEIGHT_REPS -> if (bodyweightContributionActive) BestMetric.E1RM else BestMetric.REPS
-        ExerciseKind.TIME, ExerciseKind.BODYWEIGHT_TIME -> BestMetric.TIME
+        ExerciseKind.ASSISTED_REPS -> if (bodyweightContributionActive) BestMetric.E1RM else BestMetric.WEIGHT
+        ExerciseKind.TIME,
+        ExerciseKind.BODYWEIGHT_TIME,
+        ExerciseKind.TABATA,
+        ExerciseKind.ISOMETRIC_HOLD -> BestMetric.TIME
+        ExerciseKind.EMOM,
+        ExerciseKind.AMRAP -> BestMetric.REPS
         ExerciseKind.DISTANCE -> BestMetric.DISTANCE
     }
 
@@ -209,7 +238,9 @@ object StatsEngine {
         kind: ExerciseKind,
         bodyweightContributionActive: Boolean = false,
     ): List<BestMetric> = when (kind) {
-        ExerciseKind.WEIGHT_REPS -> listOf(BestMetric.E1RM, BestMetric.WEIGHT, BestMetric.REPS, BestMetric.VOLUME)
+        ExerciseKind.WEIGHT_REPS,
+        ExerciseKind.REST_PAUSE,
+        ExerciseKind.TEMPO -> listOf(BestMetric.E1RM, BestMetric.WEIGHT, BestMetric.REPS, BestMetric.VOLUME)
         ExerciseKind.WEIGHT_TIME -> listOf(BestMetric.WEIGHT, BestMetric.TIME)
         ExerciseKind.WEIGHT_REPS_TIME_DISTANCE -> listOf(
             BestMetric.TIME, BestMetric.WEIGHT, BestMetric.REPS, BestMetric.DISTANCE, BestMetric.VOLUME
@@ -219,8 +250,17 @@ object StatsEngine {
         } else {
             listOf(BestMetric.REPS, BestMetric.WEIGHT)
         }
+        ExerciseKind.ASSISTED_REPS -> if (bodyweightContributionActive) {
+            listOf(BestMetric.E1RM, BestMetric.WEIGHT, BestMetric.REPS, BestMetric.VOLUME)
+        } else {
+            listOf(BestMetric.WEIGHT, BestMetric.REPS)
+        }
         ExerciseKind.TIME -> listOf(BestMetric.TIME)
-        ExerciseKind.BODYWEIGHT_TIME -> listOf(BestMetric.TIME, BestMetric.WEIGHT)
+        ExerciseKind.BODYWEIGHT_TIME,
+        ExerciseKind.ISOMETRIC_HOLD -> listOf(BestMetric.TIME, BestMetric.WEIGHT)
+        ExerciseKind.TABATA -> listOf(BestMetric.TIME, BestMetric.REPS)
+        ExerciseKind.EMOM,
+        ExerciseKind.AMRAP -> listOf(BestMetric.REPS, BestMetric.TIME, BestMetric.WEIGHT)
         ExerciseKind.DISTANCE -> listOf(BestMetric.DISTANCE)
     }
 
@@ -239,10 +279,18 @@ object StatsEngine {
             PrClass(metric = BestMetric.REPS, setFilter = ::isBodyweightSet),
             PrClass(metric = BestMetric.E1RM),
         )
+        ExerciseKind.REST_PAUSE,
+        ExerciseKind.TEMPO -> listOf(
+            PrClass(metric = BestMetric.REPS, setFilter = ::isBodyweightSet),
+            PrClass(metric = BestMetric.E1RM),
+        )
         ExerciseKind.BODYWEIGHT_REPS -> listOf(
             PrClass(metric = if (bodyweightContributionActive) BestMetric.E1RM else BestMetric.REPS)
         )
-        else -> listOf(PrClass(metric = defaultBestMetric(kind)))
+        ExerciseKind.ASSISTED_REPS -> listOf(
+            PrClass(metric = if (bodyweightContributionActive) BestMetric.E1RM else BestMetric.WEIGHT)
+        )
+        else -> listOf(PrClass(metric = defaultBestMetric(kind, bodyweightContributionActive)))
     }
 
     fun prClassForSet(
@@ -298,7 +346,9 @@ object StatsEngine {
         }
         BestMetric.TIME -> set.timeSeconds?.toDouble()
         BestMetric.DISTANCE -> set.distanceMeters
-        BestMetric.VOLUME -> if (set.hasSplitSides) {
+        BestMetric.VOLUME -> if (norm?.isAssisted == true && norm.bodyweightKg == null) {
+            null
+        } else if (set.hasSplitSides) {
             splitVolumeKg(set, norm).takeIf { it > 0.0 }
         } else {
             val reps = set.reps
@@ -309,6 +359,7 @@ object StatsEngine {
 
     fun volumeOfSet(set: LoggedSet, norm: WeightNormalization? = null): Double {
         if (!set.isCompleted || !set.setType.countsForStats) return 0.0
+        if (norm?.isAssisted == true && norm.bodyweightKg == null) return 0.0
         if (set.hasSplitSides) return splitVolumeKg(set, norm)
         val reps = set.reps ?: return 0.0
         if (reps <= 0) return 0.0
@@ -318,6 +369,9 @@ object StatsEngine {
     }
 
     fun volumeOfEntry(entry: SessionEntryWithSets, norm: WeightNormalization? = null): Double {
+        val kind = entry.entry.effectiveKind
+        if (kind == ExerciseKind.AMRAP) return 0.0
+        if (kind.isAssisted && (norm == null || norm.bodyweightKg == null)) return 0.0
         return entry.sets.sumOf { volumeOfSet(it, norm) }
     }
 
@@ -337,6 +391,7 @@ object StatsEngine {
         setFilter: ((LoggedSet) -> Boolean)? = null,
         norm: WeightNormalization? = null,
         normForEntry: ((SessionEntryWithSets) -> WeightNormalization?)? = null,
+        lowerIsBetter: Boolean = false,
     ): BestRecord? {
         var best: BestRecord? = null
         for (session in sessions) {
@@ -347,14 +402,26 @@ object StatsEngine {
                     if (!set.isCompleted || !set.setType.countsForStats) continue
                     if (setFilter != null && !setFilter(set)) continue
                     val score = scoreSet(set, metric, entryNorm) ?: continue
-                    if (score <= 0.0) continue
-                    if (best == null || score > best.value) {
-                        best = BestRecord(
-                            value = score,
-                            set = set,
-                            sessionId = session.session.id,
-                            sessionDate = session.session.startedAt,
-                        )
+                    if (lowerIsBetter) {
+                        if (score < 0.0) continue
+                        if (best == null || score < best.value) {
+                            best = BestRecord(
+                                value = score,
+                                set = set,
+                                sessionId = session.session.id,
+                                sessionDate = session.session.startedAt,
+                            )
+                        }
+                    } else {
+                        if (score <= 0.0) continue
+                        if (best == null || score > best.value) {
+                            best = BestRecord(
+                                value = score,
+                                set = set,
+                                sessionId = session.session.id,
+                                sessionDate = session.session.startedAt,
+                            )
+                        }
                     }
                 }
             }
@@ -371,17 +438,29 @@ object StatsEngine {
         norm: WeightNormalization? = null,
     ): Boolean {
         if (!candidateSet.setType.countsForStats) return false
+        if (kind == ExerciseKind.TABATA) return false
         val prClass = prClassForSet(candidateSet, kind, bodyweightContributionActive)
+        val lowerIsBetter = isLowerBetter(kind, prClass.metric, bodyweightContributionActive)
         val score = scoreSet(candidateSet, prClass.metric, norm) ?: return false
-        if (score <= 0.0) return false
+        if (if (lowerIsBetter) score < 0.0 else score <= 0.0) return false
+        val effectiveFilter: ((LoggedSet) -> Boolean)? = if (
+            kind == ExerciseKind.AMRAP && prClass.metric == BestMetric.REPS && candidateSet.timeSeconds != null
+        ) {
+            val dur = candidateSet.timeSeconds
+            val baseFilter = prClass.setFilter
+            { s -> (baseFilter == null || baseFilter(s)) && s.timeSeconds == dur }
+        } else {
+            prClass.setFilter
+        }
         val prevBest = bestRecord(
             sessions = previousCompletedSessions,
             exerciseId = exerciseId,
             metric = prClass.metric,
-            setFilter = prClass.setFilter,
+            setFilter = effectiveFilter,
             norm = norm,
+            lowerIsBetter = lowerIsBetter,
         )
-        return prevBest == null || score > prevBest.value
+        return prevBest == null || if (lowerIsBetter) score < prevBest.value else score > prevBest.value
     }
 
     fun wasPrAt(
@@ -394,23 +473,35 @@ object StatsEngine {
         norm: WeightNormalization? = null,
     ): Boolean {
         if (!set.isCompleted || !set.setType.countsForStats) return false
+        if (kind == ExerciseKind.TABATA) return false
         val ref = allCompletedSessions.firstOrNull { it.session.id == referenceSessionId } ?: return false
         val prClass = prClassForSet(set, kind, bodyweightContributionActive)
+        val lowerIsBetter = isLowerBetter(kind, prClass.metric, bodyweightContributionActive)
         val score = scoreSet(set, prClass.metric, norm) ?: return false
-        if (score <= 0.0) return false
+        if (if (lowerIsBetter) score < 0.0 else score <= 0.0) return false
         val earlierSessions = allCompletedSessions.filter {
             it.session.id != referenceSessionId &&
                 it.session.status == SessionStatus.COMPLETED &&
                 it.session.startedAt < ref.session.startedAt
         }
+        val effectiveFilter: ((LoggedSet) -> Boolean)? = if (
+            kind == ExerciseKind.AMRAP && prClass.metric == BestMetric.REPS && set.timeSeconds != null
+        ) {
+            val dur = set.timeSeconds
+            val baseFilter = prClass.setFilter
+            { s -> (baseFilter == null || baseFilter(s)) && s.timeSeconds == dur }
+        } else {
+            prClass.setFilter
+        }
         val prevBest = bestRecord(
             sessions = earlierSessions,
             exerciseId = exerciseId,
             metric = prClass.metric,
-            setFilter = prClass.setFilter,
+            setFilter = effectiveFilter,
             norm = norm,
+            lowerIsBetter = lowerIsBetter,
         )
-        return prevBest == null || score > prevBest.value
+        return prevBest == null || if (lowerIsBetter) score < prevBest.value else score > prevBest.value
     }
 
     /**
@@ -446,32 +537,50 @@ object StatsEngine {
         }
         val achievements = mutableListOf<PrAchievement>()
         for (entry in target.entries) {
-            val kind = entry.entry.exerciseKindSnapshot
-            val bwActive = settings.showEffectiveWeight &&
-                settings.includeBodyweightInE1rm &&
-                kind == ExerciseKind.BODYWEIGHT_REPS &&
-                (latestBodyweightKg ?: 0.0) > 0.0
+            val kind = entry.entry.effectiveKind
+            if (kind == ExerciseKind.TABATA) continue
+            val bwActive = isBodyweightContributionActive(kind, settings, latestBodyweightKg)
             val norm = normalizationForEntry(entry, exercisesById, settings, latestBodyweightKg)
             val classes = prClassesFor(kind, bwActive)
 
             var wonForEntry = false
             for (cls in classes) {
                 if (wonForEntry) break
-                val bestCandidate = entry.sets
+                val lowerIsBetter = isLowerBetter(kind, cls.metric, bwActive)
+                val scoredPairs = entry.sets
                     .filter { it.isCompleted && it.setType.countsForStats && (cls.setFilter == null || cls.setFilter.invoke(it)) }
-                    .mapNotNull { s -> scoreSet(s, cls.metric, norm)?.takeIf { it > 0.0 } }
-                    .maxOrNull() ?: continue
+                    .mapNotNull { s ->
+                        val sc = scoreSet(s, cls.metric, norm)?.takeIf { if (lowerIsBetter) it >= 0.0 else it > 0.0 }
+                        if (sc != null) s to sc else null
+                    }
+                val bestPair = if (lowerIsBetter) {
+                    scoredPairs.minByOrNull { it.second }
+                } else {
+                    scoredPairs.maxByOrNull { it.second }
+                }
+                bestPair ?: continue
+                val (bestSet, bestCandidate) = bestPair
+                val effectiveFilter: ((LoggedSet) -> Boolean)? = if (
+                    kind == ExerciseKind.AMRAP && cls.metric == BestMetric.REPS && bestSet.timeSeconds != null
+                ) {
+                    val dur = bestSet.timeSeconds
+                    val baseFilter = cls.setFilter
+                    { s -> (baseFilter == null || baseFilter(s)) && s.timeSeconds == dur }
+                } else {
+                    cls.setFilter
+                }
 
                 val prevBest = bestRecord(
                     sessions = earlier,
                     exerciseId = entry.entry.exerciseId,
                     metric = cls.metric,
-                    setFilter = cls.setFilter,
+                    setFilter = effectiveFilter,
                     normForEntry = { histEntry ->
                         normalizationForEntry(histEntry, exercisesById, settings, latestBodyweightKg)
                     },
+                    lowerIsBetter = lowerIsBetter,
                 )
-                if (prevBest == null || bestCandidate > prevBest.value) {
+                if (prevBest == null || if (lowerIsBetter) bestCandidate < prevBest.value else bestCandidate > prevBest.value) {
                     achievements += PrAchievement(
                         exerciseId = entry.entry.exerciseId,
                         exerciseName = entry.entry.exerciseNameSnapshot,
@@ -507,21 +616,20 @@ object StatsEngine {
         }
         val winningIds = mutableSetOf<String>()
         for (entry in target.entries) {
-            val kind = entry.entry.exerciseKindSnapshot
-            val bwActive = settings.showEffectiveWeight &&
-                settings.includeBodyweightInE1rm &&
-                kind == ExerciseKind.BODYWEIGHT_REPS &&
-                (latestBodyweightKg ?: 0.0) > 0.0
+            val kind = entry.entry.effectiveKind
+            val bwActive = isBodyweightContributionActive(kind, settings, latestBodyweightKg)
             val norm = normalizationForEntry(entry, exercisesById, settings, latestBodyweightKg)
             var wonForEntry = false
             for (cls in prClassesFor(kind, bwActive)) {
                 if (wonForEntry) break
+                val lowerIsBetter = isLowerBetter(kind, cls.metric, bwActive)
                 val eligibleSets = entry.sets
                     .filter { it.isCompleted && it.setType.countsForStats && (cls.setFilter == null || cls.setFilter.invoke(it)) }
                 val scored = eligibleSets.mapNotNull { s ->
-                    scoreSet(s, cls.metric, norm)?.takeIf { it > 0.0 }?.let { s.id to it }
+                    scoreSet(s, cls.metric, norm)?.takeIf { if (lowerIsBetter) it >= 0.0 else it > 0.0 }?.let { s.id to it }
                 }
-                val bestVal = scored.maxOfOrNull { it.second } ?: continue
+                val bestVal = if (lowerIsBetter) scored.minOfOrNull { it.second } else scored.maxOfOrNull { it.second }
+                bestVal ?: continue
                 val prevBest = bestRecord(
                     sessions = earlier,
                     exerciseId = entry.entry.exerciseId,
@@ -530,9 +638,14 @@ object StatsEngine {
                     normForEntry = { histEntry ->
                         normalizationForEntry(histEntry, exercisesById, settings, latestBodyweightKg)
                     },
+                    lowerIsBetter = lowerIsBetter,
                 )
-                if (prevBest == null || bestVal > prevBest.value) {
-                    val topSetId = scored.firstOrNull { it.second >= bestVal - 1e-9 }?.first
+                if (prevBest == null || if (lowerIsBetter) bestVal < prevBest.value else bestVal > prevBest.value) {
+                    val topSetId = if (lowerIsBetter) {
+                        scored.firstOrNull { it.second <= bestVal + 1e-9 }?.first
+                    } else {
+                        scored.firstOrNull { it.second >= bestVal - 1e-9 }?.first
+                    }
                     if (topSetId != null) {
                         winningIds += topSetId
                         wonForEntry = true
@@ -673,23 +786,22 @@ object StatsEngine {
 
         for (session in sortedAsc) {
             for (entry in session.entries) {
-                val kind = entry.entry.exerciseKindSnapshot
-                val bwActive = settings.showEffectiveWeight &&
-                    settings.includeBodyweightInE1rm &&
-                    kind == ExerciseKind.BODYWEIGHT_REPS &&
-                    (latestBodyweightKg ?: 0.0) > 0.0
+                val kind = entry.entry.effectiveKind
+                val bwActive = isBodyweightContributionActive(kind, settings, latestBodyweightKg)
                 val norm = normalizationForEntry(entry, exercisesById, settings, latestBodyweightKg)
                 val classes = prClassesFor(kind, bwActive)
 
                 for (cls in classes) {
-                    val bestScore = entry.sets
+                    val lowerIsBetter = isLowerBetter(kind, cls.metric, bwActive)
+                    val candidates = entry.sets
                         .filter { it.isCompleted && it.setType.countsForStats && (cls.setFilter == null || cls.setFilter.invoke(it)) }
-                        .mapNotNull { scoreSet(it, cls.metric, norm)?.takeIf { sc -> sc > 0.0 } }
-                        .maxOrNull() ?: continue
+                        .mapNotNull { scoreSet(it, cls.metric, norm)?.takeIf { sc -> if (lowerIsBetter) sc >= 0.0 else sc > 0.0 } }
+                    val bestScore = if (lowerIsBetter) candidates.minOrNull() else candidates.maxOrNull()
+                    bestScore ?: continue
 
                     val key = entry.entry.exerciseId to cls.metric
                     val prev = runningMax[key]
-                    if (prev == null || bestScore > prev) {
+                    if (prev == null || if (lowerIsBetter) bestScore < prev else bestScore > prev) {
                         runningMax[key] = bestScore
                         results += PrAchievement(
                             exerciseId = entry.entry.exerciseId,
@@ -715,6 +827,7 @@ object StatsEngine {
         metric: BestMetric,
         norm: WeightNormalization? = null,
         normForEntry: ((SessionEntryWithSets) -> WeightNormalization?)? = null,
+        lowerIsBetter: Boolean = false,
     ): List<SeriesPoint> {
         val points = mutableListOf<SeriesPoint>()
         for (session in sessions.sortedBy { it.session.startedAt }) {
@@ -725,8 +838,13 @@ object StatsEngine {
                 for (set in entry.sets) {
                     if (!set.isCompleted || !set.setType.countsForStats) continue
                     val value = scoreSet(set, metric, entryNorm) ?: continue
-                    if (value <= 0.0) continue
-                    if (best == null || value > best) best = value
+                    if (lowerIsBetter) {
+                        if (value < 0.0) continue
+                        if (best == null || value < best) best = value
+                    } else {
+                        if (value <= 0.0) continue
+                        if (best == null || value > best) best = value
+                    }
                 }
             }
             if (best != null) {
@@ -762,13 +880,13 @@ object StatsEngine {
         }
     }
 
-    fun prSessionIdsFromSeries(series: List<SeriesPoint>): Set<String> {
+    fun prSessionIdsFromSeries(series: List<SeriesPoint>, lowerIsBetter: Boolean = false): Set<String> {
         val ids = mutableSetOf<String>()
-        var maxSoFar = Double.NEGATIVE_INFINITY
+        var bestSoFar = if (lowerIsBetter) Double.POSITIVE_INFINITY else Double.NEGATIVE_INFINITY
         for (point in series) {
-            if (point.value > maxSoFar) {
+            if (if (lowerIsBetter) point.value < bestSoFar else point.value > bestSoFar) {
                 ids += point.sessionId
-                maxSoFar = point.value
+                bestSoFar = point.value
             }
         }
         return ids

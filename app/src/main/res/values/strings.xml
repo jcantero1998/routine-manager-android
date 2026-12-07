@@ -89,6 +89,23 @@
     <string name="common_copy">Copy</string>
     <string name="common_copied">Copied</string>
     <string name="common_retry">Retry</string>
+    <string name="common_hide_keyboard">Hide keyboard</string>
+    <string name="common_custom">Custom</string>
+    <string name="common_custom_value_param">Custom (%1$s)</string>
+    <string name="common_custom_range_int">Allowed range: %1$d–%2$d</string>
+    <string name="common_custom_range_decimal">Allowed range: %1$s–%2$s</string>
+    <string name="common_custom_invalid_number">Enter a valid number within range</string>
+
+    <!-- Tabata in Routines & Active Workout -->
+    <string name="tabata_mode_title">Tabata Intervals</string>
+    <string name="tabata_mode_sub">Run timed work/rest rounds for this exercise during the workout</string>
+    <string name="tabata_rounds_label">Rounds</string>
+    <string name="tabata_summary_compact">Tabata · %1$d× %2$ds/%3$ds</string>
+    <string name="tabata_summary_blocks">%1$d× Tabata · %2$d× %3$ds/%4$ds</string>
+    <string name="tabata_workout_toggle_on">Switch to Tabata Mode</string>
+    <string name="tabata_workout_toggle_off">Switch to Normal Sets</string>
+    <string name="tabata_workout_auto_logged">Tabata round timer finished · set logged</string>
+    <string name="tabata_edit_hint">Tap any value to enter a custom number</string>
 
     <!-- Plurals -->
     <plurals name="plural_exercises">
@@ -367,10 +384,15 @@
     <string name="settings_section_alerts">Alerts</string>
     <string name="settings_timer_sound_title">Timer Sound</string>
     <string name="settings_timer_sound_sub">Play gentle audio chimes at warning and rest completion</string>
+    <string name="settings_sound_test_btn">Test sound</string>
     <string name="settings_vibration_title">Vibration</string>
     <string name="settings_vibration_sub">Vibrate on set completion and rest alerts</string>
-    <string name="settings_bg_notif_title">Background Rest Notification</string>
-    <string name="settings_bg_notif_sub">Keep rest countdown visible when leaving the app</string>
+    <string name="settings_bg_notif_title">Rest Complete Alert Notification</string>
+    <string name="settings_bg_notif_sub">Notify when rest finishes while the app is in the background</string>
+    <string name="settings_rest_notif_lockscreen_title">Rest Countdown on Lock Screen</string>
+    <string name="settings_rest_notif_lockscreen_sub">Show live remaining rest timer in notifications and on the lock screen</string>
+    <string name="settings_notif_permission_denied">Notification permission is disabled in system settings</string>
+    <string name="settings_notif_open_settings">Settings</string>
     <string name="settings_section_timers_handsfree">Timers &amp; Hands-Free</string>
     <string name="settings_prep_countdown">Prep Countdown</string>
     <string name="settings_interval_beep_title">Interval Beep</string>
@@ -470,7 +492,8 @@
     <string name="ex_detail_defaults">Defaults</string>
     <string name="ex_detail_none_configured">None configured</string>
     <string name="ex_detail_per_side_mult">Weight per side (2×)</string>
-    <string name="ex_detail_per_side">Weight per side</string>
+    <string name="ex_detail_per_side">Weight per side (×2)</string>
+    <string name="ex_detail_per_limb">Per limb (unilateral)</string>
     <string name="ex_detail_total_weight">Total weight</string>
     <string name="ex_detail_bar_added"> · +%1$s bar</string>
     <string name="ex_detail_bar_included"> · Includes %1$s bar</string>
@@ -502,8 +525,15 @@
     <string name="ex_edit_advanced">Advanced Options</string>
     <string name="ex_edit_advanced_sub">Bar weight, unilateral, RIR, per-set targets, alternatives, notes &amp; photos</string>
     <string name="ex_edit_unilateral_title">Unilateral Exercise</string>
-    <string name="ex_edit_unilateral_sub">Tracks left and right limbs separately.</string>
-    <string name="ex_edit_weight_mode_label">Weight Counting Mode</string>
+    <string name="ex_edit_unilateral_sub">Performed one arm or leg at a time (enables L/R tracking and rest between sides).</string>
+    <string name="ex_edit_weight_mode_label">How You Log Weight</string>
+    <string name="ex_edit_weight_mode_sub">Independent of Unilateral: choose whether the number you type is total load or per side / dumbbell.</string>
+    <string name="ex_edit_preview_bilateral_total">Example: Entering %1$s logs %1$s total.</string>
+    <string name="ex_edit_preview_bilateral_per_side">Example: Entering %1$s counts as %2$s total (%1$s × 2).</string>
+    <string name="ex_edit_preview_bilateral_per_side_bar">Example: Entering %1$s/side counts as %3$s total (%1$s × 2 + %2$s bar).</string>
+    <string name="ex_edit_preview_bilateral_plates_only">Example: Entering %1$s in plates counts as %3$s total (%1$s + %2$s bar).</string>
+    <string name="ex_edit_preview_unilateral_per_limb">Example: Entering %1$s = %1$s per limb (%2$s total volume when logging both sides).</string>
+    <string name="ex_edit_preview_unilateral_total">Example: Entering %1$s logs %1$s directly without doubling.</string>
     <string name="ex_edit_includes_bar_title">Logged Weight Includes Bar</string>
     <string name="ex_edit_includes_bar_sub">Turn off if entering plates only.</string>
     <string name="ex_edit_custom_bar">Custom Bar Weight (%1$s)</string>
@@ -719,6 +749,38 @@
     <string name="workout_swap_exercise_desc">Swap exercise</string>
     <string name="workout_meso_target_hint">Block suggestion: %1$s · %2$s</string>
     <string name="workout_set_weight_header">WEIGHT (%1$s)</string>
+    <string name="workout_set_weight_per_side_header">%1$s / SIDE (×2)</string>
+    <string name="workout_set_weight_per_limb_header">%1$s / LIMB</string>
+    <string name="workout_set_weight_plates_header">PLATES %1$s (+BAR)</string>
+    <string name="workout_effective_total_caption">= %1$s total</string>
+    <string name="workout_effective_total_bar_caption">= %1$s total w/ bar</string>
+    <string name="workout_delete_set_short">Delete set</string>
+    <string name="workout_delete_set_desc">Delete current set</string>
+    <string name="workout_set_deleted_msg">Set %1$d deleted</string>
+    <string name="workout_delete_completed_set_title">Delete Completed Set?</string>
+    <string name="workout_delete_completed_set_msg">Set %1$d is already logged. Remove it from this exercise?</string>
+    <string name="set_details_delete_btn">Delete Set</string>
+    <string name="rest_panel_edit_time_desc">Edit rest duration</string>
+    <string name="rest_panel_custom_title">Custom Rest Duration (s)</string>
+    <string name="timers_custom_duration_title">Custom Countdown (s)</string>
+    <string name="plate_calc_custom_bar_title">Custom Barbell Weight (%1$s)</string>
+    <string name="tooltip_set_type_warmup">Lighter preparation set before working weight</string>
+    <string name="tooltip_set_type_working">Main training set counted in stats and PRs</string>
+    <string name="tooltip_set_type_dropset">Drop weight immediately after failure and continue</string>
+    <string name="tooltip_set_type_failure">Set pushed until no more reps are possible</string>
+    <string name="tooltip_rpe">Rate of Perceived Exertion (6 = light, 10 = max effort)</string>
+    <string name="tooltip_rir">Reps In Reserve left before failure (0 = failure)</string>
+    <string name="tooltip_split_lr">Log different weight or reps for Left and Right sides</string>
+    <string name="tooltip_weight_step">Tap to cycle −/+ step increment</string>
+    <string name="tooltip_plate_calc">Calculate plates to load per side of the bar</string>
+    <string name="tooltip_set_details">Edit set type (warm-up/drop/failure), RPE, RIR, rest or notes</string>
+    <string name="tooltip_delete_set">Remove the currently selected set</string>
+    <string name="tooltip_add_set">Add another set to this exercise</string>
+    <string name="tooltip_rest_bar">Tap to expand rest controls; tap countdown to set custom time</string>
+    <string name="tooltip_nav_home">Daily overview, active workout resume, and quick stats</string>
+    <string name="tooltip_nav_routines">Create, organize, and start training routines</string>
+    <string name="tooltip_nav_exercises">Browse and customize your exercise library</string>
+    <string name="tooltip_nav_progress">View strength curves, muscle balance, and body metrics</string>
     <string name="workout_set_added_header">ADDED (%1$s)</string>
     <string name="workout_set_reps_header">REPS</string>
     <string name="workout_set_time_header">TIME (S)</string>
@@ -1656,4 +1718,360 @@
     <string name="legacy_migration_success">Restored %1$d exercises, %2$d routines, and %3$d sessions</string>
     <string name="legacy_migration_no_data_found">No local data found in the previous browser version</string>
     <string name="legacy_migration_invalid_payload">Could not read the migration backup</string>
+
+    <!-- Expanded contextual long-press tooltips -->
+    <string name="tooltip_close">Close this sheet or dialog</string>
+    <string name="tooltip_nav_coach_clients">View your assigned athletes and manage their training plans</string>
+    <string name="tooltip_nav_coach_invitations">Create and manage athlete invitation links</string>
+    <string name="tooltip_home_assistant">Open the Gemini AI training coach to ask questions or manage routines</string>
+    <string name="tooltip_home_timers">Open standalone Stopwatch, Countdown, and Tabata interval timers</string>
+    <string name="tooltip_home_coach_portal">Switch to Trainer mode to manage your coaching clients</string>
+    <string name="tooltip_home_continue_workout">Return directly to your active workout session</string>
+    <string name="tooltip_home_start_routine">Start this training routine right away</string>
+    <string name="tooltip_home_start_free">Start a flexible empty workout and add exercises as you go</string>
+    <string name="tooltip_home_start_meso_today">Start today\'s scheduled mesocycle workout</string>
+    <string name="tooltip_rest_pill_active">Live rest countdown; tap the card to jump back to your workout</string>
+
+    <string name="tooltip_workout_finish">Finish and review this workout before saving it to history</string>
+    <string name="tooltip_workout_complete_set">Mark the current set complete and start rest timer if enabled</string>
+    <string name="tooltip_workout_uncomplete_set">Unmark this set as completed to keep editing it</string>
+    <string name="tooltip_workout_next_exercise">Move forward to the next exercise in the session</string>
+    <string name="tooltip_workout_prev_exercise">Go back to the previous exercise in the session</string>
+    <string name="tooltip_workout_add_exercise">Add another exercise to this workout session</string>
+    <string name="tooltip_workout_set_timer">Start or stop a stopwatch for this timed set and copy elapsed seconds</string>
+    <string name="tooltip_workout_tabata_start">Start guided Tabata intervals (Work &amp; Rest rounds) for this exercise</string>
+    <string name="tooltip_workout_tabata_pause">Pause the active Tabata interval countdown</string>
+    <string name="tooltip_workout_tabata_resume">Resume the paused Tabata interval countdown</string>
+    <string name="tooltip_workout_tabata_skip">Skip immediately to the next Tabata phase</string>
+    <string name="tooltip_workout_tabata_reset">Reset Tabata intervals back to round 1</string>
+    <string name="tooltip_workout_open_details">Open the full exercise sheet with technique notes, photos, and records</string>
+    <string name="tooltip_warmup_start_lifting">Finish warm-up and start logging your main workout sets</string>
+    <string name="tooltip_warmup_skip">Skip warm-up and jump straight into your first exercise</string>
+    <string name="tooltip_handsfree_pause">Pause or resume automatic rep counting and voice cues</string>
+    <string name="tooltip_handsfree_skip">Skip to the next phase or rest period</string>
+    <string name="tooltip_handsfree_return">Exit Hands-Free mode and return to the standard workout view</string>
+    <string name="tooltip_summary_save">Save this finished session to your training history</string>
+    <string name="tooltip_summary_share">Share a summary image card of this workout</string>
+    <string name="tooltip_plate_bar_preset">Select this standard barbell weight for per-side plate calculations</string>
+    <string name="tooltip_plate_bar_custom">Enter any custom barbell or machine bar weight</string>
+
+    <string name="tooltip_routines_templates">Browse ready-made training splits to import into your routines</string>
+    <string name="tooltip_routines_generator">Generate a tailored routine automatically from goal, split, and equipment</string>
+    <string name="tooltip_routines_mesocycles">Manage multi-week mesocycle blocks with automatic progression and deloads</string>
+    <string name="tooltip_routines_import">Paste a shared routine text or code to add it to your library</string>
+    <string name="tooltip_routines_save">Save changes made to this routine</string>
+    <string name="tooltip_routines_start">Start logging this routine right now</string>
+    <string name="tooltip_routines_start_warmup">Start this routine with a guided warm-up timer first</string>
+    <string name="tooltip_routines_move_up">Move this item earlier in the list</string>
+    <string name="tooltip_routines_move_down">Move this item later in the list</string>
+    <string name="tooltip_routines_superset">Link or unlink this exercise as a superset with the previous one</string>
+    <string name="tooltip_routines_bulk_duplicate">Duplicate all selected items</string>
+    <string name="tooltip_routines_bulk_archive">Archive or unarchive all selected items</string>
+    <string name="tooltip_routines_bulk_delete">Delete all selected items (with undo option)</string>
+    <string name="tooltip_routines_exit_selection">Cancel multi-selection mode</string>
+    <string name="tooltip_routines_options">Show actions like edit, duplicate, schedule, archive, or delete</string>
+    <string name="tooltip_exercise_save">Save exercise details and default targets</string>
+    <string name="tooltip_exercise_add_photo">Attach a reference photo from your device gallery or camera</string>
+    <string name="tooltip_exercise_remove_photo">Remove this photo from the exercise</string>
+    <string name="tooltip_exercise_view_progress">View strength charts, PRs, and session history for this exercise</string>
+    <string name="tooltip_exercise_weight_total">Log total combined load (both hands or barbell plus plates together)</string>
+    <string name="tooltip_exercise_weight_per_side">Log weight on one dumbbell or one side of the bar (doubled in totals)</string>
+    <string name="tooltip_meso_create">Create a new multi-week mesocycle training block</string>
+    <string name="tooltip_meso_prog_none">Keep weights and reps flat across weeks without automatic progression</string>
+    <string name="tooltip_meso_prog_linear">Add a fixed weight increment (kg/lb) automatically each week</string>
+    <string name="tooltip_meso_prog_percent">Increase target loads by a percentage each week</string>
+    <string name="tooltip_template_apply">Copy all days and exercises from this program into your routines</string>
+
+    <string name="tooltip_timers_tab_stopwatch">Count-up stopwatch with lap recording and optional interval chimes</string>
+    <string name="tooltip_timers_tab_countdown">Countdown timer with editable quick presets and custom durations</string>
+    <string name="tooltip_timers_tab_tabata">Programmable work/rest HIIT interval timer with round voice cues</string>
+    <string name="tooltip_timers_start">Start the timer</string>
+    <string name="tooltip_timers_pause">Pause the running timer</string>
+    <string name="tooltip_timers_resume">Resume the paused timer</string>
+    <string name="tooltip_timers_reset">Reset timer back to its starting state</string>
+    <string name="tooltip_timers_lap">Record the current split time as a lap</string>
+    <string name="tooltip_timers_skip">Skip immediately to the next interval phase</string>
+    <string name="tooltip_timers_edit_presets">Add or remove quick countdown duration chips</string>
+    <string name="tooltip_timers_add_preset">Add this custom duration as a quick preset chip</string>
+    <string name="tooltip_timers_save_presets">Save updated countdown preset chips</string>
+
+    <string name="tooltip_progress_tab_history">Browse, edit, compare, and calendar-filter completed workouts</string>
+    <string name="tooltip_progress_tab_analytics">Explore strength curves, volume stats, PRs, and muscle distribution</string>
+    <string name="tooltip_progress_tab_body">Log and track bodyweight trends and circumference measurements</string>
+    <string name="tooltip_progress_log_bw">Log a new bodyweight measurement entry</string>
+    <string name="tooltip_progress_log_meas">Log body circumference measurements (chest, waist, arms, legs)</string>
+    <string name="tooltip_progress_share_image">Export a visual progress summary image to share</string>
+    <string name="tooltip_progress_share_pdf">Generate a detailed multi-exercise PDF training report</string>
+    <string name="tooltip_history_compare">Compare sets, volume, and duration side by side with another workout</string>
+    <string name="tooltip_history_log_past">Manually log a workout you completed earlier</string>
+    <string name="tooltip_session_repeat">Start a new workout using the exercises from this past session</string>
+    <string name="tooltip_session_edit_info">Edit the date, title, or notes of this completed workout</string>
+    <string name="tooltip_log_past_save">Save this manually entered session into your workout history</string>
+
+    <string name="tooltip_settings_test_sound">Play a sample tone and voice cue at current volume settings</string>
+    <string name="tooltip_settings_export">Save all exercises, routines, history, and photos to a backup file</string>
+    <string name="tooltip_settings_import">Restore from a native Routine Manager backup or a SetCounter PWA JSON file</string>
+    <string name="tooltip_settings_auto_backup_now">Create an immediate local snapshot backup on device</string>
+    <string name="tooltip_settings_clean_photos">Delete unused image files no longer linked to any exercise</string>
+    <string name="tooltip_settings_open_onboarding">Re-run the initial guided setup wizard to add starter routines</string>
+    <string name="tooltip_settings_reset_all">Permanently erase all local workout data on this device</string>
+    <string name="tooltip_account_sync_now">Push pending local changes and pull updates from the cloud</string>
+    <string name="tooltip_account_sign_out">Sign out of your cloud account on this device (local data stays)</string>
+    <string name="tooltip_account_my_trainers">View trainers managing your workouts or join with an invitation code</string>
+    <string name="tooltip_password_toggle">Show or hide the text in this field</string>
+    <string name="tooltip_assistant_new_chat">Start a fresh conversation thread with the AI assistant</string>
+    <string name="tooltip_assistant_history">View and reopen previous AI assistant conversations</string>
+    <string name="tooltip_assistant_delete_chat">Delete the current conversation history</string>
+    <string name="tooltip_assistant_send">Send message to the Gemini training assistant</string>
+    <string name="tooltip_assistant_stop">Stop the assistant\'s current response generation</string>
+    <string name="tooltip_coach_refresh">Reload the latest synced data from the cloud</string>
+    <string name="tooltip_coach_edit_item">Edit this client library item</string>
+    <string name="tooltip_coach_archive_item">Archive or unarchive this item</string>
+    <string name="tooltip_coach_delete_item">Delete this item</string>
+    <string name="tooltip_coach_assign">Create or assign a new item for this athlete</string>
+    <string name="tooltip_coach_create_invite">Generate a shareable invitation code/link for a new athlete</string>
+    <string name="tooltip_coach_join_code">Enter or paste a coach invitation code to link your account</string>
+
+    <!-- All-clickable tooltips pass -->
+    <string name="tooltip_workout_set_pill">Tap to view or edit set %1$d (pending)</string>
+    <string name="tooltip_workout_set_pill_done">Tap to inspect or modify completed set %1$d</string>
+    <string name="tooltip_workout_exercise_title">Tap to open exercise technique notes, photos, and options</string>
+    <string name="tooltip_workout_progress_strip">Tap to jump to or reorder exercises in this session</string>
+    <string name="tooltip_workout_resume_banner">Resume your paused workout clock</string>
+    <string name="tooltip_workout_handsfree_banner">Open Hands-Free Auto-Run voice-guided workout timer</string>
+    <string name="tooltip_workout_superset_partner">Switch straight to superset partner: %1$s</string>
+    <string name="tooltip_workout_entry_notes">Add or edit notes for this exercise in the current session</string>
+    <string name="tooltip_workout_undo_complete">Mark this set as not completed so you can adjust or re-complete it</string>
+    <string name="tooltip_workout_tabata_work">Tap to set a custom Tabata work duration (seconds)</string>
+    <string name="tooltip_workout_tabata_rest">Tap to set a custom Tabata rest duration (seconds)</string>
+    <string name="tooltip_workout_tabata_rounds">Tap to set the number of Tabata rounds</string>
+    <string name="tooltip_workout_guide_banner">Open the interactive guide showing how sets, rest timers, and navigation work</string>
+    <string name="tooltip_workout_stepper_minus">Decrease this value by one step</string>
+    <string name="tooltip_workout_stepper_plus">Increase this value by one step</string>
+    <string name="tooltip_workout_actions_exercises">Open the full list of exercises in this workout</string>
+    <string name="tooltip_workout_actions_pause">Pause or resume the active workout duration timer</string>
+    <string name="tooltip_workout_actions_rest">Start a manual rest timer right now</string>
+    <string name="tooltip_workout_actions_notes">Write or edit general notes for this workout session</string>
+    <string name="tooltip_workout_actions_swap">Replace the current exercise with an alternative for this session</string>
+    <string name="tooltip_workout_actions_tabata">Turn Tabata interval mode on or off for this exercise</string>
+    <string name="tooltip_workout_actions_ex_notes">Write or edit notes specific to this exercise</string>
+    <string name="tooltip_workout_actions_warmup">Open the guided warm-up timer screen</string>
+    <string name="tooltip_workout_actions_discard">Discard and cancel this in-progress workout without saving</string>
+    <string name="tooltip_workout_exercise_row">Tap to switch directly to this exercise</string>
+    <string name="tooltip_workout_photo_zoom">Tap to view this exercise photo full screen</string>
+    <string name="tooltip_workout_summary_expand">Tap to show or hide individual logged sets for this exercise</string>
+    <string name="tooltip_handsfree_prev_set">Jump back to the previous set in Hands-Free mode</string>
+    <string name="tooltip_handsfree_next_set">Skip ahead to the next set in Hands-Free mode</string>
+
+    <string name="tooltip_home_hero_routine">Tap to inspect this routine\'s exercises and targets before starting</string>
+    <string name="tooltip_home_active_meso">Open your active mesocycle schedule and weekly progression</string>
+    <string name="tooltip_home_last_workout">Tap to review sets, volume, and PRs from your last workout</string>
+    <string name="tooltip_home_quick_routine">Tap to view this routine, or use Play to start right away</string>
+    <string name="tooltip_home_running_timer">A standalone timer is running in the background; tap to open Timers</string>
+    <string name="tooltip_home_onboarding">Open the guided onboarding wizard to add starter exercises and routines</string>
+    <string name="tooltip_routine_row">Tap to inspect exercises, schedule, and stats for this routine</string>
+    <string name="tooltip_routine_prescription_row">Tap to edit sets, reps, weight targets, rest, or Tabata intervals</string>
+    <string name="tooltip_routine_day_pill">Toggle training on this weekday</string>
+    <string name="tooltip_exercise_row">Tap to inspect technique notes, photos, records, and routine usage</string>
+    <string name="tooltip_exercise_picker_row">Tap to select or add this exercise</string>
+    <string name="tooltip_exercise_alt_chip">Tap to remove this alternative exercise</string>
+    <string name="tooltip_muscle_group_header">Tap to expand or collapse specific sub-muscles in this group</string>
+    <string name="tooltip_template_card">Tap to preview workouts and exercises before importing</string>
+
+    <string name="tooltip_history_session_row">Tap to view sets, duration, volume, and edit this past workout</string>
+    <string name="tooltip_history_calendar_day">Tap to filter workouts recorded on this date</string>
+    <string name="tooltip_history_month_filter">Toggle filtering the workout list to this displayed month</string>
+    <string name="tooltip_session_set_row">Tap to edit or delete this logged set</string>
+    <string name="tooltip_progress_bw_row">Tap to edit or remove this bodyweight entry</string>
+    <string name="tooltip_progress_meas_row">Tap to edit or review all circumference measurements from this date</string>
+    <string name="tooltip_progress_exercise_row">Tap to view 1RM curves and progress charts for this exercise</string>
+    <string name="tooltip_progress_metric_pill">Switch chart metric (1RM, Weight, Reps, Time, Volume, etc.)</string>
+    <string name="tooltip_meso_row">Open weekly schedule, progression rules, and adherence for this mesocycle</string>
+    <string name="tooltip_meso_week_override">Tap to customize days, progression, or deload for this week</string>
+    <string name="tooltip_meso_day_slot">Choose which routine (or Rest) is scheduled on this weekday</string>
+    <string name="tooltip_meso_start_date">Pick an anchor start date for Week 1 (or leave as unscheduled template)</string>
+    <string name="tooltip_log_past_set_type">Tap to cycle set type (Warm-up, Working, Drop set, Failure)</string>
+    <string name="tooltip_log_past_side">Tap to cycle limb side (Both, Left, Right)</string>
+    <string name="tooltip_log_past_date_time">Tap to change the date or time of this workout</string>
+
+    <string name="tooltip_settings_account_card">Open cloud account, sync status, and trainer mode settings</string>
+    <string name="tooltip_settings_color_swatch">Switch the app accent color palette</string>
+    <string name="tooltip_account_change_pw">Update your account login password</string>
+    <string name="tooltip_account_diagnostics">Show or hide per-table cloud sync cursors and error counts</string>
+    <string name="tooltip_assistant_suggestion">Tap to fill and send this example question to the AI coach</string>
+    <string name="tooltip_assistant_conversation_row">Tap to resume this previous AI assistant conversation</string>
+    <string name="tooltip_coach_client_row">Open athlete\'s shared workouts, routines, mesocycles, and notes</string>
+    <string name="tooltip_coach_add_set_inline">Tap to cycle default sets (1–8) for this exercise</string>
+
+    <!-- Extended Exercise Modalities & Station Circuits -->
+    <string name="exercise_kind_assisted_reps">Assisted Reps</string>
+    <string name="exercise_kind_assisted_reps_short">Assisted</string>
+    <string name="exercise_kind_assisted_reps_desc">Assisted pull-ups/dips where lower weight means higher effective load (progress toward 0 kg).</string>
+    <string name="exercise_kind_tabata">Tabata / HIIT</string>
+    <string name="exercise_kind_tabata_short">Tabata</string>
+    <string name="exercise_kind_tabata_desc">Timed work/rest intervals per round (e.g. 20s work / 10s rest × 8 rounds).</string>
+    <string name="exercise_kind_emom">EMOM</string>
+    <string name="exercise_kind_emom_short">EMOM</string>
+    <string name="exercise_kind_emom_desc">Target reps inside each fixed interval (e.g. every 60s); remaining time is rest.</string>
+    <string name="exercise_kind_amrap">AMRAP</string>
+    <string name="exercise_kind_amrap_short">AMRAP</string>
+    <string name="exercise_kind_amrap_desc">Single countdown clock with +1 round counter and total tally at finish.</string>
+    <string name="exercise_kind_hold">Isometric Hold</string>
+    <string name="exercise_kind_hold_short">Hold</string>
+    <string name="exercise_kind_hold_desc">Countdown hold timer with prep tolerance and start/finish audio cues.</string>
+    <string name="exercise_kind_rest_pause">Rest-Pause / Myo-Reps</string>
+    <string name="exercise_kind_rest_pause_short">Rest-Pause</string>
+    <string name="exercise_kind_rest_pause_desc">Activation set followed by short fixed mini-rests and mini-sets until rep drop-off.</string>
+    <string name="exercise_kind_tempo">Guided Tempo</string>
+    <string name="exercise_kind_tempo_short">Tempo</string>
+    <string name="exercise_kind_tempo_desc">Audio/voice cadence metronome per rep (eccentric-pause-concentric-top).</string>
+
+    <string name="modality_more_chip">More…</string>
+    <string name="tooltip_modality_more">Browse all 14 exercise types and training modalities</string>
+    <string name="modality_picker_title">Exercise modality</string>
+    <string name="modality_picker_subtitle">Choose how sets, time, or cadence are tracked and guided</string>
+    <string name="modality_group_classic">Classic &amp; Resistance</string>
+    <string name="modality_group_conditioning">Intervals &amp; Conditioning</string>
+    <string name="modality_group_technique">Control &amp; Intensity</string>
+
+    <string name="modality_config_section">Modality configuration</string>
+    <string name="modality_assisted_hint">Enter machine/band assistance (%1$s). Progress moves toward 0 %1$s before adding external load.</string>
+    <string name="modality_assistance_label">Assistance (%1$s)</string>
+    <string name="modality_assistance_short">Assist</string>
+    <string name="modality_effective_load_preview">Effective load: ~%1$s</string>
+
+    <string name="modality_emom_interval_s">Interval (s)</string>
+    <string name="modality_emom_rounds">Minutes / rounds</string>
+    <string name="modality_emom_target_reps">Reps per interval</string>
+    <string name="modality_emom_preset_10m">10×60s</string>
+    <string name="modality_emom_preset_12m">12×60s</string>
+    <string name="modality_emom_preset_e90s">8×90s</string>
+    <string name="modality_emom_summary">%1$d×%2$ds · %3$d reps</string>
+
+    <string name="modality_amrap_duration_min">Duration (min)</string>
+    <string name="modality_amrap_preset_8">8 min</string>
+    <string name="modality_amrap_preset_10">10 min</string>
+    <string name="modality_amrap_preset_12">12 min</string>
+    <string name="modality_amrap_summary">AMRAP %1$d min</string>
+
+    <string name="modality_hold_target_s">Hold target (s)</string>
+    <string name="modality_hold_prep_s">Prep tolerance (s)</string>
+    <string name="modality_hold_preset_30">30s hold</string>
+    <string name="modality_hold_preset_45">45s hold</string>
+    <string name="modality_hold_preset_60">60s hold</string>
+    <string name="modality_hold_summary">Hold %1$ds</string>
+
+    <string name="modality_rp_mini_rest_s">Mini-rest (s)</string>
+    <string name="modality_rp_mini_sets">Max mini-sets</string>
+    <string name="modality_rp_threshold">Stop below reps</string>
+    <string name="modality_rp_preset_15s">15s × 4</string>
+    <string name="modality_rp_preset_20s">20s × 3</string>
+    <string name="modality_rp_summary">Rest-Pause %1$ds</string>
+
+    <string name="modality_tempo_eccentric">Lower (s)</string>
+    <string name="modality_tempo_bottom">Bottom pause (s)</string>
+    <string name="modality_tempo_concentric">Lift (s)</string>
+    <string name="modality_tempo_top">Top pause (s)</string>
+    <string name="modality_tempo_preset_3110">3-1-1-0</string>
+    <string name="modality_tempo_preset_4010">4-0-1-0</string>
+    <string name="modality_tempo_preset_2120">2-1-2-0</string>
+    <string name="modality_tempo_summary">Tempo %1$s</string>
+
+    <string name="circuit_btn_label">Circuit</string>
+    <string name="circuit_config_title">Circuit by stations</string>
+    <string name="circuit_config_subtitle">Auto-rotate across 2+ exercises with timed station transitions</string>
+    <string name="circuit_stations_select">Select stations (%1$d selected)</string>
+    <string name="circuit_transition_s">Transition between stations (s)</string>
+    <string name="circuit_round_rest_s">Rest after full round (s)</string>
+    <string name="circuit_station_timed_toggle">Timed station clock</string>
+    <string name="circuit_station_work_s">Station work (s)</string>
+    <string name="circuit_apply_btn">Apply circuit</string>
+    <string name="circuit_clear_btn">Remove circuit</string>
+    <string name="circuit_badge_label">Station %1$d/%2$d</string>
+    <string name="circuit_next_station">Next: %1$s</string>
+    <string name="circuit_summary_label">Circuit</string>
+
+    <string name="workout_change_modality_menu">Change modality</string>
+    <string name="workout_configure_circuit_menu">Configure circuit by stations</string>
+
+    <!-- Active Modality Runners -->
+    <string name="runner_emom_idle">EMOM · %1$d × %2$ds · Target %3$d reps</string>
+    <string name="runner_emom_start">Start EMOM</string>
+    <string name="runner_emom_round_active">Minute %1$d/%2$d · Do %3$d reps</string>
+    <string name="runner_emom_round_resting">Minute %1$d/%2$d · Rest until next minute</string>
+    <string name="runner_emom_mark_reps">Interval done</string>
+    <string name="runner_emom_reps_logged">Logged %1$d reps total</string>
+    <string name="runner_emom_complete">EMOM complete · %1$d total reps</string>
+
+    <string name="runner_amrap_idle">AMRAP · %1$d min</string>
+    <string name="runner_amrap_start">Start AMRAP</string>
+    <string name="runner_amrap_running">AMRAP running</string>
+    <string name="runner_amrap_rounds_count">%1$d rounds</string>
+    <string name="runner_amrap_plus_round">+1 Round</string>
+    <string name="runner_amrap_finish_now">Finish &amp; log</string>
+    <string name="runner_amrap_complete">AMRAP complete · %1$d rounds</string>
+
+    <string name="runner_hold_idle">Hold %1$ds · Prep %2$ds</string>
+    <string name="runner_hold_start">Start Hold</string>
+    <string name="runner_hold_prep">Get in position (%1$ds)</string>
+    <string name="runner_hold_holding">HOLD! Target %1$ds</string>
+    <string name="runner_hold_stop_log">Done (%1$ds held)</string>
+    <string name="runner_hold_complete">Hold complete · %1$ds</string>
+
+    <string name="runner_rp_idle">Rest-Pause · Mini-rest %1$ds · Stop &lt; %2$d reps</string>
+    <string name="runner_rp_activation_prompt">1. Log activation set reps above, then start mini-rest</string>
+    <string name="runner_rp_start_minirest">Activation done → Mini-rest (%1$ds)</string>
+    <string name="runner_rp_minirest_running">Mini-rest %1$d/%2$d</string>
+    <string name="runner_rp_log_miniset">Log mini-set</string>
+    <string name="runner_rp_miniset_title">Mini-set %1$d reps</string>
+    <string name="runner_rp_finish_set">Finish Rest-Pause</string>
+    <string name="runner_rp_chain">Logged: %1$s (total %2$d)</string>
+
+    <string name="runner_tempo_idle">Tempo cadence %1$s</string>
+    <string name="runner_tempo_start">Start Tempo Metronome</string>
+    <string name="runner_tempo_eccentric">LOWER (Eccentric)</string>
+    <string name="runner_tempo_bottom">BOTTOM PAUSE</string>
+    <string name="runner_tempo_concentric">LIFT (Concentric)</string>
+    <string name="runner_tempo_top">TOP PAUSE</string>
+    <string name="runner_tempo_rep_counter">Rep %1$d</string>
+    <string name="runner_tempo_stop_log">Stop &amp; set reps</string>
+
+    <!-- Modality UX Redesign -->
+    <string name="workout_block_pill_desc">Block %1$d</string>
+    <string name="workout_add_block_chip">+ Add block</string>
+    <string name="workout_round_pill_desc">Round %1$d</string>
+    <string name="workout_complete_station_cta">Complete station → %1$s</string>
+    <string name="workout_complete_station_only_cta">Complete station</string>
+    <string name="workout_mark_done_manual">Mark done without timer</string>
+    <string name="workout_add_weight_chip">+ Add weight</string>
+    <string name="workout_hide_weight_chip">Hide weight</string>
+    <string name="workout_assisted_micro_hint">Less assistance = harder (toward 0)</string>
+    <string name="workout_assisted_bodyweight_free">0 — Free bodyweight</string>
+    <string name="workout_assisted_value_short">%1$s assist</string>
+    <string name="workout_amrap_rounds_unit">rounds</string>
+    <string name="workout_amrap_minus_round">-1 Round</string>
+    <string name="runner_emom_reps_done_cta">Reps done — Rest</string>
+    <string name="runner_emom_edit_rounds">Rounds: %1$d</string>
+    <string name="runner_emom_edit_interval">Every: %1$ds</string>
+    <string name="runner_emom_edit_reps">Reps: %1$d</string>
+    <string name="runner_amrap_edit_duration">Duration: %1$d min</string>
+    <string name="runner_hold_edit_target">Hold: %1$ds</string>
+    <string name="runner_hold_edit_prep">Prep: %1$ds</string>
+    <string name="runner_hold_manual_seconds">SECONDS HELD</string>
+    <string name="runner_rp_prompt_above">Log activation weight &amp; reps above, then start mini-rest</string>
+    <string name="runner_rp_complete_without_cta">Complete without mini-sets</string>
+    <string name="runner_tempo_compact_label">Tempo %1$s</string>
+    <string name="runner_tempo_metronome_btn">Metronome</string>
+    <string name="runner_tempo_stop_fill">Stop &amp; fill %1$d reps</string>
+    <string name="ex_edit_blocks_label">Blocks</string>
+    <string name="ex_edit_rest_between_blocks">Rest between blocks (s)</string>
+    <string name="circuit_rounds_label">Circuit rounds</string>
+    <string name="tooltip_workout_add_block">Add another timed block for this exercise</string>
+    <string name="workout_block_done_status">Block completed</string>
+    <string name="workout_other_runner_banner">%1$s running on %2$s · %3$s</string>
+    <string name="workout_other_runner_paused">%1$s paused on %2$s</string>
+    <string name="tooltip_workout_other_runner_banner">Tap to jump to the exercise with the running timer</string>
+    <string name="metric_rounds">Rounds</string>
+    <string name="common_rounds_int">%1$d rounds</string>
+    <string name="notif_modality_paused">Paused · %1$s remaining</string>
 </resources>

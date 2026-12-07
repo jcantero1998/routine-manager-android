@@ -6,7 +6,9 @@ import com.forge.workout.data.repository.RoutineRepository
 import com.forge.workout.data.repository.WorkoutRepository
 import com.forge.workout.domain.model.AppSettings
 import com.forge.workout.domain.model.Exercise
+import com.forge.workout.domain.model.ExerciseKind
 import com.forge.workout.domain.model.LoggedSet
+import com.forge.workout.domain.model.ModalityConfig
 import com.forge.workout.domain.model.RoutineExercise
 import com.forge.workout.domain.model.SessionEntry
 import com.forge.workout.domain.model.SessionEntryWithSets
@@ -217,7 +219,8 @@ class WorkoutEngine(
         val set = entryWithSets.sets.firstOrNull { it.id == setId } ?: return null
         val settings = settingsRepo.getSettings()
 
-        val useHalfSet = entryWithSets.entry.unilateralSnapshot && settings.unilateralHalfSets
+        val isTimedBlock = entryWithSets.entry.effectiveKind.isTimedBlock
+        val useHalfSet = entryWithSets.entry.unilateralSnapshot && settings.unilateralHalfSets && !isTimedBlock
 
         if (set.isCompleted && forceCompleteOnly) {
             return SetCompletionOutcome(updatedSet = set, startRestSeconds = null, cancelActiveRest = false)
@@ -247,7 +250,14 @@ class WorkoutEngine(
                 nextSupersetEntryIndex = transition.nextEntryIndex
                 val restSec = resolveRestSeconds(set, entryWithSets.entry, settings)
                 val suppressForSuperset = transition.suppressRestTimer && set.restOverrideSeconds == null
-                val startRest = if (settings.autoRestTimer && restSec > 0 && !suppressForSuperset) restSec else null
+                val hasMorePendingInEntry = entryWithSets.sets.any { it.id != set.id && !it.isCompleted }
+                val suppressForTimedBlockEnd = isTimedBlock && !hasMorePendingInEntry && set.restOverrideSeconds == null
+                val startRest = when {
+                    transition.isCircuitTransition && transition.circuitTransitionSeconds != null ->
+                        transition.circuitTransitionSeconds.takeIf { it > 0 }
+                    settings.autoRestTimer && restSec > 0 && !suppressForSuperset && !suppressForTimedBlockEnd -> restSec
+                    else -> null
+                }
                 Triple(set.copy(completedAt = nowEpochMs), startRest, false)
             }
         }
@@ -337,6 +347,17 @@ class WorkoutEngine(
             .filterNot { it.id == setId }
             .mapIndexed { idx, s -> s.copy(position = idx) }
         workoutRepo.replaceEntryWithSets(entryWithSets.entry, remaining)
+    }
+
+    suspend fun restoreSet(entryId: String, deletedSet: LoggedSet) {
+        val active = workoutRepo.getActiveSession() ?: return
+        val entryWithSets = active.entries.firstOrNull { it.entry.id == entryId } ?: return
+        if (entryWithSets.sets.any { it.id == deletedSet.id }) return
+        val mutable = entryWithSets.sets.toMutableList()
+        val insertAt = deletedSet.position.coerceIn(0, mutable.size)
+        mutable.add(insertAt, deletedSet)
+        val reindexed = mutable.mapIndexed { idx, s -> s.copy(position = idx) }
+        workoutRepo.replaceEntryWithSets(entryWithSets.entry, reindexed)
     }
 
     suspend fun reorderSet(entryId: String, fromIndex: Int, toIndex: Int) {
@@ -494,6 +515,138 @@ class WorkoutEngine(
         workoutRepo.upsertEntry(entry.copy(notes = notes))
     }
 
+    suspend fun updateEntryTabata(
+        sessionId: String,
+        entryId: String,
+        workSeconds: Int?,
+        restSeconds: Int?,
+        rounds: Int?,
+    ) {
+        val details = workoutRepo.getSessionById(sessionId) ?: return
+        val entry = details.entries.firstOrNull { it.entry.id == entryId }?.entry ?: return
+        val cleanWork = workSeconds?.coerceIn(5, 600)
+        val cleanRest = restSeconds?.coerceIn(0, 600)
+        val cleanRounds = rounds?.coerceIn(1, 50)
+        val nextCfg = (entry.modalityConfig ?: ModalityConfig()).copy(
+            tabataWorkSeconds = cleanWork,
+            tabataRestSeconds = cleanRest,
+            tabataRounds = cleanRounds,
+        )
+        workoutRepo.upsertEntry(
+            entry.copy(
+                exerciseKindSnapshot = if (cleanWork != null && cleanRounds != null) ExerciseKind.TABATA else entry.exerciseKindSnapshot,
+                tabataWorkSeconds = cleanWork,
+                tabataRestSeconds = cleanRest,
+                tabataRounds = cleanRounds,
+                modalityConfig = nextCfg.takeUnless { it.isEmpty() },
+            ),
+        )
+    }
+
+    suspend fun updateEntryModality(
+        sessionId: String,
+        entryId: String,
+        kind: ExerciseKind,
+        config: ModalityConfig?,
+    ) {
+        val details = workoutRepo.getSessionById(sessionId) ?: return
+        val entry = details.entries.firstOrNull { it.entry.id == entryId }?.entry ?: return
+        val cleaned = config?.takeUnless { it.isEmpty() }
+            ?: ModalityConfig.defaultFor(kind)
+        workoutRepo.upsertEntry(
+            entry.copy(
+                exerciseKindSnapshot = kind,
+                modalityConfig = cleaned,
+                tabataWorkSeconds = if (kind == ExerciseKind.TABATA) cleaned?.resolvedTabataWork() else null,
+                tabataRestSeconds = if (kind == ExerciseKind.TABATA) cleaned?.resolvedTabataRest() else null,
+                tabataRounds = if (kind == ExerciseKind.TABATA) cleaned?.resolvedTabataRounds() else null,
+            ),
+        )
+    }
+
+    suspend fun configureCircuit(
+        sessionId: String,
+        stationEntryIds: List<String>,
+        transitionSeconds: Int,
+        roundRestSeconds: Int,
+        stationWorkSeconds: Int?,
+        rounds: Int? = null,
+    ) {
+        val details = workoutRepo.getSessionById(sessionId) ?: return
+        val selectedSet = stationEntryIds.toSet()
+        if (selectedSet.size < 2) {
+            // Clear any existing circuit grouping on entries that were deselected
+            val existingGroups = details.entries.map {
+                if (it.entry.id in selectedSet || !SupersetLayout.isCircuitGroup(it.entry.supersetGroup)) it.entry.supersetGroup else null
+            }
+            val cleaned = SupersetLayout.cleanupSingletonGroups(existingGroups)
+            val changed = details.entries.mapIndexedNotNull { idx, item ->
+                if (item.entry.supersetGroup != cleaned[idx]) {
+                    item.entry.copy(supersetGroup = cleaned[idx])
+                } else null
+            }
+            if (changed.isNotEmpty()) workoutRepo.upsertEntries(changed)
+            return
+        }
+        val groupId = details.entries
+            .firstOrNull { it.entry.id in selectedSet && SupersetLayout.isCircuitGroup(it.entry.supersetGroup) }
+            ?.entry?.supersetGroup
+            ?: "${SupersetLayout.CIRCUIT_PREFIX}${UUID.randomUUID().toString().take(8)}"
+
+        val rawGroups = details.entries.map { item ->
+            when {
+                item.entry.id in selectedSet -> groupId
+                SupersetLayout.isCircuitGroup(item.entry.supersetGroup) -> null
+                else -> item.entry.supersetGroup
+            }
+        }
+        val cleanedGroups = SupersetLayout.cleanupSingletonGroups(rawGroups)
+        val changed = details.entries.mapIndexedNotNull { idx, item ->
+            val nextGroup = cleanedGroups[idx]
+            val nextCfg = if (item.entry.id in selectedSet) {
+                (item.entry.modalityConfig ?: ModalityConfig()).copy(
+                    circuitTransitionSeconds = transitionSeconds.coerceIn(0, 180),
+                    circuitRoundRestSeconds = roundRestSeconds.coerceIn(0, 600),
+                    circuitStationWorkSeconds = stationWorkSeconds?.coerceIn(5, 600),
+                )
+            } else {
+                item.entry.modalityConfig?.copy(
+                    circuitTransitionSeconds = null,
+                    circuitRoundRestSeconds = null,
+                    circuitStationWorkSeconds = null,
+                )?.takeUnless { it.isEmpty() }
+            }
+            if (item.entry.supersetGroup != nextGroup || item.entry.modalityConfig != nextCfg) {
+                item.entry.copy(supersetGroup = nextGroup, modalityConfig = nextCfg)
+            } else null
+        }
+        if (changed.isNotEmpty()) {
+            workoutRepo.upsertEntries(changed)
+        }
+        val targetRounds = rounds?.coerceIn(1, 20)
+        if (targetRounds != null) {
+            for (item in details.entries) {
+                if (item.entry.id !in selectedSet) continue
+                val currentSize = item.sets.size
+                if (currentSize < targetRounds) {
+                    repeat(targetRounds - currentSize) { addSet(item.entry.id) }
+                } else if (currentSize > targetRounds) {
+                    val mutable = item.sets.toMutableList()
+                    while (mutable.size > targetRounds) {
+                        val removableIdx = mutable.indexOfLast { !it.isCompleted && !it.isHalfCompleted }
+                        if (removableIdx < 0) break
+                        mutable.removeAt(removableIdx)
+                    }
+                    if (mutable.size != currentSize) {
+                        val reindexed = mutable.mapIndexed { i, s -> s.copy(position = i) }
+                        val latestEntry = changed.firstOrNull { it.id == item.entry.id } ?: item.entry
+                        workoutRepo.replaceEntryWithSets(latestEntry, reindexed)
+                    }
+                }
+            }
+        }
+    }
+
     suspend fun updateSessionNotes(sessionId: String, notes: String) {
         val details = workoutRepo.getSessionById(sessionId) ?: return
         workoutRepo.updateSession(
@@ -604,13 +757,24 @@ class WorkoutEngine(
                 roundWeightForTarget(effectiveTransform(base), allowNegative = exercise.kind.usesBodyweight)
             } else base
         }
-        val setCount = max(1, prescription.targetSets)
+        val effectiveKind = prescription.effectiveKind(exercise)
+        val resolvedModality = prescription.resolvedModalityConfig(exercise)?.takeUnless { it.isEmpty() }
+        val isTabata = effectiveKind == ExerciseKind.TABATA
+        val tabataWork = if (isTabata) resolvedModality?.resolvedTabataWork() else null
+        val tabataRest = if (isTabata) resolvedModality?.resolvedTabataRest() else null
+        val tabataRounds = if (isTabata) resolvedModality?.resolvedTabataRounds() else null
+        val setCount = prescription.targetSets.coerceAtLeast(1)
         val slotTargets = (0 until setCount).map { slot ->
             val rawTarget = prescription.setTargets.getOrNull(slot) ?: SetTarget(
                 weightKg = prescription.targetWeightKg,
                 reps = prescription.targetReps,
                 repsMax = prescription.targetRepsMax,
-                timeSeconds = prescription.targetTimeSeconds,
+                timeSeconds = when {
+                    isTabata && tabataWork != null && tabataRounds != null -> tabataWork * tabataRounds
+                    effectiveKind == ExerciseKind.ISOMETRIC_HOLD ->
+                        prescription.targetTimeSeconds ?: resolvedModality?.resolvedHoldTarget()
+                    else -> prescription.targetTimeSeconds
+                },
                 distanceMeters = prescription.targetDistanceMeters,
                 rir = prescription.targetRir,
                 rirMax = prescription.targetRirMax,
@@ -644,7 +808,7 @@ class WorkoutEngine(
             exerciseId = exercise.id,
             position = position,
             exerciseNameSnapshot = exercise.name,
-            exerciseKindSnapshot = exercise.kind,
+            exerciseKindSnapshot = effectiveKind,
             unilateralSnapshot = exercise.unilateral,
             weightCountModeSnapshot = exercise.weightCountMode,
             weightIncludesBarSnapshot = exercise.weightIncludesBar,
@@ -652,7 +816,11 @@ class WorkoutEngine(
             defaultRestSecondsSnapshot = defaultRest,
             targetSummarySnapshot = summary,
             supersetGroup = prescription.supersetGroup,
+            tabataWorkSeconds = tabataWork,
+            tabataRestSeconds = tabataRest,
+            tabataRounds = tabataRounds,
             notes = prescription.notes,
+            modalityConfig = resolvedModality,
         )
         val baselineHistory = if (mesocycleId != null && effectiveTransform != null) {
             history.filter { s ->
@@ -689,7 +857,8 @@ class WorkoutEngine(
         preservedNotes: String = "",
         preservedSupersetGroup: String? = null,
     ): SessionEntryWithSets {
-        val setCount = max(1, exercise.defaultSets ?: 3)
+        val fallbackSets = if (exercise.kind.isTimedBlock || exercise.kind == ExerciseKind.REST_PAUSE) 1 else 3
+        val setCount = max(1, exercise.defaultSets ?: fallbackSets)
         val summary = buildTargetSummary(
             sets = setCount,
             weightKg = exercise.defaultWeightKg,
@@ -715,7 +884,11 @@ class WorkoutEngine(
             defaultRestSecondsSnapshot = exercise.defaultRestSeconds,
             targetSummarySnapshot = summary,
             supersetGroup = preservedSupersetGroup,
+            tabataWorkSeconds = if (exercise.kind == ExerciseKind.TABATA) exercise.modalityConfig?.resolvedTabataWork() else null,
+            tabataRestSeconds = if (exercise.kind == ExerciseKind.TABATA) exercise.modalityConfig?.resolvedTabataRest() else null,
+            tabataRounds = if (exercise.kind == ExerciseKind.TABATA) exercise.modalityConfig?.resolvedTabataRounds() else null,
             notes = preservedNotes,
+            modalityConfig = exercise.modalityConfig,
         )
         val sets = (0 until setCount).map { slot ->
             val slotTarget = exercise.defaultSetTargets.getOrNull(slot) ?: SetTarget(
@@ -749,6 +922,7 @@ class WorkoutEngine(
         val addDelta = if (isPureAdditive) baseTransform(0.0) else 0.0
         return { baseKg ->
             when {
+                exercise.kind.isAssisted && isPureAdditive -> (baseKg - addDelta).coerceAtLeast(0.0)
                 exercise.kind.usesBodyweight && baseKg <= 0.0 -> baseKg
                 isPureAdditive && exercise.weightCountMode == WeightCountMode.PER_SIDE ->
                     baseKg + (addDelta / 2.0)

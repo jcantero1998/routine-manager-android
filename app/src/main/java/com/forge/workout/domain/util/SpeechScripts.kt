@@ -11,7 +11,7 @@ object SpeechScripts {
     ): Locale = when (language) {
         AppLanguage.SYSTEM -> systemLocale
         AppLanguage.EN -> Locale.ENGLISH
-        AppLanguage.ES -> Locale("es", "ES")
+        AppLanguage.ES -> Locale.forLanguageTag("es-ES")
     }
 
     fun isSpanish(
@@ -88,4 +88,61 @@ object SpeechScripts {
 
     fun tabataComplete(es: Boolean): String =
         if (es) "Tabata completado" else "Tabata complete"
+
+    fun emomPrep(es: Boolean, rounds: Int): String =
+        if (es) "Prepárate. EMOM $rounds minutos" else "Get ready. EMOM $rounds rounds"
+
+    fun emomIntervalStart(es: Boolean, round: Int, totalRounds: Int, targetReps: Int): String =
+        if (es) "Minuto $round de $totalRounds. Haz $targetReps repeticiones" else "Round $round of $totalRounds. Do $targetReps reps"
+
+    fun emomComplete(es: Boolean): String =
+        if (es) "EMOM completado" else "EMOM complete"
+
+    fun amrapPrep(es: Boolean, minutes: Int): String =
+        if (es) "Prepárate. AMRAP $minutes minutos" else "Get ready. AMRAP $minutes minutes"
+
+    fun amrapHalfway(es: Boolean): String =
+        if (es) "Mitad del tiempo" else "Halfway there"
+
+    fun amrapComplete(es: Boolean, rounds: Int): String =
+        if (es) "Tiempo. $rounds rondas completadas" else "Time. $rounds rounds completed"
+
+    fun holdPrep(es: Boolean): String =
+        if (es) "Prepárate para aguantar" else "Get into position"
+
+    fun holdStart(es: Boolean, seconds: Int): String =
+        if (es) "Aguanta $seconds segundos" else "Hold for $seconds seconds"
+
+    fun holdComplete(es: Boolean): String =
+        if (es) "Aguante completado" else "Hold complete"
+
+    fun restPauseMiniRest(es: Boolean, seconds: Int): String =
+        if (es) "Mini descanso de $seconds segundos" else "Mini rest $seconds seconds"
+
+    fun restPauseNextMiniSet(es: Boolean, miniSetNumber: Int): String =
+        if (es) "Mini serie $miniSetNumber. Ya" else "Mini set $miniSetNumber. Go"
+
+    fun tempoEccentric(es: Boolean): String =
+        if (es) "Baja" else "Lower"
+
+    fun tempoBottomPause(es: Boolean): String =
+        if (es) "Pausa" else "Hold"
+
+    fun tempoConcentric(es: Boolean): String =
+        if (es) "Sube" else "Lift"
+
+    fun tempoTopPause(es: Boolean): String =
+        if (es) "Arriba" else "Top"
+
+    fun tempoComplete(es: Boolean): String =
+        if (es) "Serie con tempo completada" else "Tempo set complete"
+
+    fun circuitTransition(es: Boolean, seconds: Int, nextStationName: String): String =
+        if (es) "Pasa a $nextStationName en $seconds segundos" else "Move to $nextStationName in $seconds seconds"
+
+    fun circuitRoundRest(es: Boolean, seconds: Int): String =
+        if (es) "Fin de vuelta. Descanso $seconds segundos" else "Round complete. Rest $seconds seconds"
+
+    fun circuitStationStart(es: Boolean, stationName: String): String =
+        if (es) "Estación: $stationName. Ya" else "Station: $stationName. Go"
 }
