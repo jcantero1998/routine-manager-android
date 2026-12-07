@@ -33,7 +33,11 @@ val hasReleaseSigning: Boolean = releaseStoreFile != null && releaseStoreFile.ex
 
 android {
     namespace = "com.forge.workout"
-    compileSdk = 36
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
 
     defaultConfig {
         applicationId = "com.routinemanager.app"
