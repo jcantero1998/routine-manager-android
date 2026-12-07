@@ -27,7 +27,13 @@ object ModalityTimerNotificationHelper {
         phaseEndsAtEpochMs: Long,
         language: AppLanguage,
     ) {
-        if (!hasNotificationPermission(context)) return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val granted = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS,
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!granted) return
+        }
         RestTimerForegroundService.ensureChannels(context, language)
         val openIntent = buildOpenWorkoutIntent(context)
         val builder = NotificationCompat.Builder(context, RestTimerForegroundService.CHANNEL_ONGOING)
@@ -58,7 +64,13 @@ object ModalityTimerNotificationHelper {
         remainingSeconds: Int,
         language: AppLanguage,
     ) {
-        if (!hasNotificationPermission(context)) return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val granted = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS,
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!granted) return
+        }
         RestTimerForegroundService.ensureChannels(context, language)
         val lCtx = ForgeLocale.localizedContext(context, language)
         val body = lCtx.getString(
@@ -85,14 +97,6 @@ object ModalityTimerNotificationHelper {
         runCatching {
             NotificationManagerCompat.from(context).cancel(MODALITY_NOTIFICATION_ID)
         }
-    }
-
-    private fun hasNotificationPermission(context: Context): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return true
-        return ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.POST_NOTIFICATIONS,
-        ) == PackageManager.PERMISSION_GRANTED
     }
 
     private fun buildOpenWorkoutIntent(context: Context): PendingIntent =
