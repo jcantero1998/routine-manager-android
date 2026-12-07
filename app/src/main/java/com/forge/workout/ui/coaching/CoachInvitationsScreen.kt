@@ -272,32 +272,27 @@ fun CoachInvitationsScreen(
                 }
 
                 else -> {
+                    val copiedMsg = stringResource(R.string.coach_invite_copied_toast)
+                    val shareChooserTitle = stringResource(R.string.coach_invite_share_cta)
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         state.invitations.forEach { invite ->
+                            val inviteLink = InviteTokenParser.buildShareUrl(invite.token)
+                            val inviteShareText = stringResource(R.string.coach_invite_share_text, inviteLink, invite.token)
                             InvitationCard(
                                 invitation = invite,
                                 isRevoking = invite.id in state.revokingIds,
                                 onCopy = {
-                                    val link = InviteTokenParser.buildShareUrl(invite.token)
                                     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                    cm.setPrimaryClip(ClipData.newPlainText("Forge Invite", link))
-                                    val copiedMsg = context.getString(R.string.coach_invite_copied_toast)
+                                    cm.setPrimaryClip(ClipData.newPlainText("Forge Invite", inviteLink))
                                     coroutineScope.launch { snackbarHostState.showSnackbar(copiedMsg) }
                                 },
                                 onShare = {
-                                    val link = InviteTokenParser.buildShareUrl(invite.token)
                                     val shareIntent = Intent(Intent.ACTION_SEND).apply {
                                         type = "text/plain"
-                                        putExtra(
-                                            Intent.EXTRA_TEXT,
-                                            context.getString(R.string.coach_invite_share_text, link, invite.token),
-                                        )
+                                        putExtra(Intent.EXTRA_TEXT, inviteShareText)
                                     }
                                     context.startActivity(
-                                        Intent.createChooser(
-                                            shareIntent,
-                                            context.getString(R.string.coach_invite_share_cta),
-                                        ),
+                                        Intent.createChooser(shareIntent, shareChooserTitle),
                                     )
                                 },
                                 onRevoke = { revokingTarget = invite },

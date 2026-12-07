@@ -102,9 +102,9 @@ fun ExercisePickerSheet(
         }
     }
 
-    val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val locale = LocalAppLocale.current
-    val availableMuscles = remember(exercises, locale) {
+    val availableMuscles = remember(exercises, locale, resources) {
         exercises
             .flatMap { ex ->
                 ex.muscleGroups.flatMap { m ->
@@ -112,7 +112,7 @@ fun ExercisePickerSheet(
                 }
             }
             .distinct()
-            .sortedBy { context.getString(it.labelResId()).lowercase(locale) }
+            .sortedBy { resources.getString(it.labelResId()).lowercase(locale) }
     }
 
     val filtered = remember(exercises, query, selectedMuscle) {

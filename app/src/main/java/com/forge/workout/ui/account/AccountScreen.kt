@@ -586,8 +586,9 @@ fun AccountScreen(
                         }
 
                         Spacer(Modifier.height(10.dp))
+                        val appLocale = com.forge.workout.ui.i18n.LocalAppLocale.current
                         val formattedTime = syncState.lastSyncedAt?.let { ts ->
-                            DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT, Locale.getDefault())
+                            DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT, appLocale)
                                 .format(Date(ts))
                         }
                         Text(

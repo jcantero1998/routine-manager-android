@@ -98,6 +98,7 @@ fun RoutineDetailScreen(
 
     val c = ForgeThemeTokens.colors
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     var showMenu by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var showDuplicateDialog by remember { mutableStateOf(false) }
@@ -171,10 +172,11 @@ fun RoutineDetailScreen(
                                             putExtra(Intent.EXTRA_SUBJECT, routine.name)
                                             putExtra(Intent.EXTRA_TEXT, "${routine.name}\n$url")
                                         }
+                                        val shareChooserTitle = resources.getString(R.string.rt_detail_share_chooser)
                                         context.startActivity(
                                             Intent.createChooser(
                                                 sendIntent,
-                                                context.getString(R.string.rt_detail_share_chooser),
+                                                shareChooserTitle,
                                             ),
                                         )
                                     },

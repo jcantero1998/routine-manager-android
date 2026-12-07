@@ -889,6 +889,8 @@ fun ActiveWorkoutScreen(
                             val effectiveBarKg = currentCatalogExercise?.customBarWeightKg
                                 ?: entry.barWeightKgSnapshot?.takeIf { it > 0.0 }
                                 ?: state.settings.defaultBarbellKg
+                            val setDeletedMsg = stringResource(R.string.workout_set_deleted_msg, displaySet.position + 1)
+                            val setUndoLabel = stringResource(R.string.workout_set_undo)
                             FocusedSetZone(
                                 set = displaySet,
                                 entry = entry,
@@ -954,8 +956,8 @@ fun ActiveWorkoutScreen(
                                     if (displaySet.isCompleted || displaySet.isHalfCompleted) {
                                         pendingDeleteCompletedSet = entry.id to displaySet
                                     } else {
-                                        val deletedMsg = context.getString(R.string.workout_set_deleted_msg, displaySet.position + 1)
-                                        val undoLabel = context.getString(R.string.workout_set_undo)
+                                        val deletedMsg = setDeletedMsg
+                                        val undoLabel = setUndoLabel
                                         vm.removeSet(entry.id, displaySet.id)
                                         coroutineScope.launch {
                                             snackbarHostState.currentSnackbarData?.dismiss()
@@ -2539,7 +2541,7 @@ private fun FocusedSetZone(
                 buildList {
                     prev.weightKg?.let { w ->
                         val formatted = UnitConverter.formatWeight(w, unit)
-                        add(if (kind.isAssisted) context.getString(R.string.workout_assisted_value_short, formatted) else formatted)
+                        add(if (kind.isAssisted) stringResource(R.string.workout_assisted_value_short, formatted) else formatted)
                     }
                     prev.reps?.let { r ->
                         add(if (kind == ExerciseKind.AMRAP) "$r $roundsUnitLabel" else "$r")

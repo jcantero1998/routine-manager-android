@@ -448,7 +448,7 @@ fun rememberWorkoutShareCardData(
     val repsUnit = stringResource(R.string.common_reps_short)
     val roundsUnit = stringResource(R.string.workout_amrap_rounds_unit)
     val assistSuffix = stringResource(R.string.modality_assistance_short)
-    val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val exerciseRows = details.entries.map { entryWithSets ->
         val completedSets = entryWithSets.sets.filter { it.isCompleted }
         val norm = StatsEngine.normalizationForEntry(entryWithSets, exercisesById, settings, latestBodyweightKg)
@@ -465,8 +465,8 @@ fun rememberWorkoutShareCardData(
                 if (!set.isCompleted) return@mapIndexedNotNull null
                 val tagPrefix = if (set.setType != SetType.WORKING) "${set.setType.shortCode} · " else ""
                 val effort = buildList {
-                    set.rpe?.let { add(context.getString(R.string.common_rpe_value, it.toString())) }
-                    set.rir?.let { add(context.getString(R.string.common_rir_value, it.toString())) }
+                    set.rpe?.let { add(resources.getString(R.string.common_rpe_value, it.toString())) }
+                    set.rir?.let { add(resources.getString(R.string.common_rir_value, it.toString())) }
                 }.joinToString(" · ").takeIf { it.isNotBlank() }
                 ShareSetRow(
                     indexLabel = "#${idx + 1}",

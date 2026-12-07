@@ -156,6 +156,7 @@ fun SettingsScreen(
 
     val c = ForgeThemeTokens.colors
     val context = LocalContext.current
+    val resources = androidx.compose.ui.platform.LocalResources.current
     val focusManager = LocalFocusManager.current
     val haptics = LocalHapticFeedback.current
     val snackbarHostState = remember { SnackbarHostState() }
@@ -202,8 +203,8 @@ fun SettingsScreen(
             } else {
                 vm.update { it.copy(notificationsEnabled = false) }
             }
-            val deniedMsg = context.getString(R.string.settings_notif_permission_denied)
-            val openLabel = context.getString(R.string.settings_notif_open_settings)
+            val deniedMsg = resources.getString(R.string.settings_notif_permission_denied)
+            val openLabel = resources.getString(R.string.settings_notif_open_settings)
             coroutineScope.launch {
                 val res = snackbarHostState.showSnackbar(
                     message = deniedMsg,
