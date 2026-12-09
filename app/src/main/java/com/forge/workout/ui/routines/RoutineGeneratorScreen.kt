@@ -66,6 +66,7 @@ import com.forge.workout.ui.components.ForgeTonalChip
 import com.forge.workout.ui.components.ForgeTopBar
 import com.forge.workout.ui.components.forgeFieldColors
 import com.forge.workout.ui.components.forgeSwitchColors
+import com.forge.workout.ui.i18n.LocalAppLocale
 import com.forge.workout.ui.i18n.localizedLabel
 import com.forge.workout.ui.i18n.localizedSummary
 import com.forge.workout.ui.i18n.localizedWeekdayShort
@@ -86,6 +87,9 @@ fun RoutineGeneratorScreen(
         .collectAsStateWithLifecycle(initialValue = emptyList())
     val scope = rememberCoroutineScope()
     val c = ForgeThemeTokens.colors
+    val locale = LocalAppLocale.current
+    val isSpanish = remember(locale) { locale.language.equals("es", ignoreCase = true) }
+    val catalog = remember { container.exerciseCatalogRepository.getAll() }
 
     var step by remember { mutableIntStateOf(1) }
     var answers by remember { mutableStateOf(GeneratorAnswers()) }
@@ -107,9 +111,16 @@ fun RoutineGeneratorScreen(
         )
     }
 
-    val generated = remember(answers) { RoutineGeneratorEngine.generate(answers) }
-    val preview = remember(generated, existingExercises) {
-        RoutineTemplates.previewProgram(generated, existingExercises.filterNot { it.isArchived })
+    val generated = remember(answers, isSpanish, catalog) {
+        RoutineGeneratorEngine.generate(answers, isSpanish = isSpanish, catalog = catalog)
+    }
+    val preview = remember(generated, existingExercises, isSpanish, catalog) {
+        RoutineTemplates.previewProgram(
+            program = generated,
+            existingExercises = existingExercises.filterNot { it.isArchived },
+            isSpanish = isSpanish,
+            catalog = catalog,
+        )
     }
     val generatedBlockName = stringResource(R.string.gen_meso_block_name, generated.name)
 
@@ -164,6 +175,8 @@ fun RoutineGeneratorScreen(
                                             program = generated,
                                             exerciseRepo = container.exerciseRepository,
                                             routineRepo = container.routineRepository,
+                                            isSpanish = isSpanish,
+                                            catalog = catalog,
                                         )
                                         if (alsoCreateMesocycle) {
                                             val weekSlots = MutableList<String?>(7) { null }

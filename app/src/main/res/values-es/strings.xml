@@ -458,7 +458,7 @@
     <!-- Exercises -->
     <string name="exercises_title">Ejercicios</string>
     <string name="exercises_menu_desc">Menú de ejercicios</string>
-    <string name="exercises_browse_starter">Explorar ejercicios iniciales</string>
+    <string name="exercises_browse_starter">Explorar catálogo de ejercicios</string>
     <string name="exercises_new_desc">Nuevo ejercicio</string>
     <string name="exercises_search_hint">Buscar ejercicios…</string>
     <string name="exercises_filters_desc">Filtros</string>
@@ -479,6 +479,9 @@
     <string name="exercises_already_in_lib"> · Ya está en la biblioteca</string>
     <string name="exercises_all_added">Todos añadidos</string>
     <string name="exercises_add_selected">Añadir (%1$d)</string>
+    <string name="exercises_catalog_sheet_title">Catálogo de ejercicios</string>
+    <string name="exercises_catalog_sheet_desc">Importa ejercicios preconfigurados o personaliza uno antes de guardarlo.</string>
+    <string name="exercises_catalog_customize_desc">Personalizar antes de añadir</string>
 
     <string name="ex_detail_edit_desc">Editar ejercicio</string>
     <string name="ex_detail_not_found">Ejercicio no encontrado.</string>
@@ -513,6 +516,18 @@
     <string name="ex_edit_name_required">El nombre del ejercicio es obligatorio</string>
     <string name="ex_edit_basics">Datos básicos</string>
     <string name="ex_edit_name_label">Nombre del ejercicio *</string>
+    <string name="ex_edit_suggestions_title">Sugerencias del catálogo (toca para rellenar)</string>
+    <string name="ex_edit_prefilled_hint">Datos rellenados desde el catálogo. Edita lo que necesites antes de guardar.</string>
+    <string name="ex_edit_prefilled_ai_hint">Datos rellenados con IA. Revisa y edita lo que necesites antes de guardar.</string>
+    <string name="ex_edit_ai_autofill">Autocompletar con IA</string>
+    <string name="ex_edit_ai_autofill_loading">Analizando ejercicio…</string>
+    <string name="ex_edit_ai_err_network">No se pudo conectar con la IA. Comprueba tu conexión e inténtalo de nuevo.</string>
+    <string name="ex_edit_ai_err_rate_limit">La IA está ocupada ahora mismo. Espera unos segundos e inténtalo de nuevo.</string>
+    <string name="ex_edit_ai_err_auth">Revisa tu clave API de Gemini en los ajustes del asistente.</string>
+    <string name="ex_edit_ai_err_generic">No se pudo autocompletar este ejercicio. Puedes rellenarlo manualmente.</string>
+    <string name="ex_edit_pick_template">Rellenar desde el catálogo</string>
+    <string name="ex_edit_template_sheet_title">Elegir plantilla</string>
+    <string name="ex_edit_template_sheet_sub">Rellena músculos, equipamiento y objetivos por defecto.</string>
     <string name="ex_edit_targets_section">Objetivos por defecto</string>
     <string name="ex_edit_sets">Series</string>
     <string name="ex_edit_rest_s">Descanso (s)</string>
@@ -561,6 +576,9 @@
     <string name="ex_picker_alternative_badge">Alternativa</string>
     <string name="ex_picker_select_exercises">Seleccionar ejercicios</string>
     <string name="ex_picker_add_n_selected">Añadir (%1$d)</string>
+    <string name="ex_picker_your_exercises">Tus ejercicios</string>
+    <string name="ex_picker_from_catalog">Del catálogo de referencia</string>
+    <string name="ex_picker_from_catalog_sub">Se añade a tu biblioteca con valores por defecto</string>
 
     <!-- Routines, Builder, Prescription Sheet, Templates & Generator -->
     <string name="routines_title">Rutinas</string>

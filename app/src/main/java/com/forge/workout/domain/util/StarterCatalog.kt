@@ -17,7 +17,10 @@ object StarterCatalog {
         val routineExercises: List<RoutineExercise>,
     )
 
-    fun createStarterBundle(now: Long = System.currentTimeMillis()): StarterBundle {
+    fun createStarterBundle(
+        now: Long = System.currentTimeMillis(),
+        isSpanish: Boolean = false,
+    ): StarterBundle {
         val benchId = "starter-bench-press"
         val inclineDbId = "starter-incline-db-press"
         val ohpId = "starter-overhead-press"
@@ -40,7 +43,7 @@ object StarterCatalog {
         val exercises = listOf(
             Exercise(
                 id = benchId,
-                name = "Barbell Bench Press",
+                name = if (isSpanish) "Press banca con barra" else "Barbell Bench Press",
                 kind = ExerciseKind.WEIGHT_REPS,
                 muscleGroups = listOf(MuscleGroup.CHEST, MuscleGroup.TRICEPS, MuscleGroup.FRONT_DELTS),
                 equipment = listOf(Equipment.BARBELL),
@@ -51,13 +54,17 @@ object StarterCatalog {
                 defaultRepsMax = 10,
                 defaultRir = 2,
                 defaultRestSeconds = 120,
-                notes = "Retract shoulder blades, control eccentric to lower chest.",
+                notes = if (isSpanish) {
+                    "Retrae escápulas y controla la bajada hacia la parte baja del pecho."
+                } else {
+                    "Retract shoulder blades, control eccentric to lower chest."
+                },
                 createdAt = now,
                 updatedAt = now,
             ),
             Exercise(
                 id = inclineDbId,
-                name = "Incline Dumbbell Press",
+                name = if (isSpanish) "Press inclinado con mancuernas" else "Incline Dumbbell Press",
                 kind = ExerciseKind.WEIGHT_REPS,
                 muscleGroups = listOf(MuscleGroup.UPPER_CHEST, MuscleGroup.FRONT_DELTS, MuscleGroup.TRICEPS),
                 equipment = listOf(Equipment.DUMBBELL),
@@ -74,7 +81,7 @@ object StarterCatalog {
             ),
             Exercise(
                 id = ohpId,
-                name = "Overhead Barbell Press",
+                name = if (isSpanish) "Press militar con barra" else "Overhead Barbell Press",
                 kind = ExerciseKind.WEIGHT_REPS,
                 muscleGroups = listOf(MuscleGroup.FRONT_DELTS, MuscleGroup.SIDE_DELTS, MuscleGroup.TRICEPS),
                 equipment = listOf(Equipment.BARBELL),
@@ -89,7 +96,7 @@ object StarterCatalog {
             ),
             Exercise(
                 id = latRaiseId,
-                name = "Dumbbell Lateral Raise",
+                name = if (isSpanish) "Elevaciones laterales con mancuernas" else "Dumbbell Lateral Raise",
                 kind = ExerciseKind.WEIGHT_REPS,
                 muscleGroups = listOf(MuscleGroup.SIDE_DELTS),
                 equipment = listOf(Equipment.DUMBBELL),
@@ -105,7 +112,7 @@ object StarterCatalog {
             ),
             Exercise(
                 id = tricepPushdownId,
-                name = "Cable Triceps Pushdown",
+                name = if (isSpanish) "Extensión de tríceps en polea" else "Cable Triceps Pushdown",
                 kind = ExerciseKind.WEIGHT_REPS,
                 muscleGroups = listOf(MuscleGroup.TRICEPS),
                 equipment = listOf(Equipment.CABLE),
@@ -120,7 +127,7 @@ object StarterCatalog {
             ),
             Exercise(
                 id = pullUpId,
-                name = "Pull-Up",
+                name = if (isSpanish) "Dominadas pronas" else "Pull-Up",
                 kind = ExerciseKind.BODYWEIGHT_REPS,
                 muscleGroups = listOf(MuscleGroup.LATS, MuscleGroup.UPPER_BACK, MuscleGroup.BICEPS),
                 equipment = listOf(Equipment.BODYWEIGHT),
@@ -135,7 +142,7 @@ object StarterCatalog {
             ),
             Exercise(
                 id = barbellRowId,
-                name = "Barbell Row",
+                name = if (isSpanish) "Remo con barra" else "Barbell Row",
                 kind = ExerciseKind.WEIGHT_REPS,
                 muscleGroups = listOf(MuscleGroup.UPPER_BACK, MuscleGroup.LATS, MuscleGroup.BICEPS),
                 equipment = listOf(Equipment.BARBELL),
@@ -150,7 +157,7 @@ object StarterCatalog {
             ),
             Exercise(
                 id = latPulldownId,
-                name = "Lat Pulldown",
+                name = if (isSpanish) "Jalón al pecho" else "Lat Pulldown",
                 kind = ExerciseKind.WEIGHT_REPS,
                 muscleGroups = listOf(MuscleGroup.LATS, MuscleGroup.BICEPS),
                 equipment = listOf(Equipment.CABLE, Equipment.MACHINE),
@@ -166,7 +173,7 @@ object StarterCatalog {
             ),
             Exercise(
                 id = facePullId,
-                name = "Face Pull",
+                name = if (isSpanish) "Face Pull en polea" else "Face Pull",
                 kind = ExerciseKind.WEIGHT_REPS,
                 muscleGroups = listOf(MuscleGroup.REAR_DELTS, MuscleGroup.UPPER_BACK),
                 equipment = listOf(Equipment.CABLE),
@@ -181,7 +188,7 @@ object StarterCatalog {
             ),
             Exercise(
                 id = barbellCurlId,
-                name = "Barbell Biceps Curl",
+                name = if (isSpanish) "Curl de bíceps con barra" else "Barbell Biceps Curl",
                 kind = ExerciseKind.WEIGHT_REPS,
                 muscleGroups = listOf(MuscleGroup.BICEPS),
                 equipment = listOf(Equipment.BARBELL),
@@ -196,7 +203,7 @@ object StarterCatalog {
             ),
             Exercise(
                 id = squatId,
-                name = "Barbell Back Squat",
+                name = if (isSpanish) "Sentadilla trasera con barra" else "Barbell Back Squat",
                 kind = ExerciseKind.WEIGHT_REPS,
                 muscleGroups = listOf(MuscleGroup.QUADS, MuscleGroup.GLUTES),
                 equipment = listOf(Equipment.BARBELL),
@@ -212,7 +219,7 @@ object StarterCatalog {
             ),
             Exercise(
                 id = rdlId,
-                name = "Romanian Deadlift",
+                name = if (isSpanish) "Peso muerto rumano" else "Romanian Deadlift",
                 kind = ExerciseKind.WEIGHT_REPS,
                 muscleGroups = listOf(MuscleGroup.HAMSTRINGS, MuscleGroup.GLUTES, MuscleGroup.BACK),
                 equipment = listOf(Equipment.BARBELL),
@@ -227,7 +234,7 @@ object StarterCatalog {
             ),
             Exercise(
                 id = legPressId,
-                name = "Leg Press",
+                name = if (isSpanish) "Prensa de piernas" else "Leg Press",
                 kind = ExerciseKind.WEIGHT_REPS,
                 muscleGroups = listOf(MuscleGroup.QUADS, MuscleGroup.GLUTES),
                 equipment = listOf(Equipment.MACHINE),
@@ -243,7 +250,7 @@ object StarterCatalog {
             ),
             Exercise(
                 id = legCurlId,
-                name = "Seated Leg Curl",
+                name = if (isSpanish) "Curl femoral sentado" else "Seated Leg Curl",
                 kind = ExerciseKind.WEIGHT_REPS,
                 muscleGroups = listOf(MuscleGroup.HAMSTRINGS),
                 equipment = listOf(Equipment.MACHINE),
@@ -258,7 +265,7 @@ object StarterCatalog {
             ),
             Exercise(
                 id = calfRaiseId,
-                name = "Standing Calf Raise",
+                name = if (isSpanish) "Elevación de talones de pie (gemelos)" else "Standing Calf Raise",
                 kind = ExerciseKind.WEIGHT_REPS,
                 muscleGroups = listOf(MuscleGroup.CALVES),
                 equipment = listOf(Equipment.MACHINE),
@@ -273,7 +280,7 @@ object StarterCatalog {
             ),
             Exercise(
                 id = plankId,
-                name = "Forearm Plank",
+                name = if (isSpanish) "Plancha abdominal" else "Forearm Plank",
                 kind = ExerciseKind.BODYWEIGHT_TIME,
                 muscleGroups = listOf(MuscleGroup.ABS),
                 equipment = listOf(Equipment.BODYWEIGHT),
@@ -286,7 +293,7 @@ object StarterCatalog {
             ),
             Exercise(
                 id = farmerCarryId,
-                name = "Farmer's Carry",
+                name = if (isSpanish) "Paseo del granjero" else "Farmer's Carry",
                 kind = ExerciseKind.WEIGHT_TIME,
                 muscleGroups = listOf(MuscleGroup.FOREARMS, MuscleGroup.CORE, MuscleGroup.FULL_BODY),
                 equipment = listOf(Equipment.DUMBBELL, Equipment.KETTLEBELL),
@@ -301,7 +308,7 @@ object StarterCatalog {
             ),
             Exercise(
                 id = inclineWalkId,
-                name = "Treadmill Run",
+                name = if (isSpanish) "Carrera en cinta" else "Treadmill Run",
                 kind = ExerciseKind.DISTANCE,
                 muscleGroups = listOf(MuscleGroup.CARDIO),
                 equipment = listOf(Equipment.MACHINE),
@@ -320,9 +327,13 @@ object StarterCatalog {
         val routines = listOf(
             Routine(
                 id = upperId,
-                name = "Upper Body Strength",
-                description = "Balanced horizontal & vertical push/pull session.",
-                folderGroup = "Upper / Lower",
+                name = if (isSpanish) "Fuerza Tren Superior" else "Upper Body Strength",
+                description = if (isSpanish) {
+                    "Sesión equilibrada de empuje y tracción horizontal y vertical."
+                } else {
+                    "Balanced horizontal & vertical push/pull session."
+                },
+                folderGroup = if (isSpanish) "Torso / Pierna" else "Upper / Lower",
                 scheduledDays = listOf(1, 4),
                 sortOrder = 0,
                 createdAt = now,
@@ -330,9 +341,13 @@ object StarterCatalog {
             ),
             Routine(
                 id = lowerId,
-                name = "Lower Body & Core",
-                description = "Squat and hinge focus with hamstring and core finishers.",
-                folderGroup = "Upper / Lower",
+                name = if (isSpanish) "Tren Inferior y Core" else "Lower Body & Core",
+                description = if (isSpanish) {
+                    "Enfoque de sentadilla y bisagra de cadera con isquios y core."
+                } else {
+                    "Squat and hinge focus with hamstring and core finishers."
+                },
+                folderGroup = if (isSpanish) "Torso / Pierna" else "Upper / Lower",
                 scheduledDays = listOf(2, 5),
                 sortOrder = 1,
                 createdAt = now,

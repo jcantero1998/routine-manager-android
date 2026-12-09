@@ -29,6 +29,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -43,6 +44,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,7 +58,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.forge.workout.R
 import com.forge.workout.domain.model.Exercise
+import com.forge.workout.domain.model.ExerciseCatalogTemplate
 import com.forge.workout.domain.model.MuscleGroup
+import com.forge.workout.domain.util.ExerciseCatalogSearch
 import com.forge.workout.domain.util.UnitConverter
 import com.forge.workout.ui.components.ForgeEmptyBlock
 import com.forge.workout.ui.components.ForgeHairline
@@ -69,6 +73,7 @@ import com.forge.workout.ui.i18n.LocalAppLocale
 import com.forge.workout.ui.i18n.labelResId
 import com.forge.workout.ui.i18n.localizedLabel
 import com.forge.workout.ui.theme.ForgeThemeTokens
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -77,6 +82,8 @@ fun ExercisePickerSheet(
     exercises: List<Exercise>,
     multiSelect: Boolean,
     suggestedIds: Set<String> = emptySet(),
+    catalogTemplates: List<ExerciseCatalogTemplate> = emptyList(),
+    onImportCatalogTemplates: (suspend (List<ExerciseCatalogTemplate>) -> List<Exercise>)? = null,
     onConfirmSelection: (List<Exercise>) -> Unit,
     onCreateNewExercise: (() -> Unit)? = null,
     onDismiss: () -> Unit,
@@ -87,9 +94,12 @@ fun ExercisePickerSheet(
     val keyboardController = LocalSoftwareKeyboardController.current
     val isImeVisible = WindowInsets.isImeVisible
     val listState = rememberLazyListState()
+    val coroutineScope = rememberCoroutineScope()
     var query by remember { mutableStateOf("") }
     var selectedMuscle by remember { mutableStateOf<MuscleGroup?>(null) }
     var selectedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var selectedCatalogIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var isImporting by remember { mutableStateOf(false) }
 
     fun hideIme() {
         keyboardController?.hide()
@@ -104,12 +114,16 @@ fun ExercisePickerSheet(
 
     val resources = androidx.compose.ui.platform.LocalResources.current
     val locale = LocalAppLocale.current
-    val availableMuscles = remember(exercises, locale, resources) {
-        exercises
-            .flatMap { ex ->
-                ex.muscleGroups.flatMap { m ->
-                    if (m.isSubMuscle) listOf(m.broadGroup, m) else listOf(m)
-                }
+    val isSpanish = remember(locale) { locale.language.equals("es", ignoreCase = true) }
+
+    val existingNormalizedNames = remember(exercises) {
+        exercises.mapTo(mutableSetOf()) { UnitConverter.normalizeSearch(it.name) }
+    }
+
+    val availableMuscles = remember(exercises, catalogTemplates, locale, resources) {
+        (exercises.flatMap { it.muscleGroups } + catalogTemplates.flatMap { it.muscleGroups })
+            .flatMap { m ->
+                if (m.isSubMuscle) listOf(m.broadGroup, m) else listOf(m)
             }
             .distinct()
             .sortedBy { resources.getString(it.labelResId()).lowercase(locale) }
@@ -124,6 +138,27 @@ fun ExercisePickerSheet(
             compareByDescending<Exercise> { it.id in suggestedIds }
                 .thenBy { it.name.lowercase() }
         )
+    }
+
+    val filteredCatalog = remember(
+        catalogTemplates,
+        onImportCatalogTemplates,
+        query,
+        selectedMuscle,
+        existingNormalizedNames,
+        isSpanish,
+    ) {
+        if (onImportCatalogTemplates == null || catalogTemplates.isEmpty()) {
+            emptyList()
+        } else {
+            ExerciseCatalogSearch.search(
+                templates = catalogTemplates,
+                query = query,
+                isSpanish = isSpanish,
+                muscleFilter = selectedMuscle,
+                excludeNormalizedNames = existingNormalizedNames,
+            )
+        }
     }
 
     ModalBottomSheet(
@@ -215,7 +250,7 @@ fun ExercisePickerSheet(
 
             Spacer(Modifier.height(8.dp))
 
-            if (filtered.isEmpty()) {
+            if (filtered.isEmpty() && filteredCatalog.isEmpty()) {
                 Box(
                     modifier = Modifier
                         .weight(1f)
@@ -244,6 +279,18 @@ fun ExercisePickerSheet(
                         .fillMaxWidth(),
                     contentPadding = PaddingValues(vertical = 4.dp),
                 ) {
+                    if (filtered.isNotEmpty() && filteredCatalog.isNotEmpty()) {
+                        item(key = "header_your_exercises") {
+                            Text(
+                                text = stringResource(R.string.ex_picker_your_exercises),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = c.inkSecondary,
+                                modifier = Modifier.padding(top = 8.dp, bottom = 4.dp),
+                            )
+                        }
+                    }
+
                     itemsIndexed(filtered, key = { _, ex -> ex.id }) { idx, ex ->
                         val isSelected = ex.id in selectedIds
                         val isSuggested = ex.id in suggestedIds
@@ -255,7 +302,7 @@ fun ExercisePickerSheet(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable {
+                                    .clickable(enabled = !isImporting) {
                                         hideIme()
                                         if (multiSelect) {
                                             selectedIds = if (isSelected) selectedIds - ex.id else selectedIds + ex.id
@@ -330,6 +377,109 @@ fun ExercisePickerSheet(
                         }
                         if (idx < filtered.lastIndex) ForgeHairline()
                     }
+
+                    if (filteredCatalog.isNotEmpty() && onImportCatalogTemplates != null) {
+                        item(key = "header_from_catalog") {
+                            Column(modifier = Modifier.padding(top = 14.dp, bottom = 6.dp)) {
+                                Text(
+                                    text = stringResource(R.string.ex_picker_from_catalog),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = c.accent,
+                                )
+                                Text(
+                                    text = stringResource(R.string.ex_picker_from_catalog_sub),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = c.inkMuted,
+                                )
+                            }
+                        }
+
+                        itemsIndexed(filteredCatalog, key = { _, tpl -> "cat_${tpl.id}" }) { idx, tpl ->
+                            val isSelected = tpl.id in selectedCatalogIds
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable(enabled = !isImporting) {
+                                        hideIme()
+                                        if (multiSelect) {
+                                            selectedCatalogIds = if (isSelected) {
+                                                selectedCatalogIds - tpl.id
+                                            } else {
+                                                selectedCatalogIds + tpl.id
+                                            }
+                                        } else {
+                                            isImporting = true
+                                            coroutineScope.launch {
+                                                try {
+                                                    val imported = onImportCatalogTemplates(listOf(tpl))
+                                                    if (imported.isNotEmpty()) {
+                                                        onConfirmSelection(imported)
+                                                    }
+                                                } finally {
+                                                    isImporting = false
+                                                }
+                                            }
+                                        }
+                                    }
+                                    .padding(vertical = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = tpl.localizedName(isSpanish),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Medium,
+                                        color = c.inkPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    val sub = buildList {
+                                        if (tpl.muscleGroups.isNotEmpty()) {
+                                            add(tpl.muscleGroups.take(2).map { it.localizedLabel() }.joinToString(", "))
+                                        }
+                                        if (tpl.equipment.isNotEmpty()) add(tpl.equipment.first().localizedLabel())
+                                    }.joinToString(" · ")
+                                    if (sub.isNotEmpty()) {
+                                        Spacer(Modifier.height(2.dp))
+                                        Text(
+                                            text = sub,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = c.inkSecondary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                }
+                                Spacer(Modifier.width(12.dp))
+                                if (multiSelect) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(26.dp)
+                                            .clip(CircleShape)
+                                            .background(if (isSelected) c.accent else c.surfaceSubtle),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(
+                                            imageVector = if (isSelected) Icons.Default.Check else Icons.Default.Add,
+                                            contentDescription = null,
+                                            tint = if (isSelected) c.onAccent else c.inkSecondary,
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                    }
+                                } else {
+                                    Icon(
+                                        imageVector = Icons.Default.Add,
+                                        contentDescription = null,
+                                        tint = c.accent,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                }
+                            }
+                            if (idx < filteredCatalog.lastIndex) ForgeHairline()
+                        }
+                    }
                 }
             }
 
@@ -338,15 +488,34 @@ fun ExercisePickerSheet(
                 val chosenList = remember(selectedIds, exercises) {
                     exercises.filter { it.id in selectedIds }
                 }
+                val chosenCatalogList = remember(selectedCatalogIds, catalogTemplates) {
+                    catalogTemplates.filter { it.id in selectedCatalogIds }
+                }
+                val totalChosen = chosenList.size + chosenCatalogList.size
                 ForgePrimaryButton(
-                    text = if (chosenList.isEmpty()) {
+                    text = if (totalChosen == 0) {
                         stringResource(R.string.ex_picker_select_exercises)
                     } else {
-                        stringResource(R.string.ex_picker_add_n_selected, chosenList.size)
+                        stringResource(R.string.ex_picker_add_n_selected, totalChosen)
                     },
-                    enabled = chosenList.isNotEmpty(),
+                    enabled = totalChosen > 0 && !isImporting,
+                    loading = isImporting,
                     icon = Icons.Default.Check,
-                    onClick = { onConfirmSelection(chosenList) },
+                    onClick = {
+                        if (chosenCatalogList.isEmpty() || onImportCatalogTemplates == null) {
+                            onConfirmSelection(chosenList)
+                        } else {
+                            isImporting = true
+                            coroutineScope.launch {
+                                try {
+                                    val imported = onImportCatalogTemplates(chosenCatalogList)
+                                    onConfirmSelection(chosenList + imported)
+                                } finally {
+                                    isImporting = false
+                                }
+                            }
+                        }
+                    },
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(12.dp))

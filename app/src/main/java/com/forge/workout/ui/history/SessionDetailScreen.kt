@@ -115,6 +115,8 @@ fun SessionDetailScreen(
     val state by vm.uiState.collectAsStateWithLifecycle()
     val c = ForgeThemeTokens.colors
     val locale = LocalAppLocale.current
+    val isSpanish = remember(locale) { locale.language.equals("es", ignoreCase = true) }
+    val catalogTemplates = remember { container.exerciseCatalogRepository.getAll() }
 
     var editingPair by remember { mutableStateOf<Pair<SessionEntryWithSets, LoggedSet>?>(null) }
     var editingSessionNotes by remember { mutableStateOf(false) }
@@ -765,6 +767,8 @@ fun SessionDetailScreen(
             title = stringResource(R.string.ses_detail_add_ex_title),
             exercises = state.allExercises,
             multiSelect = true,
+            catalogTemplates = catalogTemplates,
+            onImportCatalogTemplates = { tpls -> container.importCatalogTemplates(tpls, isSpanish) },
             onConfirmSelection = { chosen ->
                 vm.addExercises(chosen)
                 showAddExerciseSheet = false

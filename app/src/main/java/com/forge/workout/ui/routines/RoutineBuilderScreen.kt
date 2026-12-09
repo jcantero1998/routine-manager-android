@@ -76,6 +76,7 @@ import com.forge.workout.ui.components.ForgeTopBar
 import com.forge.workout.ui.components.forgeFieldColors
 import com.forge.workout.ui.components.forgeSwitchColors
 import com.forge.workout.ui.exercises.ExercisePickerSheet
+import com.forge.workout.ui.i18n.LocalAppLocale
 import com.forge.workout.ui.i18n.asString
 import com.forge.workout.ui.i18n.localizedWeekdaySingle
 import com.forge.workout.ui.theme.ForgeNumericStyles
@@ -99,6 +100,9 @@ fun RoutineBuilderScreen(
     val state by vm.uiState.collectAsStateWithLifecycle()
 
     val c = ForgeThemeTokens.colors
+    val locale = LocalAppLocale.current
+    val isSpanish = remember(locale) { locale.language.equals("es", ignoreCase = true) }
+    val catalogTemplates = remember { container.exerciseCatalogRepository.getAll() }
     val isImeVisible = WindowInsets.isImeVisible
     var showExercisePicker by remember { mutableStateOf(false) }
     var showCircuitSheet by remember { mutableStateOf(false) }
@@ -505,6 +509,8 @@ fun RoutineBuilderScreen(
             title = stringResource(R.string.rt_builder_add_to_routine),
             exercises = state.catalogExercises,
             multiSelect = true,
+            catalogTemplates = catalogTemplates,
+            onImportCatalogTemplates = { tpls -> container.importCatalogTemplates(tpls, isSpanish) },
             onConfirmSelection = { chosen ->
                 vm.addExercises(chosen)
                 showExercisePicker = false
@@ -545,6 +551,8 @@ fun RoutineBuilderScreen(
             exercises = state.catalogExercises.filterNot { it.id == currentEx.id },
             suggestedIds = currentEx.alternativeIds.filter { it !in existingIds }.toSet(),
             multiSelect = false,
+            catalogTemplates = catalogTemplates,
+            onImportCatalogTemplates = { tpls -> container.importCatalogTemplates(tpls, isSpanish) },
             onConfirmSelection = { chosen ->
                 chosen.firstOrNull()?.let { vm.replaceExercise(replaceIdx, it) }
                 replacingExerciseIndex = null

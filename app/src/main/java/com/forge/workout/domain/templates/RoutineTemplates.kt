@@ -4,11 +4,13 @@ import com.forge.workout.data.repository.ExerciseRepository
 import com.forge.workout.data.repository.RoutineRepository
 import com.forge.workout.domain.model.Equipment
 import com.forge.workout.domain.model.Exercise
+import com.forge.workout.domain.model.ExerciseCatalogTemplate
 import com.forge.workout.domain.model.ExerciseKind
 import com.forge.workout.domain.model.MuscleGroup
 import com.forge.workout.domain.model.Routine
 import com.forge.workout.domain.model.RoutineExercise
 import com.forge.workout.domain.model.WeightCountMode
+import com.forge.workout.domain.util.ExerciseNameLocalizer
 import com.forge.workout.domain.util.UnitConverter
 import java.util.UUID
 
@@ -477,10 +479,13 @@ object RoutineTemplates {
     fun previewProgram(
         program: RoutineTemplateProgram,
         existingExercises: List<Exercise>,
+        isSpanish: Boolean = false,
+        catalog: List<ExerciseCatalogTemplate> = emptyList(),
     ): TemplateApplyPreview {
-        val existingByNorm = existingExercises
+        val existingNorms = existingExercises
             .filterNot { it.isArchived }
-            .associateBy { UnitConverter.normalizeSearch(it.name) }
+            .flatMap { ExerciseNameLocalizer.equivalentNormalizedNames(it.name, catalog) }
+            .toSet()
         val seen = linkedMapOf<String, ExerciseTemplateSpec>()
         program.routines.forEach { day ->
             day.exercises.forEach { ex ->
@@ -489,8 +494,11 @@ object RoutineTemplates {
         }
         val reused = mutableListOf<String>()
         val created = mutableListOf<String>()
-        seen.forEach { (norm, spec) ->
-            if (norm in existingByNorm) reused += spec.name else created += spec.name
+        seen.forEach { (_, spec) ->
+            val localized = ExerciseNameLocalizer.localizeName(spec.name, isSpanish, catalog)
+            val isExisting = ExerciseNameLocalizer.equivalentNormalizedNames(spec.name, catalog)
+                .any { it in existingNorms }
+            if (isExisting) reused += localized else created += localized
         }
         return TemplateApplyPreview(
             routineCount = program.routines.size,
@@ -505,21 +513,32 @@ object RoutineTemplates {
         routineRepo: RoutineRepository,
         folderGroup: String = program.name,
         now: Long = System.currentTimeMillis(),
+        isSpanish: Boolean = false,
+        catalog: List<ExerciseCatalogTemplate> = emptyList(),
     ): List<String> {
         val existing = exerciseRepo.getAll()
-        val byNorm = existing
-            .filterNot { it.isArchived }
-            .associateBy { UnitConverter.normalizeSearch(it.name) }
-            .toMutableMap()
+        val byNorm = mutableMapOf<String, Exercise>()
+        existing.filterNot { it.isArchived }.forEach { ex ->
+            ExerciseNameLocalizer.equivalentNormalizedNames(ex.name, catalog).forEach { eqNorm ->
+                byNorm.putIfAbsent(eqNorm, ex)
+            }
+        }
 
         val newExercises = mutableListOf<Exercise>()
         program.routines.forEach { day ->
             day.exercises.forEach { spec ->
-                val norm = UnitConverter.normalizeSearch(spec.name)
-                if (norm !in byNorm) {
+                val equivs = ExerciseNameLocalizer.equivalentNormalizedNames(spec.name, catalog)
+                if (equivs.none { it in byNorm }) {
+                    val localizedName = ExerciseNameLocalizer.localizeName(spec.name, isSpanish, catalog)
+                    val localizedNotes = ExerciseNameLocalizer.localizeNotes(
+                        rawNotes = spec.notes,
+                        rawName = spec.name,
+                        isSpanish = isSpanish,
+                        catalog = catalog,
+                    )
                     val created = Exercise(
                         id = UUID.randomUUID().toString(),
-                        name = spec.name,
+                        name = localizedName,
                         kind = spec.kind,
                         muscleGroups = spec.muscleGroups,
                         equipment = spec.equipment,
@@ -530,11 +549,12 @@ object RoutineTemplates {
                         defaultTimeSeconds = spec.targetTimeSeconds,
                         defaultRestSeconds = spec.restSeconds,
                         defaultRir = spec.targetRir,
-                        notes = spec.notes,
+                        notes = localizedNotes,
                         createdAt = now,
                         updatedAt = now,
                     )
-                    byNorm[norm] = created
+                    equivs.forEach { eqNorm -> byNorm[eqNorm] = created }
+                    byNorm[UnitConverter.normalizeSearch(localizedName)] = created
                     newExercises += created
                 }
             }
@@ -551,7 +571,8 @@ object RoutineTemplates {
         val createdRoutineIds = mutableListOf<String>()
         program.routines.forEach { day ->
             val routineId = UUID.randomUUID().toString()
-            val uniqueName = generateUniqueRoutineName(day.name, usedRoutineNames)
+            val localizedDayName = ExerciseNameLocalizer.localizeDayName(day.name, isSpanish)
+            val uniqueName = generateUniqueRoutineName(localizedDayName, usedRoutineNames)
             usedRoutineNames += UnitConverter.normalizeSearch(uniqueName)
             val routine = Routine(
                 id = routineId,
@@ -564,7 +585,15 @@ object RoutineTemplates {
                 updatedAt = now,
             )
             val rxList = day.exercises.mapIndexed { pos, spec ->
-                val ex = byNorm.getValue(UnitConverter.normalizeSearch(spec.name))
+                val ex = ExerciseNameLocalizer.equivalentNormalizedNames(spec.name, catalog)
+                    .firstNotNullOfOrNull { byNorm[it] }
+                    ?: byNorm.getValue(UnitConverter.normalizeSearch(spec.name))
+                val localizedNotes = ExerciseNameLocalizer.localizeNotes(
+                    rawNotes = spec.notes,
+                    rawName = spec.name,
+                    isSpanish = isSpanish,
+                    catalog = catalog,
+                )
                 RoutineExercise(
                     id = UUID.randomUUID().toString(),
                     routineId = routineId,
@@ -575,7 +604,7 @@ object RoutineTemplates {
                     targetTimeSeconds = spec.targetTimeSeconds,
                     targetRir = spec.targetRir,
                     restSeconds = spec.restSeconds,
-                    notes = spec.notes,
+                    notes = localizedNotes,
                 )
             }
             routineRepo.saveRoutineWithExercises(routine, rxList)

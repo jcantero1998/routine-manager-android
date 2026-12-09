@@ -8,6 +8,7 @@ import com.forge.workout.data.ai.AiChatClient
 import com.forge.workout.data.ai.AiConfigStorage
 import com.forge.workout.data.ai.AiConversationStorage
 import com.forge.workout.data.ai.EncryptedAiConfigStorage
+import com.forge.workout.data.ai.ExerciseAiAutofillService
 import com.forge.workout.data.ai.FileAiConversationStorage
 import com.forge.workout.data.ai.FileLocalBackupSnapshotStore
 import com.forge.workout.data.ai.LocalBackupSnapshotStore
@@ -33,6 +34,8 @@ import com.forge.workout.data.local.toDomain
 import com.forge.workout.data.local.toEntity
 import com.forge.workout.data.preferences.DataStoreSettingsRepository
 import com.forge.workout.data.preferences.SettingsRepository
+import com.forge.workout.data.repository.AssetExerciseCatalogRepository
+import com.forge.workout.data.repository.ExerciseCatalogRepository
 import com.forge.workout.data.repository.ExerciseRepository
 import com.forge.workout.data.repository.ImageStorageManager
 import com.forge.workout.data.repository.MesocycleRepository
@@ -62,8 +65,10 @@ import com.forge.workout.data.sync.SyncTable
 import com.forge.workout.data.sync.SyncTransport
 import com.forge.workout.domain.model.AppLanguage
 import com.forge.workout.domain.model.Exercise
+import com.forge.workout.domain.model.ExerciseCatalogTemplate
 import com.forge.workout.domain.model.RoutineWithExercises
 import com.forge.workout.domain.timer.StandaloneTimersController
+import com.forge.workout.domain.util.ExerciseNameLocalizer
 import com.forge.workout.domain.util.StarterCatalog
 import com.forge.workout.domain.util.UnitConverter
 import com.forge.workout.domain.workout.AutoWorkoutRunner
@@ -82,6 +87,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import okhttp3.OkHttpClient
 
 class AppContainer(context: Context) {
@@ -105,12 +113,24 @@ class AppContainer(context: Context) {
     val database: ForgeDatabase by lazy { ForgeDatabase.create(appContext) }
     val imageStorageManager: ImageStorageManager by lazy { ImageStorageManager(appContext) }
 
+    private val exerciseLocaleSyncMutex = Mutex()
+    private val exerciseLocalePrefs by lazy {
+        appContext.getSharedPreferences("forge_exercise_locale_prefs", Context.MODE_PRIVATE)
+    }
+
     val settingsRepository: SettingsRepository by lazy {
         DataStoreSettingsRepository(appContext).also { repo ->
             repo.settingsFlow
                 .onEach {
                     currentLanguage = it.language
                     allowBackgroundVibration = it.vibrateInBackground
+                    val isSpanish = ForgeLocale.isSpanish(it.language)
+                    val targetCode = if (isSpanish) "es" else "en"
+                    if (exerciseLocalePrefs.getString(KEY_LAST_LOCALIZED_EXERCISE_LANG, null) != targetCode) {
+                        appScope.launch(Dispatchers.IO) {
+                            localizeLibraryExercisesForLanguage(isSpanish = isSpanish)
+                        }
+                    }
                 }
                 .launchIn(appScope)
         }
@@ -287,6 +307,10 @@ class AppContainer(context: Context) {
             scope = appScope,
             coachingRealtimeClient = coachingRealtimeClient,
         )
+    }
+
+    val exerciseCatalogRepository: ExerciseCatalogRepository by lazy {
+        AssetExerciseCatalogRepository(appContext)
     }
 
     val exerciseRepository: ExerciseRepository by lazy {
@@ -502,18 +526,33 @@ class AppContainer(context: Context) {
         )
     }
 
+    val exerciseAiAutofillService: ExerciseAiAutofillService by lazy {
+        ExerciseAiAutofillService(
+            clientProvider = { aiChatClientOverride ?: defaultAiChatClient },
+            configStorage = aiConfigStorage,
+        )
+    }
+
     suspend fun loadStarterCatalog(includeSampleRoutines: Boolean = true) {
-        val bundle = StarterCatalog.createStarterBundle()
+        val isSpanish = ForgeLocale.isSpanish(currentLanguage)
+        val bundle = StarterCatalog.createStarterBundle(isSpanish = isSpanish)
+        val catalog = exerciseCatalogRepository.getAll()
         var addedExercises: List<Exercise> = emptyList()
         var addedRoutines: List<RoutineWithExercises> = emptyList()
         database.withTransaction {
             val existingExercises = database.exerciseDao().getAll()
             val existingById = existingExercises.associateBy { it.id }
-            val existingByNormName = existingExercises.associateBy { UnitConverter.normalizeSearch(it.name) }
+            val existingByNormName = mutableMapOf<String, com.forge.workout.data.local.ExerciseEntity>()
+            existingExercises.forEach { entity ->
+                ExerciseNameLocalizer.equivalentNormalizedNames(entity.name, catalog).forEach { eqNorm ->
+                    existingByNormName.putIfAbsent(eqNorm, entity)
+                }
+            }
 
             val missingExercises = bundle.exercises.filter { starter ->
                 starter.id !in existingById &&
-                    UnitConverter.normalizeSearch(starter.name) !in existingByNormName
+                    ExerciseNameLocalizer.equivalentNormalizedNames(starter.name, catalog)
+                        .none { it in existingByNormName }
             }
             if (missingExercises.isNotEmpty()) {
                 database.exerciseDao().upsertAll(missingExercises.map { it.toEntity() })
@@ -524,7 +563,9 @@ class AppContainer(context: Context) {
                 val starterExIdToFinalId = bundle.exercises.associate { starter ->
                     val resolvedId = when {
                         starter.id in existingById -> starter.id
-                        else -> existingByNormName[UnitConverter.normalizeSearch(starter.name)]?.id ?: starter.id
+                        else -> ExerciseNameLocalizer.equivalentNormalizedNames(starter.name, catalog)
+                            .firstNotNullOfOrNull { existingByNormName[it]?.id }
+                            ?: starter.id
                     }
                     starter.id to resolvedId
                 }
@@ -559,5 +600,93 @@ class AppContainer(context: Context) {
             syncMutationHook.onRoutinesUpserted(addedRoutines)
         }
         settingsRepository.updateSettings { it.copy(onboardingCompleted = true) }
+    }
+
+    suspend fun localizeLibraryExercisesForLanguage(
+        isSpanish: Boolean,
+        force: Boolean = false,
+    ): Int = exerciseLocaleSyncMutex.withLock {
+        val targetCode = if (isSpanish) "es" else "en"
+        if (!force && exerciseLocalePrefs.getString(KEY_LAST_LOCALIZED_EXERCISE_LANG, null) == targetCode) {
+            return@withLock 0
+        }
+
+        val catalog = exerciseCatalogRepository.getAll()
+        val all = exerciseRepository.getAll()
+        val occupiedNames = all.mapTo(mutableSetOf()) { UnitConverter.normalizeSearch(it.name) }
+        val now = System.currentTimeMillis()
+        val toUpdate = mutableListOf<Exercise>()
+
+        for (ex in all) {
+            val localized = ExerciseNameLocalizer.localizeExercise(ex, isSpanish, catalog) ?: continue
+            val oldNorm = UnitConverter.normalizeSearch(ex.name)
+            val newNorm = UnitConverter.normalizeSearch(localized.name)
+            if (newNorm != oldNorm && newNorm in occupiedNames) {
+                // Keep existing custom/duplicate intact rather than colliding with another entry.
+                if (localized.notes != ex.notes) {
+                    toUpdate += ex.copy(notes = localized.notes, updatedAt = now)
+                }
+                continue
+            }
+            occupiedNames.remove(oldNorm)
+            occupiedNames.add(newNorm)
+            toUpdate += localized.copy(updatedAt = now)
+        }
+
+        if (toUpdate.isNotEmpty()) {
+            exerciseRepository.upsertAll(toUpdate)
+        }
+        exerciseLocalePrefs.edit().putString(KEY_LAST_LOCALIZED_EXERCISE_LANG, targetCode).apply()
+        toUpdate.size
+    }
+
+    suspend fun importCatalogTemplates(
+        templates: List<ExerciseCatalogTemplate>,
+        isSpanish: Boolean,
+    ): List<Exercise> {
+        if (templates.isEmpty()) return emptyList()
+        val catalog = exerciseCatalogRepository.getAll()
+        val existingByNormName = mutableMapOf<String, Exercise>()
+        exerciseRepository.getAll().forEach { ex ->
+            ExerciseNameLocalizer.equivalentNormalizedNames(ex.name, catalog).forEach { eqNorm ->
+                existingByNormName.putIfAbsent(eqNorm, ex)
+            }
+        }
+        val now = System.currentTimeMillis()
+        val resolved = ArrayList<Exercise>(templates.size)
+        val toInsert = ArrayList<Exercise>()
+        val queuedNormNames = HashSet<String>()
+
+        for (template in templates) {
+            val normEs = UnitConverter.normalizeSearch(template.nameEs)
+            val normEn = UnitConverter.normalizeSearch(template.nameEn)
+            val existing = existingByNormName[normEs]
+                ?: existingByNormName[normEn]
+                ?: ExerciseNameLocalizer.equivalentNormalizedNames(template.nameEn, catalog)
+                    .firstNotNullOfOrNull { existingByNormName[it] }
+            if (existing != null) {
+                resolved += existing
+                continue
+            }
+            val targetNorm = if (isSpanish) normEs else normEn
+            if (!queuedNormNames.add(targetNorm)) {
+                toInsert.firstOrNull { UnitConverter.normalizeSearch(it.name) == targetNorm }?.let {
+                    resolved += it
+                }
+                continue
+            }
+            val created = template.toExercise(isSpanish = isSpanish, now = now)
+            toInsert += created
+            resolved += created
+        }
+
+        if (toInsert.isNotEmpty()) {
+            exerciseRepository.upsertAll(toInsert)
+        }
+        return resolved
+    }
+
+    private companion object {
+        const val KEY_LAST_LOCALIZED_EXERCISE_LANG = "last_localized_exercise_lang"
     }
 }

@@ -7,6 +7,7 @@ import com.forge.workout.di.AppContainer
 import com.forge.workout.domain.model.AppSettings
 import com.forge.workout.domain.model.Equipment
 import com.forge.workout.domain.model.Exercise
+import com.forge.workout.domain.model.ExerciseCatalogTemplate
 import com.forge.workout.domain.model.ExerciseKind
 import com.forge.workout.domain.model.MuscleGroup
 import com.forge.workout.domain.model.WorkoutSessionWithDetails
@@ -213,6 +214,16 @@ class ExerciseLibraryViewModel(
             if (toInsert.isNotEmpty()) {
                 container.exerciseRepository.upsertAll(toInsert)
             }
+        }
+    }
+
+    fun importCatalogTemplates(
+        templates: List<ExerciseCatalogTemplate>,
+        isSpanish: Boolean,
+    ) {
+        if (templates.isEmpty()) return
+        viewModelScope.launch {
+            container.importCatalogTemplates(templates, isSpanish)
         }
     }
 

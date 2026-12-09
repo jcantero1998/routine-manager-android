@@ -62,6 +62,7 @@ import com.forge.workout.di.AppContainer
 import com.forge.workout.domain.model.Exercise
 import com.forge.workout.domain.model.Routine
 import com.forge.workout.domain.model.RoutineExercise
+import com.forge.workout.domain.util.ExerciseNameLocalizer
 import com.forge.workout.domain.util.StarterCatalog
 import com.forge.workout.domain.util.UnitConverter
 import com.forge.workout.ui.components.ForgeHairline
@@ -73,6 +74,7 @@ import com.forge.workout.ui.components.ForgeTonalButton
 import com.forge.workout.ui.components.ForgeTonalChip
 import com.forge.workout.ui.components.ForgeTopBar
 import com.forge.workout.ui.components.forgeFieldColors
+import com.forge.workout.ui.i18n.LocalAppLocale
 import com.forge.workout.ui.i18n.localizedLabel
 import com.forge.workout.ui.i18n.localizedWeekdayShort
 import com.forge.workout.ui.theme.ForgeThemeTokens
@@ -97,7 +99,9 @@ fun OnboardingScreen(
     val focusManager = LocalFocusManager.current
     val haptics = LocalHapticFeedback.current
     val settings by container.settingsRepository.settingsFlow.collectAsStateWithLifecycle(initialValue = com.forge.workout.domain.model.AppSettings())
-    val starterExercises = remember { StarterCatalog.createStarterBundle().exercises }
+    val locale = LocalAppLocale.current
+    val isSpanish = remember(locale) { locale.language.equals("es", ignoreCase = true) }
+    val starterExercises = remember(isSpanish) { StarterCatalog.createStarterBundle(isSpanish = isSpanish).exercises }
     val defaultRoutineName = stringResource(R.string.muscle_full_body)
 
     var step by rememberSaveable { mutableIntStateOf(0) }
@@ -395,10 +399,17 @@ fun OnboardingScreen(
                             scope.launch {
                                 val now = System.currentTimeMillis()
                                 val existing = container.exerciseRepository.getAll()
-                                val byNorm = existing.associateBy { UnitConverter.normalizeSearch(it.name) }
+                                val catalog = container.exerciseCatalogRepository.getAll()
+                                val byNorm = mutableMapOf<String, Exercise>()
+                                existing.forEach { ex ->
+                                    ExerciseNameLocalizer.equivalentNormalizedNames(ex.name, catalog).forEach { eqName ->
+                                        byNorm.putIfAbsent(eqName, ex)
+                                    }
+                                }
                                 val toInsert = mutableListOf<Exercise>()
                                 val finalExercises = chosen.map { starter ->
-                                    val match = byNorm[UnitConverter.normalizeSearch(starter.name)]
+                                    val match = ExerciseNameLocalizer.equivalentNormalizedNames(starter.name, catalog)
+                                        .firstNotNullOfOrNull { byNorm[it] }
                                     if (match != null) {
                                         match
                                     } else {

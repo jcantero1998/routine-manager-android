@@ -5,10 +5,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.forge.workout.R
+import com.forge.workout.data.ai.AiClientException
+import com.forge.workout.data.ai.AiErrorCode
 import com.forge.workout.di.AppContainer
 import com.forge.workout.domain.model.AppSettings
 import com.forge.workout.domain.model.Equipment
 import com.forge.workout.domain.model.Exercise
+import com.forge.workout.domain.model.ExerciseCatalogTemplate
 import com.forge.workout.domain.model.ExerciseKind
 import com.forge.workout.domain.model.ModalityConfig
 import com.forge.workout.domain.model.MuscleGroup
@@ -17,6 +20,7 @@ import com.forge.workout.domain.model.WeightCountMode
 import com.forge.workout.domain.model.formatRangeInput
 import com.forge.workout.domain.model.parseIntRange
 import com.forge.workout.domain.util.UnitConverter
+import com.forge.workout.ui.i18n.ForgeLocale
 import com.forge.workout.ui.i18n.UiText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -64,10 +68,16 @@ data class ExerciseEditUiState(
     val imagePaths: List<String> = emptyList(),
     val settings: AppSettings = AppSettings(),
     val isSaving: Boolean = false,
+    val templateSuggestions: List<ExerciseCatalogTemplate> = emptyList(),
+    val appliedTemplateName: String? = null,
+    val isAiFilling: Boolean = false,
+    val aiFillError: UiText? = null,
+    val appliedSourceIsAi: Boolean = false,
 )
 
 class ExerciseEditViewModel(
     private val exerciseId: String?,
+    private val templateId: String? = null,
     private val container: AppContainer,
 ) : ViewModel() {
 
@@ -84,6 +94,11 @@ class ExerciseEditViewModel(
         isSaving = false,
         allCatalogExercises = emptyList(),
         settings = AppSettings(),
+        templateSuggestions = emptyList(),
+        appliedTemplateName = null,
+        isAiFilling = false,
+        aiFillError = null,
+        appliedSourceIsAi = false,
     )
 
     fun hasUnsavedChanges(): Boolean {
@@ -149,6 +164,7 @@ class ExerciseEditViewModel(
                     )
                 }
             } else {
+                val initialTemplate = templateId?.let { container.exerciseCatalogRepository.findById(it) }
                 _uiState.update {
                     it.copy(
                         isLoaded = true,
@@ -157,13 +173,107 @@ class ExerciseEditViewModel(
                         settings = settings,
                     )
                 }
+                if (initialTemplate != null) {
+                    applyTemplate(initialTemplate)
+                }
             }
             initialState = normalizedSnapshot(_uiState.value)
         }
     }
 
     fun setName(value: String) {
-        _uiState.update { it.copy(name = value, nameError = null) }
+        _uiState.update { s ->
+            val suggestions = if (!s.isEditing && value.trim().length >= 2 && value != s.appliedTemplateName) {
+                container.exerciseCatalogRepository.search(
+                    query = value,
+                    isSpanish = ForgeLocale.isSpanish(s.settings.language),
+                    limit = 5,
+                )
+            } else {
+                emptyList()
+            }
+            s.copy(
+                name = value,
+                nameError = null,
+                templateSuggestions = suggestions,
+                appliedTemplateName = if (value == s.appliedTemplateName) s.appliedTemplateName else null,
+                appliedSourceIsAi = if (value == s.appliedTemplateName) s.appliedSourceIsAi else false,
+                aiFillError = null,
+            )
+        }
+    }
+
+    fun applyTemplate(
+        template: ExerciseCatalogTemplate,
+        fromAi: Boolean = false,
+    ) {
+        _uiState.update { s ->
+            val isSpanish = ForgeLocale.isSpanish(s.settings.language)
+            val resolvedName = template.localizedName(isSpanish)
+            s.copy(
+                name = resolvedName,
+                nameError = null,
+                kind = template.kind,
+                modalityConfig = ModalityConfig.defaultFor(template.kind) ?: ModalityConfig(),
+                muscleGroups = template.muscleGroups.toSet(),
+                equipment = template.equipment.toSet(),
+                unilateral = template.unilateral,
+                weightCountMode = template.weightCountMode,
+                weightIncludesBar = template.weightIncludesBar,
+                defaultSetsText = (template.defaultSets ?: 3).toString(),
+                defaultRepsText = formatRangeInput(template.defaultReps, template.defaultRepsMax),
+                defaultTimeText = template.defaultTimeSeconds?.toString().orEmpty(),
+                defaultDistanceText = template.defaultDistanceMeters?.let { UnitConverter.formatDecimal(it, 2) }.orEmpty(),
+                defaultRestText = (template.defaultRestSeconds ?: s.settings.defaultRestSeconds).toString(),
+                defaultRirText = formatRangeInput(template.defaultRir, null),
+                perSetEnabled = false,
+                setTargetRows = emptyList(),
+                notes = template.localizedNotes(isSpanish),
+                templateSuggestions = emptyList(),
+                appliedTemplateName = resolvedName,
+                appliedSourceIsAi = fromAi,
+                aiFillError = null,
+            )
+        }
+    }
+
+    fun autofillWithAi(isSpanish: Boolean) {
+        val current = _uiState.value
+        val query = current.name.trim()
+        if (query.length < 2 || current.isAiFilling) return
+
+        _uiState.update {
+            it.copy(
+                isAiFilling = true,
+                aiFillError = null,
+                templateSuggestions = emptyList(),
+            )
+        }
+
+        viewModelScope.launch {
+            val result = container.exerciseAiAutofillService.suggestExercise(query, isSpanish)
+            result.onSuccess { template ->
+                applyTemplate(template, fromAi = true)
+                _uiState.update { it.copy(isAiFilling = false) }
+            }.onFailure { err ->
+                val errorText = when ((err as? AiClientException)?.code) {
+                    AiErrorCode.NETWORK, AiErrorCode.TIMEOUT -> UiText.Res(R.string.ex_edit_ai_err_network)
+                    AiErrorCode.RATE_LIMIT -> UiText.Res(R.string.ex_edit_ai_err_rate_limit)
+                    AiErrorCode.INVALID_KEY -> UiText.Res(R.string.ex_edit_ai_err_auth)
+                    else -> UiText.Res(R.string.ex_edit_ai_err_generic)
+                }
+                _uiState.update {
+                    it.copy(
+                        isAiFilling = false,
+                        aiFillError = errorText,
+                    )
+                }
+            }
+        }
+    }
+
+    fun dismissTemplateSuggestions() {
+        _uiState.update { it.copy(templateSuggestions = emptyList()) }
     }
 
     fun setKind(kind: ExerciseKind) {
@@ -477,11 +587,15 @@ class ExerciseEditViewModel(
     }
 
     companion object {
-        fun factory(exerciseId: String?, container: AppContainer): ViewModelProvider.Factory =
+        fun factory(
+            exerciseId: String?,
+            templateId: String? = null,
+            container: AppContainer,
+        ): ViewModelProvider.Factory =
             object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")
                 override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                    return ExerciseEditViewModel(exerciseId, container) as T
+                    return ExerciseEditViewModel(exerciseId, templateId, container) as T
                 }
             }
     }

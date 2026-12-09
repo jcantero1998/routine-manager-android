@@ -142,7 +142,7 @@ object ForgeRoutes {
     const val PROGRESS = "progress"
 
     const val EXERCISE_DETAIL = "exercise/{exerciseId}"
-    const val EXERCISE_EDIT = "exercise_edit?exerciseId={exerciseId}"
+    const val EXERCISE_EDIT = "exercise_edit?exerciseId={exerciseId}&templateId={templateId}"
     const val ROUTINE_DETAIL = "routine/{routineId}"
     const val ROUTINE_EDIT = "routine_edit?routineId={routineId}"
     const val WORKOUT_WARMUP = "workout_warmup"
@@ -186,8 +186,13 @@ object ForgeRoutes {
         if (id != null) "mesocycle_edit?mesocycleId=${Uri.encode(id)}" else "mesocycle_edit"
 
     fun exerciseDetail(id: String) = "exercise/${Uri.encode(id)}"
-    fun exerciseEdit(id: String? = null) =
-        if (id != null) "exercise_edit?exerciseId=${Uri.encode(id)}" else "exercise_edit"
+    fun exerciseEdit(id: String? = null, templateId: String? = null): String {
+        val params = buildList {
+            if (id != null) add("exerciseId=${Uri.encode(id)}")
+            if (templateId != null) add("templateId=${Uri.encode(templateId)}")
+        }
+        return if (params.isEmpty()) "exercise_edit" else "exercise_edit?${params.joinToString("&")}"
+    }
     fun routineDetail(id: String) = "routine/${Uri.encode(id)}"
     fun routineEdit(id: String? = null) =
         if (id != null) "routine_edit?routineId=${Uri.encode(id)}" else "routine_edit"
@@ -660,6 +665,9 @@ fun ForgeAppShell(
                     container = container,
                     onOpenExercise = { id -> navController.navigate(ForgeRoutes.exerciseDetail(id)) },
                     onCreateExercise = { navController.navigate(ForgeRoutes.exerciseEdit(null)) },
+                    onCreateFromTemplate = { tplId ->
+                        navController.navigate(ForgeRoutes.exerciseEdit(templateId = tplId))
+                    },
                 )
             }
 
@@ -698,15 +706,24 @@ fun ForgeAppShell(
 
             composable(
                 route = ForgeRoutes.EXERCISE_EDIT,
-                arguments = listOf(navArgument("exerciseId") {
-                    type = NavType.StringType
-                    nullable = true
-                    defaultValue = null
-                }),
+                arguments = listOf(
+                    navArgument("exerciseId") {
+                        type = NavType.StringType
+                        nullable = true
+                        defaultValue = null
+                    },
+                    navArgument("templateId") {
+                        type = NavType.StringType
+                        nullable = true
+                        defaultValue = null
+                    },
+                ),
             ) { entry ->
                 val exId = entry.arguments?.getString("exerciseId")
+                val tplId = entry.arguments?.getString("templateId")
                 ExerciseEditScreen(
                     exerciseId = exId,
+                    templateId = tplId,
                     container = container,
                     onBack = { navController.popBackStack() },
                     onSaved = { savedId ->

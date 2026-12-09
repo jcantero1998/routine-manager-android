@@ -101,6 +101,8 @@ fun LogPastWorkoutScreen(
     val c = ForgeThemeTokens.colors
     val context = androidx.compose.ui.platform.LocalContext.current
     val locale = LocalAppLocale.current
+    val isSpanish = remember(locale) { locale.language.equals("es", ignoreCase = true) }
+    val catalogTemplates = remember { container.exerciseCatalogRepository.getAll() }
     val is24Hour = remember(context) { DateFormat.is24HourFormat(context) }
     val isImeVisible = WindowInsets.isImeVisible
 
@@ -391,6 +393,8 @@ fun LogPastWorkoutScreen(
             title = stringResource(R.string.rt_builder_add_exercises),
             exercises = state.allExercises,
             multiSelect = true,
+            catalogTemplates = catalogTemplates,
+            onImportCatalogTemplates = { tpls -> container.importCatalogTemplates(tpls, isSpanish) },
             onConfirmSelection = { chosen ->
                 vm.addExercises(chosen)
                 showExercisePicker = false

@@ -1,8 +1,10 @@
 package com.forge.workout.domain.templates
 
 import com.forge.workout.domain.model.Equipment
+import com.forge.workout.domain.model.ExerciseCatalogTemplate
 import com.forge.workout.domain.model.ExerciseKind
 import com.forge.workout.domain.model.MuscleGroup
+import com.forge.workout.domain.util.ExerciseNameLocalizer
 
 enum class TrainingLocation(val displayName: String) {
     GYM("Commercial Gym"),
@@ -516,7 +518,11 @@ object RoutineGeneratorEngine {
         return if (age != null && age >= 55) maxOf(3, base - 1) else base
     }
 
-    fun generate(answers: GeneratorAnswers): RoutineTemplateProgram {
+    fun generate(
+        answers: GeneratorAnswers,
+        isSpanish: Boolean = false,
+        catalog: List<ExerciseCatalogTemplate> = emptyList(),
+    ): RoutineTemplateProgram {
         val split = chooseSplit(answers.daysPerWeek.coerceIn(2, 6))
         val maxPerDay = maxExercisesFor(answers.sessionMinutes, answers.age)
         val effectiveFocus = answers.focusMuscles.distinct()
@@ -549,19 +555,47 @@ object RoutineGeneratorEngine {
                 if (chosen.size >= maxPerDay) break
                 val picked = pickForSlot(slot, answers, used) ?: continue
                 used += picked.name
-                chosen += toSpec(picked, slot.role, answers.goal)
+                chosen += toSpec(picked, slot.role, answers.goal, isSpanish, catalog)
             }
             RoutineTemplateDaySpec(
-                name = day.name,
+                name = ExerciseNameLocalizer.localizeDayName(day.name, isSpanish),
                 scheduledDays = day.scheduledDays,
                 exercises = chosen,
             )
         }
 
+        val localizedGoal = if (isSpanish) {
+            when (answers.goal) {
+                BuilderGoal.STRENGTH -> "Fuerza"
+                BuilderGoal.HYPERTROPHY -> "Hipertrofia"
+                BuilderGoal.FAT_LOSS -> "Acondicionamiento"
+                BuilderGoal.MAINTENANCE -> "Fitness general"
+            }
+        } else {
+            answers.goal.displayName
+        }
+        val localizedLevel = if (isSpanish) {
+            when (answers.level) {
+                TemplateLevel.BEGINNER -> "principiante"
+                TemplateLevel.INTERMEDIATE -> "intermedio"
+                TemplateLevel.ADVANCED -> "avanzado"
+            }
+        } else {
+            answers.level.displayName
+        }
+
         return RoutineTemplateProgram(
             id = "generated-${answers.goal.name.lowercase()}-${answers.daysPerWeek}d",
-            name = "Custom ${answers.goal.displayName} (${answers.daysPerWeek}d)",
-            description = "${answers.level.displayName} ${answers.daysPerWeek}-day program generated for ${answers.goal.displayName.lowercase()} (~${answers.sessionMinutes}m).",
+            name = if (isSpanish) {
+                "$localizedGoal personalizado (${answers.daysPerWeek}d)"
+            } else {
+                "Custom ${answers.goal.displayName} (${answers.daysPerWeek}d)"
+            },
+            description = if (isSpanish) {
+                "Programa $localizedLevel de ${answers.daysPerWeek} días para ${localizedGoal.lowercase()} (~${answers.sessionMinutes} min)."
+            } else {
+                "${answers.level.displayName} ${answers.daysPerWeek}-day program generated for ${answers.goal.displayName.lowercase()} (~${answers.sessionMinutes}m)."
+            },
             level = answers.level,
             daysPerWeek = answers.daysPerWeek,
             routines = routines,
@@ -647,11 +681,13 @@ object RoutineGeneratorEngine {
         ex: BuilderExercise,
         role: SlotRole,
         goal: BuilderGoal,
+        isSpanish: Boolean,
+        catalog: List<ExerciseCatalogTemplate>,
     ): ExerciseTemplateSpec {
         val t = targetsFor(role, goal)
         val isTime = ex.kind.requiresTime && !ex.kind.requiresReps
         return ExerciseTemplateSpec(
-            name = ex.name,
+            name = ExerciseNameLocalizer.localizeName(ex.name, isSpanish, catalog),
             kind = ex.kind,
             muscleGroups = ex.muscleGroups,
             equipment = ex.equipment,

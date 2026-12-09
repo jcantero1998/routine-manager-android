@@ -43,12 +43,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.forge.workout.di.AppContainer
 import com.forge.workout.R
 import androidx.compose.ui.res.stringResource
+import com.forge.workout.ui.i18n.LocalAppLocale
 import com.forge.workout.ui.i18n.localizedLabel
 import com.forge.workout.ui.i18n.localizedTemplateDescription
 import com.forge.workout.ui.i18n.localizedTemplateName
 import com.forge.workout.ui.i18n.localizedWeekdayShort
 import com.forge.workout.domain.templates.RoutineTemplateProgram
 import com.forge.workout.domain.templates.RoutineTemplates
+import com.forge.workout.domain.util.ExerciseNameLocalizer
 import com.forge.workout.ui.components.ForgeHairline
 import com.forge.workout.ui.components.ForgePrimaryButton
 import com.forge.workout.ui.components.ForgeSectionLabel
@@ -71,6 +73,9 @@ fun RoutineTemplatesScreen(
         .collectAsStateWithLifecycle(initialValue = emptyList())
     val scope = rememberCoroutineScope()
     val c = ForgeThemeTokens.colors
+    val locale = LocalAppLocale.current
+    val isSpanish = remember(locale) { locale.language.equals("es", ignoreCase = true) }
+    val catalog = remember { container.exerciseCatalogRepository.getAll() }
 
     var previewProgram by remember { mutableStateOf<RoutineTemplateProgram?>(null) }
     var isApplying by remember { mutableStateOf(false) }
@@ -136,7 +141,9 @@ fun RoutineTemplatesScreen(
                             color = c.inkSecondary,
                         )
                         Text(
-                            text = program.routines.joinToString(" · ") { it.name },
+                            text = program.routines.joinToString(" · ") {
+                                ExerciseNameLocalizer.localizeDayName(it.name, isSpanish)
+                            },
                             style = MaterialTheme.typography.labelSmall,
                             color = c.inkMuted,
                         )
@@ -147,8 +154,14 @@ fun RoutineTemplatesScreen(
     }
 
     previewProgram?.let { prog ->
-        val preview = remember(prog.id, existingExercises) {
-            RoutineTemplates.previewProgram(prog, existingExercises.filterNot { it.isArchived })
+        val localizedProgramName = localizedTemplateName(prog)
+        val preview = remember(prog.id, existingExercises, isSpanish, catalog) {
+            RoutineTemplates.previewProgram(
+                program = prog,
+                existingExercises = existingExercises.filterNot { it.isArchived },
+                isSpanish = isSpanish,
+                catalog = catalog,
+            )
         }
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(
@@ -196,11 +209,15 @@ fun RoutineTemplatesScreen(
                 )
 
                 prog.routines.forEachIndexed { idx, day ->
+                    val localizedDayName = ExerciseNameLocalizer.localizeDayName(day.name, isSpanish)
                     ForgeSectionLabel(
-                        title = "${day.name} (${day.scheduledDays.map { localizedWeekdayShort(it) }.joinToString(", ")})",
+                        title = "$localizedDayName (${day.scheduledDays.map { localizedWeekdayShort(it) }.joinToString(", ")})",
                     )
                     Text(
-                        text = day.exercises.joinToString(" · ") { "${it.name} (${it.targetSets}×${it.targetReps ?: "${it.targetTimeSeconds}s"})" },
+                        text = day.exercises.joinToString(" · ") {
+                            val exName = ExerciseNameLocalizer.localizeName(it.name, isSpanish, catalog)
+                            "$exName (${it.targetSets}×${it.targetReps ?: "${it.targetTimeSeconds}s"})"
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = c.inkSecondary,
                     )
@@ -243,6 +260,9 @@ fun RoutineTemplatesScreen(
                                     program = prog,
                                     exerciseRepo = container.exerciseRepository,
                                     routineRepo = container.routineRepository,
+                                    folderGroup = localizedProgramName,
+                                    isSpanish = isSpanish,
+                                    catalog = catalog,
                                 )
                                 container.settingsRepository.updateSettings { it.copy(onboardingCompleted = true) }
                                 withContext(Dispatchers.Main.immediate) {

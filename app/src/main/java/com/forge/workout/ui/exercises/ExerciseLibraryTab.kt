@@ -3,6 +3,7 @@ package com.forge.workout.ui.exercises
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,9 +13,11 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -33,6 +36,7 @@ import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Unarchive
@@ -45,6 +49,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -65,6 +70,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -75,13 +81,15 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.forge.workout.R
 import com.forge.workout.di.AppContainer
 import com.forge.workout.domain.model.Equipment
+import com.forge.workout.domain.model.ExerciseCatalogTemplate
 import com.forge.workout.domain.model.ExerciseKind
 import com.forge.workout.domain.model.MuscleGroup
-import com.forge.workout.domain.util.StarterCatalog
+import com.forge.workout.domain.util.ExerciseCatalogSearch
 import com.forge.workout.domain.util.UnitConverter
 import com.forge.workout.ui.components.ForgeConfirmDialog
 import com.forge.workout.ui.components.ForgeEmptyBlock
 import com.forge.workout.ui.components.ForgeHairline
+import com.forge.workout.ui.components.ForgeImeBackHandler
 import com.forge.workout.ui.components.ForgePrimaryButton
 import com.forge.workout.ui.components.ForgeSearchBar
 import com.forge.workout.ui.components.ForgeSurface
@@ -89,6 +97,8 @@ import com.forge.workout.ui.components.ForgeTonalChip
 import com.forge.workout.ui.components.ForgeTooltipBox
 import com.forge.workout.ui.components.ForgeTooltipIconButton
 import com.forge.workout.ui.components.forgeSwitchColors
+import com.forge.workout.ui.i18n.LocalAppLocale
+import com.forge.workout.ui.i18n.labelResId
 import com.forge.workout.ui.i18n.localizedLabel
 import com.forge.workout.ui.i18n.localizedShortLabel
 import com.forge.workout.ui.i18n.localizedValue
@@ -103,6 +113,7 @@ fun ExercisesScreen(
     container: AppContainer,
     onOpenExercise: (String) -> Unit,
     onCreateExercise: () -> Unit,
+    onCreateFromTemplate: (String) -> Unit = {},
 ) {
     val vm: ExerciseLibraryViewModel = viewModel(factory = ExerciseLibraryViewModel.factory(container))
     val state by vm.uiState.collectAsStateWithLifecycle()
@@ -607,104 +618,266 @@ fun ExercisesScreen(
     }
 
     if (showStarterSheet) {
-        val starterExercises = remember { StarterCatalog.createStarterBundle().exercises }
+        val catalogTemplates = remember { container.exerciseCatalogRepository.getAll() }
         val existingNames = state.allNormalizedNames
-        var selectedIds by remember(starterExercises, existingNames) {
-            mutableStateOf(
-                starterExercises
-                    .filterNot { UnitConverter.normalizeSearch(it.name) in existingNames }
-                    .map { it.id }
-                    .toSet(),
+        val locale = LocalAppLocale.current
+        val resources = LocalResources.current
+        val isSpanish = remember(locale) { locale.language.equals("es", ignoreCase = true) }
+        val focusManager = LocalFocusManager.current
+        val keyboardController = LocalSoftwareKeyboardController.current
+        val catalogListState = rememberLazyListState()
+        var catalogQuery by remember { mutableStateOf("") }
+        var catalogMuscle by remember { mutableStateOf<MuscleGroup?>(null) }
+        var selectedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+
+        fun hideCatalogIme() {
+            keyboardController?.hide()
+            focusManager.clearFocus(force = true)
+        }
+
+        LaunchedEffect(catalogListState.isScrollInProgress) {
+            if (catalogListState.isScrollInProgress && isImeVisible) {
+                hideCatalogIme()
+            }
+        }
+
+        val availableMuscles = remember(catalogTemplates, locale, resources) {
+            catalogTemplates
+                .flatMap { tpl ->
+                    tpl.muscleGroups.flatMap { m ->
+                        if (m.isSubMuscle) listOf(m.broadGroup, m) else listOf(m)
+                    }
+                }
+                .distinct()
+                .sortedBy { resources.getString(it.labelResId()).lowercase(locale) }
+        }
+
+        val filteredCatalog = remember(catalogTemplates, catalogQuery, catalogMuscle, isSpanish) {
+            ExerciseCatalogSearch.search(
+                templates = catalogTemplates,
+                query = catalogQuery,
+                isSpanish = isSpanish,
+                muscleFilter = catalogMuscle,
             )
         }
+
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(
             onDismissRequest = { showStarterSheet = false },
             sheetState = sheetState,
             containerColor = c.surfaceSheet,
+            properties = ModalBottomSheetProperties(shouldDismissOnBackPress = !isImeVisible),
         ) {
+            ForgeImeBackHandler()
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .fillMaxHeight(0.92f)
                     .navigationBarsPadding()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp)
-                    .padding(bottom = 24.dp),
+                    .imePadding()
+                    .padding(horizontal = 20.dp),
             ) {
-                Text(stringResource(R.string.exercises_starter_sheet_title), style = MaterialTheme.typography.titleLarge, color = c.inkPrimary)
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = stringResource(R.string.exercises_starter_sheet_desc),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = c.inkSecondary,
-                )
-                Spacer(Modifier.height(14.dp))
-
-                starterExercises.forEachIndexed { idx, starter ->
-                    val alreadyAdded = UnitConverter.normalizeSearch(starter.name) in existingNames
-                    val checked = alreadyAdded || starter.id in selectedIds
-                    ForgeTooltipBox(
-                        tooltip = stringResource(R.string.tooltip_exercise_picker_row),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable(enabled = !alreadyAdded) {
-                                    selectedIds = if (starter.id in selectedIds) {
-                                        selectedIds - starter.id
-                                    } else {
-                                        selectedIds + starter.id
-                                    }
-                                }
-                                .padding(vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                        Checkbox(
-                            checked = checked,
-                            enabled = !alreadyAdded,
-                            onCheckedChange = { on ->
-                                if (!alreadyAdded) {
-                                    selectedIds = if (on) selectedIds + starter.id else selectedIds - starter.id
-                                }
-                            },
-                            colors = CheckboxDefaults.colors(checkedColor = c.accent),
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.exercises_catalog_sheet_title),
+                            style = MaterialTheme.typography.titleLarge,
+                            color = c.inkPrimary,
                         )
-                        Spacer(Modifier.width(8.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = starter.name,
-                                style = MaterialTheme.typography.titleSmall,
-                                color = if (alreadyAdded) c.inkMuted else c.inkPrimary,
-                            )
-                            val muscleText = starter.muscleGroups.take(2).map { it.localizedLabel() }.joinToString(", ")
-                            val alreadyText = if (alreadyAdded) stringResource(R.string.exercises_already_in_lib) else ""
-                            Text(
-                                text = muscleText + alreadyText,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = c.inkSecondary,
+                        Text(
+                            text = stringResource(R.string.exercises_catalog_sheet_desc),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = c.inkSecondary,
+                        )
+                    }
+                    ForgeTooltipIconButton(
+                        tooltip = stringResource(R.string.common_close),
+                        onClick = { showStarterSheet = false },
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = stringResource(R.string.common_close),
+                            tint = c.inkSecondary,
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(10.dp))
+
+                ForgeSearchBar(
+                    query = catalogQuery,
+                    onQueryChange = { catalogQuery = it },
+                    placeholder = stringResource(R.string.exercises_search_hint),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+
+                if (availableMuscles.isNotEmpty()) {
+                    Spacer(Modifier.height(10.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        ForgeTonalChip(
+                            label = stringResource(R.string.common_all),
+                            selected = catalogMuscle == null,
+                            onClick = {
+                                hideCatalogIme()
+                                catalogMuscle = null
+                            },
+                        )
+                        availableMuscles.forEach { m ->
+                            ForgeTonalChip(
+                                label = m.localizedLabel(),
+                                selected = catalogMuscle == m,
+                                onClick = {
+                                    hideCatalogIme()
+                                    catalogMuscle = if (catalogMuscle == m) null else m
+                                },
                             )
                         }
                     }
-                    }
-                    if (idx < starterExercises.lastIndex) ForgeHairline()
                 }
 
-                Spacer(Modifier.height(18.dp))
-                val toImport = starterExercises.filter { it.id in selectedIds && UnitConverter.normalizeSearch(it.name) !in existingNames }
+                Spacer(Modifier.height(8.dp))
+
+                if (filteredCatalog.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        ForgeEmptyBlock(
+                            title = stringResource(R.string.exercises_not_found_title),
+                            description = stringResource(R.string.exercises_not_found_desc),
+                            primaryActionLabel = if (catalogQuery.isNotEmpty() || catalogMuscle != null) {
+                                stringResource(R.string.exercises_clear_filters)
+                            } else {
+                                null
+                            },
+                            onPrimaryAction = if (catalogQuery.isNotEmpty() || catalogMuscle != null) {
+                                {
+                                    catalogQuery = ""
+                                    catalogMuscle = null
+                                }
+                            } else {
+                                null
+                            },
+                        )
+                    }
+                } else {
+                    LazyColumn(
+                        state = catalogListState,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        contentPadding = PaddingValues(vertical = 4.dp),
+                    ) {
+                        itemsIndexed(filteredCatalog, key = { _, tpl -> tpl.id }) { idx, tpl ->
+                            val alreadyAdded = UnitConverter.normalizeSearch(tpl.nameEs) in existingNames ||
+                                UnitConverter.normalizeSearch(tpl.nameEn) in existingNames
+                            val checked = alreadyAdded || tpl.id in selectedIds
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable(enabled = !alreadyAdded) {
+                                        hideCatalogIme()
+                                        selectedIds = if (tpl.id in selectedIds) {
+                                            selectedIds - tpl.id
+                                        } else {
+                                            selectedIds + tpl.id
+                                        }
+                                    }
+                                    .padding(vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Checkbox(
+                                    checked = checked,
+                                    enabled = !alreadyAdded,
+                                    onCheckedChange = { on ->
+                                        if (!alreadyAdded) {
+                                            selectedIds = if (on) selectedIds + tpl.id else selectedIds - tpl.id
+                                        }
+                                    },
+                                    colors = CheckboxDefaults.colors(checkedColor = c.accent),
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = tpl.localizedName(isSpanish),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = if (alreadyAdded) c.inkMuted else c.inkPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    val meta = buildList {
+                                        if (tpl.muscleGroups.isNotEmpty()) {
+                                            add(tpl.muscleGroups.take(2).map { it.localizedLabel() }.joinToString(", "))
+                                        }
+                                        if (tpl.equipment.isNotEmpty()) {
+                                            add(tpl.equipment.first().localizedLabel())
+                                        }
+                                    }.joinToString(" · ")
+                                    val alreadyText = if (alreadyAdded) stringResource(R.string.exercises_already_in_lib) else ""
+                                    Text(
+                                        text = meta + alreadyText,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = c.inkSecondary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                if (!alreadyAdded) {
+                                    ForgeTooltipIconButton(
+                                        tooltip = stringResource(R.string.exercises_catalog_customize_desc),
+                                        onClick = {
+                                            hideCatalogIme()
+                                            showStarterSheet = false
+                                            onCreateFromTemplate(tpl.id)
+                                        },
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Edit,
+                                            contentDescription = stringResource(R.string.exercises_catalog_customize_desc),
+                                            tint = c.inkSecondary,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                    }
+                                }
+                            }
+                            if (idx < filteredCatalog.lastIndex) ForgeHairline()
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(10.dp))
+                val toImport = remember(catalogTemplates, selectedIds, existingNames) {
+                    catalogTemplates.filter { tpl ->
+                        tpl.id in selectedIds &&
+                            UnitConverter.normalizeSearch(tpl.nameEs) !in existingNames &&
+                            UnitConverter.normalizeSearch(tpl.nameEn) !in existingNames
+                    }
+                }
                 ForgePrimaryButton(
                     text = if (toImport.isEmpty()) {
-                        stringResource(R.string.exercises_all_added)
+                        stringResource(R.string.ex_picker_select_exercises)
                     } else {
                         stringResource(R.string.exercises_add_selected, toImport.size)
                     },
                     enabled = toImport.isNotEmpty(),
                     onClick = {
-                        vm.importStarterExercises(toImport)
+                        vm.importCatalogTemplates(toImport, isSpanish)
                         showStarterSheet = false
                     },
                     modifier = Modifier.fillMaxWidth(),
                 )
+                Spacer(Modifier.height(14.dp))
             }
         }
     }

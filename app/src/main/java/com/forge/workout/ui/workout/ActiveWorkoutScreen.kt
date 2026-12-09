@@ -182,6 +182,8 @@ fun ActiveWorkoutScreen(
     val focusManager = LocalFocusManager.current
     val haptics = LocalHapticFeedback.current
     val locale = LocalAppLocale.current
+    val isSpanish = remember(locale) { locale.language.equals("es", ignoreCase = true) }
+    val catalogTemplates = remember { container.exerciseCatalogRepository.getAll() }
     val imeVisible = WindowInsets.isImeVisible
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
@@ -1515,6 +1517,8 @@ fun ActiveWorkoutScreen(
             title = stringResource(R.string.workout_add_exercise_cta),
             exercises = activePickerExercises,
             multiSelect = true,
+            catalogTemplates = catalogTemplates,
+            onImportCatalogTemplates = { tpls -> container.importCatalogTemplates(tpls, isSpanish) },
             onConfirmSelection = { chosen ->
                 vm.addExercisesToSession(chosen.map { it.id })
                 showAddExercisePicker = false
@@ -1536,6 +1540,8 @@ fun ActiveWorkoutScreen(
             exercises = candidates,
             multiSelect = false,
             suggestedIds = suggested,
+            catalogTemplates = catalogTemplates,
+            onImportCatalogTemplates = { tpls -> container.importCatalogTemplates(tpls, isSpanish) },
             onConfirmSelection = { chosen ->
                 val replacement = chosen.firstOrNull()
                 if (replacement != null) {

@@ -458,7 +458,7 @@
     <!-- Exercises -->
     <string name="exercises_title">Exercises</string>
     <string name="exercises_menu_desc">Exercise library menu</string>
-    <string name="exercises_browse_starter">Browse Starter Exercises</string>
+    <string name="exercises_browse_starter">Browse Exercise Catalog</string>
     <string name="exercises_new_desc">New Exercise</string>
     <string name="exercises_search_hint">Search exercises…</string>
     <string name="exercises_filters_desc">Filters</string>
@@ -479,6 +479,9 @@
     <string name="exercises_already_in_lib"> · Already in library</string>
     <string name="exercises_all_added">All Added</string>
     <string name="exercises_add_selected">Add Selected (%1$d)</string>
+    <string name="exercises_catalog_sheet_title">Exercise Catalog</string>
+    <string name="exercises_catalog_sheet_desc">Import pre-configured exercises or customize one before saving.</string>
+    <string name="exercises_catalog_customize_desc">Customize before adding</string>
 
     <string name="ex_detail_edit_desc">Edit exercise</string>
     <string name="ex_detail_not_found">Exercise not found.</string>
@@ -513,6 +516,18 @@
     <string name="ex_edit_name_required">Exercise name is required</string>
     <string name="ex_edit_basics">Basics</string>
     <string name="ex_edit_name_label">Exercise Name *</string>
+    <string name="ex_edit_suggestions_title">Suggestions from catalog (tap to auto-fill)</string>
+    <string name="ex_edit_prefilled_hint">Fields pre-filled from catalog. Edit whatever you need before saving.</string>
+    <string name="ex_edit_prefilled_ai_hint">Fields filled with AI. Review and edit anything before saving.</string>
+    <string name="ex_edit_ai_autofill">Auto-fill with AI</string>
+    <string name="ex_edit_ai_autofill_loading">Analyzing exercise…</string>
+    <string name="ex_edit_ai_err_network">Could not reach AI. Check your internet connection and try again.</string>
+    <string name="ex_edit_ai_err_rate_limit">AI is busy right now. Wait a few seconds and try again.</string>
+    <string name="ex_edit_ai_err_auth">Check your Gemini API key in Assistant settings.</string>
+    <string name="ex_edit_ai_err_generic">Could not auto-fill this exercise. You can still fill it in manually.</string>
+    <string name="ex_edit_pick_template">Auto-fill from Catalog</string>
+    <string name="ex_edit_template_sheet_title">Pick a Template</string>
+    <string name="ex_edit_template_sheet_sub">Pre-fills muscle groups, equipment, and default targets.</string>
     <string name="ex_edit_targets_section">Default Targets</string>
     <string name="ex_edit_sets">Sets</string>
     <string name="ex_edit_rest_s">Rest (s)</string>
@@ -561,6 +576,9 @@
     <string name="ex_picker_alternative_badge">Alternative</string>
     <string name="ex_picker_select_exercises">Select Exercises</string>
     <string name="ex_picker_add_n_selected">Add %1$d Selected</string>
+    <string name="ex_picker_your_exercises">Your Exercises</string>
+    <string name="ex_picker_from_catalog">From Reference Catalog</string>
+    <string name="ex_picker_from_catalog_sub">Added automatically to your library with default settings</string>
 
     <!-- Routines, Builder, Prescription Sheet, Templates & Generator -->
     <string name="routines_title">Routines</string>
