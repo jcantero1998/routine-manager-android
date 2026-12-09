@@ -948,7 +948,21 @@ fun ForgeAppShell(
                 RoutineGeneratorScreen(
                     container = container,
                     onBack = { navController.popBackStack() },
-                    onSaved = { navController.popBackStack() },
+                    onSaved = {
+                        val cameFromOnboarding =
+                            navController.previousBackStackEntry?.destination?.route == ForgeRoutes.ONBOARDING
+                        if (cameFromOnboarding) {
+                            onboardingAutoOpened = false
+                            navController.navigate(ForgeRoutes.ROUTINES) {
+                                popUpTo(navController.graph.findStartDestination().id) {
+                                    saveState = false
+                                }
+                                launchSingleTop = true
+                            }
+                        } else {
+                            navController.popBackStack()
+                        }
+                    },
                 )
             }
 
@@ -1238,6 +1252,7 @@ fun ForgeAppShell(
                         onboardingAutoOpened = false
                         navController.popBackStack(ForgeRoutes.HOME, inclusive = false)
                     },
+                    onOpenGenerator = { navController.navigate(ForgeRoutes.ROUTINE_GENERATOR) },
                     onOpenTemplates = { navController.navigate(ForgeRoutes.ROUTINE_TEMPLATES) },
                     onOpenAccount = { navController.navigate(ForgeRoutes.ACCOUNT) },
                     onOpenHelp = { navController.navigate(ForgeRoutes.HELP) },

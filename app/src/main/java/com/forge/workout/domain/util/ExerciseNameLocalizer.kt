@@ -130,6 +130,52 @@ object ExerciseNameLocalizer {
         BUILTIN_NOTE_PAIRS.associateBy { UnitConverter.normalizeSearch(it.second) }
     }
 
+    private val templateEquivByNorm: Map<String, Set<String>> by lazy {
+        val grouped = HashMap<String, MutableSet<String>>(TEMPLATE_PAIRS.size * 2)
+        for ((en, es) in TEMPLATE_PAIRS) {
+            val normEn = UnitConverter.normalizeSearch(en)
+            val normEs = UnitConverter.normalizeSearch(es)
+            grouped.getOrPut(normEn) { linkedSetOf(normEn) }.add(normEs)
+            grouped.getOrPut(normEs) { linkedSetOf(normEs) }.add(normEn)
+        }
+        grouped
+    }
+
+    private class CatalogIndex(
+        val byNorm: Map<String, ExerciseCatalogTemplate>,
+        val equivByNorm: Map<String, Set<String>>,
+    )
+
+    @Volatile
+    private var cachedCatalogIndex: Pair<List<ExerciseCatalogTemplate>, CatalogIndex>? = null
+
+    private fun catalogIndexFor(catalog: List<ExerciseCatalogTemplate>): CatalogIndex? {
+        if (catalog.isEmpty()) return null
+        cachedCatalogIndex?.let { (ref, idx) ->
+            if (ref === catalog) return idx
+        }
+        val byNorm = HashMap<String, ExerciseCatalogTemplate>(catalog.size * 2)
+        val equivByNorm = HashMap<String, MutableSet<String>>(catalog.size * 2)
+        for (tpl in catalog) {
+            val normEn = UnitConverter.normalizeSearch(tpl.nameEn)
+            val normEs = UnitConverter.normalizeSearch(tpl.nameEs)
+            if (normEn.isNotEmpty()) byNorm.putIfAbsent(normEn, tpl)
+            if (normEs.isNotEmpty()) byNorm.putIfAbsent(normEs, tpl)
+            if (normEn.isNotEmpty() || normEs.isNotEmpty()) {
+                val pair = buildList {
+                    if (normEn.isNotEmpty()) add(normEn)
+                    if (normEs.isNotEmpty()) add(normEs)
+                }
+                for (key in pair) {
+                    equivByNorm.getOrPut(key) { linkedSetOf() }.addAll(pair)
+                }
+            }
+        }
+        val built = CatalogIndex(byNorm = byNorm, equivByNorm = equivByNorm)
+        cachedCatalogIndex = catalog to built
+        return built
+    }
+
     fun localizeName(
         rawName: String,
         isSpanish: Boolean,
@@ -138,10 +184,7 @@ object ExerciseNameLocalizer {
         val norm = UnitConverter.normalizeSearch(rawName)
         if (norm.isEmpty()) return rawName
 
-        val catalogMatch = catalog.firstOrNull { tpl ->
-            UnitConverter.normalizeSearch(tpl.nameEn) == norm ||
-                UnitConverter.normalizeSearch(tpl.nameEs) == norm
-        }
+        val catalogMatch = catalogIndexFor(catalog)?.byNorm?.get(norm)
         if (catalogMatch != null) {
             return catalogMatch.localizedName(isSpanish)
         }
@@ -165,10 +208,7 @@ object ExerciseNameLocalizer {
         val normName = UnitConverter.normalizeSearch(rawName)
 
         if (normName.isNotEmpty()) {
-            val catalogMatch = catalog.firstOrNull { tpl ->
-                UnitConverter.normalizeSearch(tpl.nameEn) == normName ||
-                    UnitConverter.normalizeSearch(tpl.nameEs) == normName
-            }
+            val catalogMatch = catalogIndexFor(catalog)?.byNorm?.get(normName)
             if (catalogMatch != null) {
                 val enNoteNorm = UnitConverter.normalizeSearch(catalogMatch.notesEn)
                 val esNoteNorm = UnitConverter.normalizeSearch(catalogMatch.notesEs)
@@ -199,23 +239,15 @@ object ExerciseNameLocalizer {
         val norm = UnitConverter.normalizeSearch(rawName)
         if (norm.isEmpty()) return emptySet()
 
-        val result = linkedSetOf(norm)
-        for (tpl in catalog) {
-            val normEn = UnitConverter.normalizeSearch(tpl.nameEn)
-            val normEs = UnitConverter.normalizeSearch(tpl.nameEs)
-            if (norm == normEn || norm == normEs) {
-                if (normEn.isNotEmpty()) result += normEn
-                if (normEs.isNotEmpty()) result += normEs
-            }
+        val fromCatalog = catalogIndexFor(catalog)?.equivByNorm?.get(norm)
+        val fromPairs = templateEquivByNorm[norm]
+        if (fromCatalog == null && fromPairs == null) {
+            return setOf(norm)
         }
-        for ((en, es) in TEMPLATE_PAIRS) {
-            val normEn = UnitConverter.normalizeSearch(en)
-            val normEs = UnitConverter.normalizeSearch(es)
-            if (norm == normEn || norm == normEs) {
-                result += normEn
-                result += normEs
-            }
-        }
+        val result = LinkedHashSet<String>(4)
+        result += norm
+        if (fromCatalog != null) result.addAll(fromCatalog)
+        if (fromPairs != null) result.addAll(fromPairs)
         return result
     }
 

@@ -6,6 +6,8 @@ import com.forge.workout.domain.model.MuscleGroup
 
 object ExerciseCatalogSearch {
 
+    private val WHITESPACE_REGEX = Regex("\\s+")
+
     private data class RankedTemplate(
         val template: ExerciseCatalogTemplate,
         val tier: Int,
@@ -27,7 +29,7 @@ object ExerciseCatalogSearch {
         val tokens = if (normQuery.isEmpty()) {
             emptyList()
         } else {
-            normQuery.split(Regex("\\s+")).filter { it.isNotEmpty() }
+            normQuery.split(WHITESPACE_REGEX).filter { it.isNotEmpty() }
         }
 
         val ranked = ArrayList<RankedTemplate>()

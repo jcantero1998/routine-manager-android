@@ -689,6 +689,11 @@
     <string name="gen_create_meso_sub" formatted="false">Programa los días generados con progresión +2,5 %/sem</string>
     <string name="gen_meso_block_name">Bloque %1$s</string>
     <string name="gen_preview_summary">%1$d rutinas · %2$d ejercicios nuevos · reutiliza %3$d</string>
+    <string name="gen_try_variant">Otra variante</string>
+    <string name="gen_tap_to_swap_hint">Toca cualquier ejercicio para cambiarlo por otro.</string>
+    <string name="gen_swap_sheet_title">Cambiar ejercicio</string>
+    <string name="gen_swap_sheet_recommended">Alternativas recomendadas</string>
+    <string name="gen_swap_sheet_all">Resultados del catálogo</string>
 
     <!-- Mesocycles -->
     <string name="meso_list_title">Bloques de entrenamiento</string>
@@ -1652,6 +1657,14 @@
     <string name="onboarding_welcome_title">Bienvenido a Routine Manager</string>
     <string name="onboarding_welcome_desc">Configura tus ejercicios principales y tu primera rutina en segundos o elige un programa predefinido.</string>
     <string name="onboarding_start_wizard">Crear manualmente (guiado)</string>
+    <string name="onboarding_smart_wizard_cta">Asistente inteligente (2–6 días)</string>
+    <string name="onboarding_presets_label">Preselecciones rápidas</string>
+    <string name="onboarding_preset_full_body">Cuerpo Completo</string>
+    <string name="onboarding_preset_upper">Tren Superior</string>
+    <string name="onboarding_preset_lower">Pierna y Glúteo</string>
+    <string name="onboarding_preset_home_db">Casa con mancuernas</string>
+    <string name="onboarding_selected_count">Seleccionados (%1$d)</string>
+    <string name="onboarding_filter_recommended">Recomendados</string>
     <string name="onboarding_sign_in_cta">Iniciar sesión y restaurar de la nube</string>
     <string name="onboarding_help_cta">Más información · Guía de uso</string>
     <string name="onboarding_step1_title">Elige tus ejercicios principales</string>

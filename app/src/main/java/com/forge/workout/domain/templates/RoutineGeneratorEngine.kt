@@ -4,7 +4,9 @@ import com.forge.workout.domain.model.Equipment
 import com.forge.workout.domain.model.ExerciseCatalogTemplate
 import com.forge.workout.domain.model.ExerciseKind
 import com.forge.workout.domain.model.MuscleGroup
+import com.forge.workout.domain.model.WeightCountMode
 import com.forge.workout.domain.util.ExerciseNameLocalizer
+import com.forge.workout.domain.util.UnitConverter
 
 enum class TrainingLocation(val displayName: String) {
     GYM("Commercial Gym"),
@@ -508,6 +510,106 @@ object RoutineGeneratorEngine {
         )
     }
 
+    private val SUPPORTED_CATALOG_KINDS: Set<ExerciseKind> = setOf(
+        ExerciseKind.WEIGHT_REPS,
+        ExerciseKind.BODYWEIGHT_REPS,
+        ExerciseKind.BODYWEIGHT_TIME,
+        ExerciseKind.WEIGHT_TIME,
+        ExerciseKind.ASSISTED_REPS,
+    )
+
+    @Volatile
+    private var cachedCatalogPool: Pair<List<ExerciseCatalogTemplate>, List<BuilderExercise>>? = null
+
+    private fun buildEffectivePool(catalog: List<ExerciseCatalogTemplate>): List<BuilderExercise> {
+        if (catalog.isEmpty()) return CATALOG
+        cachedCatalogPool?.let { (ref, pool) ->
+            if (ref === catalog) return pool
+        }
+        val knownNormNames = CATALOG
+            .flatMap { ExerciseNameLocalizer.equivalentNormalizedNames(it.name, catalog) }
+            .toSet()
+
+        val extras = catalog.mapNotNull { tpl ->
+            if (tpl.kind !in SUPPORTED_CATALOG_KINDS) return@mapNotNull null
+            if (tpl.muscleGroups.isEmpty() || tpl.equipment.isEmpty()) return@mapNotNull null
+            if (Equipment.OTHER in tpl.equipment && tpl.equipment.size == 1) return@mapNotNull null
+            val normEn = UnitConverter.normalizeSearch(tpl.nameEn)
+            val normEs = UnitConverter.normalizeSearch(tpl.nameEs)
+            if (normEn in knownNormNames || normEs in knownNormNames) return@mapNotNull null
+
+            val styles = buildList {
+                if (tpl.equipment.any { it == Equipment.BARBELL || it == Equipment.DUMBBELL || it == Equipment.KETTLEBELL }) {
+                    add(ExerciseStyle.FREE_WEIGHTS)
+                }
+                if (tpl.equipment.any { it == Equipment.MACHINE || it == Equipment.SMITH_MACHINE || it == Equipment.CABLE }) {
+                    add(ExerciseStyle.MACHINES)
+                }
+                if (tpl.equipment.any { it == Equipment.BODYWEIGHT || it == Equipment.BAND || it == Equipment.KETTLEBELL }) {
+                    add(ExerciseStyle.FUNCTIONAL)
+                }
+            }.distinct().ifEmpty { listOf(ExerciseStyle.FREE_WEIGHTS) }
+
+            val needsGym = tpl.equipment.any {
+                it == Equipment.MACHINE || it == Equipment.SMITH_MACHINE || it == Equipment.CABLE || it == Equipment.BARBELL
+            }
+            val locations = if (needsGym) {
+                listOf(TrainingLocation.GYM)
+            } else {
+                listOf(TrainingLocation.GYM, TrainingLocation.HOME)
+            }
+
+            val lowerName = tpl.nameEn.lowercase()
+            val broadCount = tpl.muscleGroups.map { it.broadGroup }.distinct().size
+            val isCompound = broadCount >= 2 || listOf(
+                "squat", "deadlift", "press", "row", "pull-up", "chin-up",
+                "pulldown", "lunge", "dip", "thrust", "clean", "thruster", "step-up",
+            ).any { it in lowerName }
+
+            val avoidZones = buildSet {
+                if (listOf("squat", "lunge", "leg extension", "step-up", "jump", "sissy").any { it in lowerName }) {
+                    add(BodyZone.KNEE)
+                }
+                if (listOf("overhead", "press", "dip", "upright", "arnold", "raise").any { it in lowerName }) {
+                    add(BodyZone.SHOULDER)
+                }
+                if (listOf("deadlift", "good morning", "bent-over", "back squat", "hyperextension", "rdl").any { it in lowerName }) {
+                    add(BodyZone.LOWER_BACK)
+                }
+                if (listOf("skullcrusher", "french", "dip", "preacher", "extension").any { it in lowerName } &&
+                    (MuscleGroup.BICEPS in tpl.muscleGroups || MuscleGroup.TRICEPS in tpl.muscleGroups)
+                ) {
+                    add(BodyZone.ELBOW)
+                }
+                if (listOf("push-up", "pushup", "wrist", "plank").any { it in lowerName }) {
+                    add(BodyZone.WRIST)
+                }
+            }
+
+            val highImpact = listOf("jump", "plyo", "burpee", "sprint", "snatch").any { it in lowerName }
+
+            BuilderExercise(
+                name = tpl.nameEn,
+                kind = tpl.kind,
+                muscleGroups = tpl.muscleGroups,
+                equipment = tpl.equipment,
+                unilateral = tpl.unilateral,
+                perSide = tpl.weightCountMode == WeightCountMode.PER_SIDE,
+                styles = styles,
+                locations = locations,
+                isCompound = isCompound,
+                primaryMuscle = tpl.muscleGroups.first(),
+                minLevel = TemplateLevel.BEGINNER,
+                avoidZones = avoidZones,
+                highImpact = highImpact,
+            )
+        }
+
+        val pool = CATALOG + extras
+        cachedCatalogPool = catalog to pool
+        return pool
+    }
+
     fun maxExercisesFor(minutes: Int, age: Int?): Int {
         val base = when {
             minutes <= 30 -> 4
@@ -522,12 +624,15 @@ object RoutineGeneratorEngine {
         answers: GeneratorAnswers,
         isSpanish: Boolean = false,
         catalog: List<ExerciseCatalogTemplate> = emptyList(),
+        variantSeed: Int = 0,
     ): RoutineTemplateProgram {
+        val pool = buildEffectivePool(catalog)
         val split = chooseSplit(answers.daysPerWeek.coerceIn(2, 6))
         val maxPerDay = maxExercisesFor(answers.sessionMinutes, answers.age)
         val effectiveFocus = answers.focusMuscles.distinct()
+        val usedAcrossProgram = mutableSetOf<String>()
 
-        val routines = split.map { day ->
+        val routines = split.mapIndexed { dayIndex, day ->
             val used = mutableSetOf<String>()
             val chosen = mutableListOf<ExerciseTemplateSpec>()
             val trainedMuscles = day.slots.map { it.muscle }.toSet()
@@ -551,10 +656,20 @@ object RoutineGeneratorEngine {
                 }
             }
 
-            for (slot in orderedSlots) {
-                if (chosen.size >= maxPerDay) break
-                val picked = pickForSlot(slot, answers, used) ?: continue
+            orderedSlots.forEachIndexed { slotIndex, slot ->
+                if (chosen.size >= maxPerDay) return@forEachIndexed
+                val picked = pickForSlot(
+                    pool = pool,
+                    slot = slot,
+                    answers = answers,
+                    used = used,
+                    usedAcrossProgram = usedAcrossProgram,
+                    variantSeed = variantSeed,
+                    dayIndex = dayIndex,
+                    slotIndex = slotIndex,
+                ) ?: return@forEachIndexed
                 used += picked.name
+                usedAcrossProgram += picked.name
                 chosen += toSpec(picked, slot.role, answers.goal, isSpanish, catalog)
             }
             RoutineTemplateDaySpec(
@@ -602,13 +717,76 @@ object RoutineGeneratorEngine {
         )
     }
 
+    fun alternativesFor(
+        current: ExerciseTemplateSpec,
+        answers: GeneratorAnswers,
+        excludeNormalizedNames: Set<String>,
+        isSpanish: Boolean,
+        catalog: List<ExerciseCatalogTemplate>,
+        limit: Int = 20,
+    ): List<ExerciseTemplateSpec> {
+        val pool = buildEffectivePool(catalog)
+        val targetMuscle = current.muscleGroups.firstOrNull() ?: MuscleGroup.FULL_BODY
+        val excludeHighImpact = answers.age != null && answers.age >= 60
+
+        val baseMatches = pool.filter { ex ->
+            val equivs = ExerciseNameLocalizer.equivalentNormalizedNames(ex.name, catalog)
+            equivs.none { it in excludeNormalizedNames } &&
+                ex.muscleGroups.any { it.matchesFilter(targetMuscle) || targetMuscle.matchesFilter(it) } &&
+                ex.avoidZones.none { it in answers.avoidZones } &&
+                !(excludeHighImpact && ex.highImpact)
+        }
+
+        val equipFiltered = baseMatches.filter { ex ->
+            answers.location in ex.locations &&
+                ex.equipment.all { it == Equipment.BODYWEIGHT || it in answers.equipment }
+        }.ifEmpty {
+            baseMatches.filter { ex ->
+                ex.equipment.all { it == Equipment.BODYWEIGHT || it in answers.equipment }
+            }.ifEmpty { baseMatches }
+        }
+
+        val scored = equipFiltered.sortedWith(
+            compareByDescending<BuilderExercise> { ex ->
+                var s = 0
+                if (ex.primaryMuscle.matchesFilter(targetMuscle)) s += 4
+                if (ex.styles.any { it in answers.styles }) s += 2
+                if (ex.kind == current.kind) s += 1
+                s
+            }.thenBy { ExerciseNameLocalizer.localizeName(it.name, isSpanish, catalog).lowercase() },
+        )
+
+        return scored.take(limit).map { ex ->
+            val isTime = ex.kind.requiresTime && !ex.kind.requiresReps
+            ExerciseTemplateSpec(
+                name = ExerciseNameLocalizer.localizeName(ex.name, isSpanish, catalog),
+                kind = ex.kind,
+                muscleGroups = ex.muscleGroups,
+                equipment = ex.equipment,
+                unilateral = ex.unilateral,
+                perSide = ex.perSide,
+                targetSets = current.targetSets,
+                targetReps = if (isTime) null else (current.targetReps ?: 10),
+                targetTimeSeconds = if (isTime) (current.targetTimeSeconds ?: 45) else null,
+                restSeconds = current.restSeconds,
+                targetRir = if (isTime) null else current.targetRir,
+                notes = current.notes,
+            )
+        }
+    }
+
     private fun pickForSlot(
+        pool: List<BuilderExercise>,
         slot: SlotSpec,
         answers: GeneratorAnswers,
         used: Set<String>,
+        usedAcrossProgram: Set<String>,
+        variantSeed: Int,
+        dayIndex: Int,
+        slotIndex: Int,
     ): BuilderExercise? {
         val excludeHighImpact = answers.age != null && answers.age >= 60
-        fun filterCandidates(requireCompoundForCompoundSlot: Boolean): List<BuilderExercise> = CATALOG.filter { ex ->
+        fun filterCandidates(requireCompoundForCompoundSlot: Boolean): List<BuilderExercise> = pool.filter { ex ->
             ex.name !in used &&
                 answers.location in ex.locations &&
                 ex.avoidZones.none { it in answers.avoidZones } &&
@@ -628,14 +806,23 @@ object RoutineGeneratorEngine {
             if (ex.primaryMuscle.matchesFilter(slot.muscle)) s += 4
             if (slot.role == SlotRole.COMPOUND && ex.isCompound) s += 2
             if (ex.styles.any { it in answers.styles }) s += 2
+            if (ex.name in usedAcrossProgram) s -= 3
             if (ex.highImpact) {
                 s += if (answers.goal == BuilderGoal.FAT_LOSS) 1 else -4
             }
             return s
         }
 
-        fun pickBest(pool: List<BuilderExercise>): BuilderExercise? =
-            pool.maxByOrNull { score(it) }
+        fun pickBest(tierPool: List<BuilderExercise>): BuilderExercise? {
+            if (tierPool.isEmpty()) return null
+            if (variantSeed <= 0) {
+                return tierPool.maxByOrNull { score(it) }
+            }
+            val bestScore = tierPool.maxOf { score(it) }
+            val top = tierPool.filter { score(it) >= bestScore - 2 }
+            val idx = ((variantSeed - 1) + dayIndex * 3 + slotIndex) % top.size
+            return top[idx]
+        }
 
         val full = candidates.filter { ex ->
             ex.equipment.all { it == Equipment.BODYWEIGHT || it in answers.equipment } &&

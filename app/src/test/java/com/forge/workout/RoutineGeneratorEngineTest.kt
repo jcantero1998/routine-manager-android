@@ -2,6 +2,7 @@ package com.forge.workout
 
 import com.forge.workout.domain.model.Equipment
 import com.forge.workout.domain.model.Exercise
+import com.forge.workout.domain.model.ExerciseCatalogTemplate
 import com.forge.workout.domain.model.ExerciseKind
 import com.forge.workout.domain.model.MuscleGroup
 import com.forge.workout.domain.model.WeightCountMode
@@ -13,11 +14,14 @@ import com.forge.workout.domain.templates.RoutineGeneratorEngine
 import com.forge.workout.domain.templates.RoutineTemplates
 import com.forge.workout.domain.templates.TemplateLevel
 import com.forge.workout.domain.templates.TrainingLocation
+import com.forge.workout.domain.util.UnitConverter
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class RoutineGeneratorEngineTest {
 
@@ -216,5 +220,73 @@ class RoutineGeneratorEngineTest {
         assertEquals(savedNames.size, savedNames.distinct().size)
         val savedGoblet = exRepo.getAll().firstOrNull { it.name.contains("Goblet Squat") }
         if (savedGoblet != null) assertEquals(WeightCountMode.TOTAL, savedGoblet.weightCountMode)
+    }
+
+    @Test
+    fun `catalog-backed generator supports Smith Machine, variant rotation, cross-day variety, and alternatives`() {
+        val candidates = listOf(
+            File("src/main/assets/exercise_catalog.json"),
+            File("app/src/main/assets/exercise_catalog.json"),
+        )
+        val file = candidates.firstOrNull { it.exists() }
+            ?: error("Could not locate exercise_catalog.json")
+        val catalog = Json { ignoreUnknownKeys = true }.decodeFromString<List<ExerciseCatalogTemplate>>(file.readText())
+
+        // 1. Smith Machine support from catalog
+        val smithAnswers = GeneratorAnswers(
+            location = TrainingLocation.GYM,
+            equipment = setOf(Equipment.SMITH_MACHINE),
+            styles = setOf(ExerciseStyle.MACHINES),
+            daysPerWeek = 4,
+            goal = BuilderGoal.HYPERTROPHY,
+            sessionMinutes = 60,
+        )
+        val smithPlan = RoutineGeneratorEngine.generate(
+            answers = smithAnswers,
+            isSpanish = true,
+            catalog = catalog,
+        )
+        val smithExercises = smithPlan.routines.flatMap { it.exercises }
+        assertTrue(smithExercises.any { Equipment.SMITH_MACHINE in it.equipment })
+
+        // 2. Variant rotation produces a distinct selection
+        val basePlan = RoutineGeneratorEngine.generate(
+            answers = GeneratorAnswers(daysPerWeek = 4, goal = BuilderGoal.HYPERTROPHY, sessionMinutes = 60),
+            isSpanish = true,
+            catalog = catalog,
+            variantSeed = 0,
+        )
+        val rotatedPlan = RoutineGeneratorEngine.generate(
+            answers = GeneratorAnswers(daysPerWeek = 4, goal = BuilderGoal.HYPERTROPHY, sessionMinutes = 60),
+            isSpanish = true,
+            catalog = catalog,
+            variantSeed = 2,
+        )
+        val baseNames = basePlan.routines.flatMap { it.exercises }.map { it.name }
+        val rotatedNames = rotatedPlan.routines.flatMap { it.exercises }.map { it.name }
+        assertFalse(baseNames == rotatedNames)
+
+        // 3. Cross-day variety in 6-day PPL: Push and Pull/Legs keep good distinct exercise count
+        val ppl6 = RoutineGeneratorEngine.generate(
+            answers = GeneratorAnswers(daysPerWeek = 6, goal = BuilderGoal.HYPERTROPHY, sessionMinutes = 60),
+            isSpanish = true,
+            catalog = catalog,
+        )
+        val allNames = ppl6.routines.flatMap { it.exercises }.map { it.name }
+        assertTrue("Expected diverse exercises across 3 PPL splits", allNames.distinct().size >= 14)
+
+        // 4. AlternativesFor returns matching muscle alternatives excluding current day names
+        val firstDay = basePlan.routines.first()
+        val targetSpec = firstDay.exercises.first()
+        val excludeNorms = firstDay.exercises.map { UnitConverter.normalizeSearch(it.name) }.toSet()
+        val alts = RoutineGeneratorEngine.alternativesFor(
+            current = targetSpec,
+            answers = GeneratorAnswers(daysPerWeek = 4, goal = BuilderGoal.HYPERTROPHY),
+            excludeNormalizedNames = excludeNorms,
+            isSpanish = true,
+            catalog = catalog,
+        )
+        assertTrue(alts.isNotEmpty())
+        assertTrue(alts.none { UnitConverter.normalizeSearch(it.name) in excludeNorms })
     }
 }

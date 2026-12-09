@@ -147,9 +147,23 @@ object UnitConverter {
         return date.atStartOfDay(zoneId).toInstant().toEpochMilli()
     }
 
+    private val DIACRITICS_REGEX = Regex("\\p{InCombiningDiacriticalMarks}+")
+
     fun normalizeSearch(input: String): String {
-        val decomposed = Normalizer.normalize(input.trim(), Normalizer.Form.NFD)
-        return decomposed.replace(Regex("\\p{InCombiningDiacriticalMarks}+"), "")
+        val trimmed = input.trim()
+        if (trimmed.isEmpty()) return ""
+        var isAscii = true
+        for (i in 0 until trimmed.length) {
+            if (trimmed[i].code >= 128) {
+                isAscii = false
+                break
+            }
+        }
+        if (isAscii) {
+            return trimmed.lowercase(Locale.ROOT)
+        }
+        val decomposed = Normalizer.normalize(trimmed, Normalizer.Form.NFD)
+        return decomposed.replace(DIACRITICS_REGEX, "")
             .lowercase(Locale.ROOT)
     }
 

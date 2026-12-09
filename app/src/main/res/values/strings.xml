@@ -689,6 +689,11 @@
     <string name="gen_create_meso_sub" formatted="false">Schedules generated days with +2.5%/wk progression</string>
     <string name="gen_meso_block_name">%1$s Block</string>
     <string name="gen_preview_summary">%1$d routines · %2$d new exercises · reuses %3$d</string>
+    <string name="gen_try_variant">Try variant</string>
+    <string name="gen_tap_to_swap_hint">Tap any exercise to swap it with another option.</string>
+    <string name="gen_swap_sheet_title">Swap Exercise</string>
+    <string name="gen_swap_sheet_recommended">Recommended alternatives</string>
+    <string name="gen_swap_sheet_all">Search results</string>
 
     <!-- Mesocycles -->
     <string name="meso_list_title">Training Blocks</string>
@@ -1652,6 +1657,14 @@
     <string name="onboarding_welcome_title">Welcome to Routine Manager</string>
     <string name="onboarding_welcome_desc">Set up your starter exercises and first routine in seconds, or pick a ready-made program.</string>
     <string name="onboarding_start_wizard">Create manually (guided)</string>
+    <string name="onboarding_smart_wizard_cta">Smart Routine Wizard (2–6 days)</string>
+    <string name="onboarding_presets_label">Quick presets</string>
+    <string name="onboarding_preset_full_body">Full Body</string>
+    <string name="onboarding_preset_upper">Upper Body</string>
+    <string name="onboarding_preset_lower">Lower &amp; Glutes</string>
+    <string name="onboarding_preset_home_db">Home Dumbbells</string>
+    <string name="onboarding_selected_count">Selected (%1$d)</string>
+    <string name="onboarding_filter_recommended">Recommended</string>
     <string name="onboarding_sign_in_cta">Sign in &amp; restore from cloud</string>
     <string name="onboarding_help_cta">Learn more · User Guide</string>
     <string name="onboarding_step1_title">Pick your main exercises</string>
