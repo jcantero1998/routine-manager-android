@@ -964,6 +964,15 @@ fun SettingsScreen(
                 checked = settings.vibrationEnabled,
                 onCheckedChange = { v -> vm.update { it.copy(vibrationEnabled = v) } },
             )
+            if (settings.vibrationEnabled) {
+                ForgeHairline()
+                SettingsToggleRow(
+                    title = stringResource(R.string.settings_bg_vibration_title),
+                    subtitle = stringResource(R.string.settings_bg_vibration_sub),
+                    checked = settings.vibrateInBackground,
+                    onCheckedChange = { v -> vm.update { it.copy(vibrateInBackground = v) } },
+                )
+            }
             ForgeHairline()
             SettingsToggleRow(
                 title = stringResource(R.string.settings_rest_notif_lockscreen_title),

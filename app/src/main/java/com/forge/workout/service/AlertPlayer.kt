@@ -21,6 +21,8 @@ import kotlinx.coroutines.sync.withLock
 
 class AlertPlayer(
     private val context: Context,
+    private val isAppInForeground: () -> Boolean = { true },
+    private val allowBackgroundVibration: () -> Boolean = { false },
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val playMutex = Mutex()
@@ -178,6 +180,9 @@ class AlertPlayer(
     }
 
     private fun vibrate(pattern: LongArray) {
+        if (!shouldVibrate(vibrationEnabled = true, isAppInForeground = isAppInForeground(), allowBackgroundVibration = allowBackgroundVibration())) {
+            return
+        }
         runCatching {
             val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 val vm = context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
@@ -197,5 +202,13 @@ class AlertPlayer(
                 vibrator.vibrate(pattern, -1)
             }
         }
+    }
+
+    companion object {
+        fun shouldVibrate(
+            vibrationEnabled: Boolean,
+            isAppInForeground: Boolean,
+            allowBackgroundVibration: Boolean,
+        ): Boolean = vibrationEnabled && (isAppInForeground || allowBackgroundVibration)
     }
 }

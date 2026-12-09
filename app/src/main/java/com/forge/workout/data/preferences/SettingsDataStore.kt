@@ -86,6 +86,7 @@ class DataStoreSettingsRepository(
         val KEEP_SCREEN_ON = booleanPreferencesKey("keep_screen_on")
         val SOUND_ENABLED = booleanPreferencesKey("sound_enabled")
         val VIBRATION_ENABLED = booleanPreferencesKey("vibration_enabled")
+        val VIBRATE_IN_BACKGROUND = booleanPreferencesKey("vibrate_in_background")
         val NOTIFICATIONS_ENABLED = booleanPreferencesKey("notifications_enabled")
         val SHOW_REST_COUNTDOWN_NOTIFICATION = booleanPreferencesKey("show_rest_countdown_notification")
         val WARMUP_SCREEN_ENABLED = booleanPreferencesKey("warmup_screen_enabled")
@@ -265,6 +266,7 @@ class DataStoreSettingsRepository(
             keepScreenOn = prefs[Keys.KEEP_SCREEN_ON] ?: defaults.keepScreenOn,
             soundEnabled = prefs[Keys.SOUND_ENABLED] ?: defaults.soundEnabled,
             vibrationEnabled = prefs[Keys.VIBRATION_ENABLED] ?: defaults.vibrationEnabled,
+            vibrateInBackground = prefs[Keys.VIBRATE_IN_BACKGROUND] ?: defaults.vibrateInBackground,
             notificationsEnabled = prefs[Keys.NOTIFICATIONS_ENABLED] ?: defaults.notificationsEnabled,
             showRestCountdownNotification = prefs[Keys.SHOW_REST_COUNTDOWN_NOTIFICATION] ?: defaults.showRestCountdownNotification,
             warmupScreenEnabled = prefs[Keys.WARMUP_SCREEN_ENABLED] ?: defaults.warmupScreenEnabled,
@@ -313,6 +315,7 @@ class DataStoreSettingsRepository(
         prefs[Keys.KEEP_SCREEN_ON] = s.keepScreenOn
         prefs[Keys.SOUND_ENABLED] = s.soundEnabled
         prefs[Keys.VIBRATION_ENABLED] = s.vibrationEnabled
+        prefs[Keys.VIBRATE_IN_BACKGROUND] = s.vibrateInBackground
         prefs[Keys.NOTIFICATIONS_ENABLED] = s.notificationsEnabled
         prefs[Keys.SHOW_REST_COUNTDOWN_NOTIFICATION] = s.showRestCountdownNotification
         prefs[Keys.WARMUP_SCREEN_ENABLED] = s.warmupScreenEnabled

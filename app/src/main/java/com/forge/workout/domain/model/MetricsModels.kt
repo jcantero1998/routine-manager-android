@@ -106,6 +106,7 @@ data class AppSettings(
     val keepScreenOn: Boolean = true,
     val soundEnabled: Boolean = true,
     val vibrationEnabled: Boolean = true,
+    val vibrateInBackground: Boolean = false,
     val notificationsEnabled: Boolean = true,
     val showRestCountdownNotification: Boolean = false,
     val warmupScreenEnabled: Boolean = true,

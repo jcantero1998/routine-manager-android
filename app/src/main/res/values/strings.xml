@@ -2074,4 +2074,6 @@
     <string name="metric_rounds">Rounds</string>
     <string name="common_rounds_int">%1$d rounds</string>
     <string name="notif_modality_paused">Paused · %1$s remaining</string>
+    <string name="settings_bg_vibration_title">Vibrate in background</string>
+    <string name="settings_bg_vibration_sub">Allow timer alerts to vibrate while the app is minimized or the screen is locked. Notifications always remain visible.</string>
 </resources>

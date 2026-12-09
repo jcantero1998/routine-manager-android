@@ -2074,4 +2074,6 @@
     <string name="metric_rounds">Rondas</string>
     <string name="common_rounds_int">%1$d rondas</string>
     <string name="notif_modality_paused">En pausa · %1$s restantes</string>
+    <string name="settings_bg_vibration_title">Vibrar en segundo plano</string>
+    <string name="settings_bg_vibration_sub">Permite que las alertas de temporizador vibren con la app minimizada o la pantalla bloqueada. Las notificaciones se siguen mostrando siempre.</string>
 </resources>

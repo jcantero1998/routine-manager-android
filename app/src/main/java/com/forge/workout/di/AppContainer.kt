@@ -92,6 +92,13 @@ class AppContainer(context: Context) {
     var currentLanguage: AppLanguage = AppLanguage.SYSTEM
         private set
 
+    @Volatile
+    var isAppInForeground: Boolean = false
+
+    @Volatile
+    var allowBackgroundVibration: Boolean = false
+        private set
+
     fun localizedContext(language: AppLanguage = currentLanguage): Context =
         ForgeLocale.localizedContext(appContext, language)
 
@@ -101,7 +108,10 @@ class AppContainer(context: Context) {
     val settingsRepository: SettingsRepository by lazy {
         DataStoreSettingsRepository(appContext).also { repo ->
             repo.settingsFlow
-                .onEach { currentLanguage = it.language }
+                .onEach {
+                    currentLanguage = it.language
+                    allowBackgroundVibration = it.vibrateInBackground
+                }
                 .launchIn(appScope)
         }
     }
@@ -321,7 +331,13 @@ class AppContainer(context: Context) {
         )
     }
 
-    val alertPlayer: AlertPlayer by lazy { AlertPlayer(appContext) }
+    val alertPlayer: AlertPlayer by lazy {
+        AlertPlayer(
+            context = appContext,
+            isAppInForeground = { isAppInForeground },
+            allowBackgroundVibration = { allowBackgroundVibration },
+        )
+    }
     val voiceCuePlayer: VoiceCuePlayer by lazy { VoiceCuePlayer(appContext) }
 
     val standaloneTimersController: StandaloneTimersController by lazy {

@@ -119,4 +119,17 @@ class RestTimerTest {
         controller.refreshServiceState(nowEpochMs = 25_000L)
         assertEquals(startsBeforeRefresh + 1, bridge.starts)
     }
+
+    @Test
+    fun `background vibration defaults to off and only vibrates in background when opted in`() {
+        assertFalse(com.forge.workout.domain.model.AppSettings().vibrateInBackground)
+
+        // Foreground: vibrates whenever vibrationEnabled is true
+        assertTrue(com.forge.workout.service.AlertPlayer.shouldVibrate(vibrationEnabled = true, isAppInForeground = true, allowBackgroundVibration = false))
+        assertFalse(com.forge.workout.service.AlertPlayer.shouldVibrate(vibrationEnabled = false, isAppInForeground = true, allowBackgroundVibration = true))
+
+        // Background: suppressed by default, allowed when user opts in
+        assertFalse(com.forge.workout.service.AlertPlayer.shouldVibrate(vibrationEnabled = true, isAppInForeground = false, allowBackgroundVibration = false))
+        assertTrue(com.forge.workout.service.AlertPlayer.shouldVibrate(vibrationEnabled = true, isAppInForeground = false, allowBackgroundVibration = true))
+    }
 }
