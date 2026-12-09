@@ -71,13 +71,16 @@ import com.forge.workout.domain.timer.StandaloneTimersController
 import com.forge.workout.domain.util.ExerciseNameLocalizer
 import com.forge.workout.domain.util.StarterCatalog
 import com.forge.workout.domain.util.UnitConverter
+import com.forge.workout.domain.workout.ActiveWorkoutFocusStore
 import com.forge.workout.domain.workout.AutoWorkoutRunner
 import com.forge.workout.domain.workout.RestTimerController
 import com.forge.workout.domain.workout.WorkoutEngine
 import com.forge.workout.domain.workout.WorkoutModalityRunnerController
+import com.forge.workout.service.ActiveWorkoutNotificationCoordinator
 import com.forge.workout.service.AlertPlayer
 import com.forge.workout.service.AndroidModalityNotificationBridge
 import com.forge.workout.service.AndroidRestServiceBridge
+import com.forge.workout.service.RestTimerForegroundService
 import com.forge.workout.service.VoiceCuePlayer
 import com.forge.workout.ui.i18n.ForgeLocale
 import java.util.concurrent.TimeUnit
@@ -373,6 +376,10 @@ class AppContainer(context: Context) {
         )
     }
 
+    val activeWorkoutFocusStore: ActiveWorkoutFocusStore by lazy {
+        ActiveWorkoutFocusStore()
+    }
+
     val restTimerController: RestTimerController by lazy {
         RestTimerController(
             settingsRepo = settingsRepository,
@@ -380,8 +387,27 @@ class AppContainer(context: Context) {
                 context = appContext,
                 settingsRepo = settingsRepository,
                 alertPlayer = alertPlayer,
+                hasActiveWorkoutNotification = {
+                    val settings = settingsRepository.getSettings()
+                    settings.showActiveWorkoutNotification &&
+                        RestTimerForegroundService.hasNotificationPermission(appContext) &&
+                        workoutRepository.getActiveSession() != null
+                },
+                isAppInForeground = { isAppInForeground },
                 scope = appScope,
             ),
+        )
+    }
+
+    val activeWorkoutNotificationCoordinator: ActiveWorkoutNotificationCoordinator by lazy {
+        ActiveWorkoutNotificationCoordinator(
+            context = appContext,
+            workoutRepository = workoutRepository,
+            restTimerController = restTimerController,
+            settingsRepository = settingsRepository,
+            focusStore = activeWorkoutFocusStore,
+            isAppInForeground = { isAppInForeground },
+            scope = appScope,
         )
     }
 

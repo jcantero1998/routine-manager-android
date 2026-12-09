@@ -2,8 +2,8 @@
 <resources>
     <!-- App & Notification Channels -->
     <string name="app_name">Routine Manager</string>
-    <string name="rest_channel_ongoing_name">Active Rest Timer</string>
-    <string name="rest_channel_ongoing_desc">Displays a live countdown while resting between sets.</string>
+    <string name="rest_channel_ongoing_name">Active Workout &amp; Rest Timer</string>
+    <string name="rest_channel_ongoing_desc">Interactive lock-screen workout controls and live rest countdown.</string>
     <string name="rest_channel_alert_name">Rest Complete Alerts</string>
     <string name="rest_channel_alert_desc">Notifies when your rest countdown reaches zero.</string>
 
@@ -20,6 +20,52 @@
     <string name="notif_rest_complete_title">Rest Complete</string>
     <string name="notif_rest_complete_exercise">Ready for %1$s</string>
     <string name="notif_rest_complete_default">Time to start your next set</string>
+
+    <!-- Interactive Lock-Screen Workout Notification -->
+    <string name="notif_workout_ex_counter">Ex. %1$d/%2$d</string>
+    <string name="notif_workout_set_counter">Set %1$d/%2$d</string>
+    <string name="notif_workout_weight_per_side">%1$s/side</string>
+    <string name="notif_workout_weight_total">%1$s total</string>
+    <string name="notif_workout_plus_bar">+ %1$s bar</string>
+    <string name="notif_workout_bodyweight">Bodyweight</string>
+    <string name="notif_workout_assisted_weight">-%1$s assist</string>
+    <string name="notif_workout_reps">%1$s reps</string>
+    <string name="notif_workout_unilateral">Unilateral</string>
+    <string name="notif_workout_first_side">1st side</string>
+    <string name="notif_workout_second_side">2nd side</string>
+    <string name="notif_workout_set_warmup">Warm-up</string>
+    <string name="notif_workout_set_dropset">Dropset</string>
+    <string name="notif_workout_set_failure">Failure</string>
+    <string name="notif_workout_next_ex_hint">Next: %1$s</string>
+    <string name="notif_workout_rest_next_ex_title">Rest · Next exercise</string>
+    <string name="notif_workout_rest_paused">Rest paused · %1$s</string>
+    <string name="notif_workout_upcoming_prefix">Next: %1$s</string>
+    <string name="notif_workout_all_done_title">Workout complete!</string>
+    <string name="notif_workout_all_done_named_title">%1$s · Complete</string>
+    <string name="notif_workout_all_done_body">%1$d/%2$d sets done · Open app to finish</string>
+    <string name="notif_workout_default_name">Active Workout</string>
+    <string name="notif_workout_empty_body">Add an exercise in the app to start</string>
+    <string name="notif_workout_ex_done">Exercise complete (%1$d/%2$d)</string>
+    <string name="notif_workout_action_first_side">✓ 1st side</string>
+    <string name="notif_workout_action_second_side">✓ 2nd side</string>
+    <string name="notif_workout_action_complete_set">✓ Set %1$d</string>
+    <string name="notif_workout_action_prev">◀ Prev</string>
+    <string name="notif_workout_action_next">Next ▶</string>
+    <string name="notif_workout_action_open_finish">Open to finish</string>
+    <string name="notif_workout_action_open_short">Open</string>
+    <string name="notif_workout_metric_per_side">PER SIDE</string>
+    <string name="notif_workout_metric_per_side_bar">PER SIDE + BAR</string>
+    <string name="notif_workout_metric_total">TOTAL</string>
+    <string name="notif_workout_metric_total_bar">TOTAL + BAR</string>
+    <string name="notif_workout_metric_assisted">ASSISTED</string>
+    <string name="notif_workout_metric_added_weight">ADDED</string>
+    <string name="notif_workout_metric_load">LOAD</string>
+    <string name="notif_workout_metric_reps">REPS</string>
+    <string name="notif_workout_metric_time">TIME</string>
+    <string name="notif_workout_metric_distance">DIST.</string>
+    <string name="notif_workout_metric_set">SET</string>
+    <string name="notif_workout_rest_sub_same_ex">Rest · Up next</string>
+    <string name="notif_workout_rest_sub_next_ex">Rest · Next exercise</string>
 
     <!-- Common Actions & Labels -->
     <string name="common_back">Back</string>
@@ -389,6 +435,8 @@
     <string name="settings_vibration_sub">Vibrate on set completion and rest alerts</string>
     <string name="settings_bg_notif_title">Rest Complete Alert Notification</string>
     <string name="settings_bg_notif_sub">Notify when rest finishes while the app is in the background</string>
+    <string name="settings_active_workout_notif_title">Interactive Lock-Screen Workout</string>
+    <string name="settings_active_workout_notif_sub">View weight/reps, complete sets, advance exercises, and track rest without unlocking</string>
     <string name="settings_rest_notif_lockscreen_title">Rest Countdown on Lock Screen</string>
     <string name="settings_rest_notif_lockscreen_sub">Show live remaining rest timer in notifications and on the lock screen</string>
     <string name="settings_notif_permission_denied">Notification permission is disabled in system settings</string>

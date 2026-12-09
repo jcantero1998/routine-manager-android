@@ -50,9 +50,24 @@ class RestTimerAlarmReceiver : BroadcastReceiver() {
                         )
                     }
                 }
-                RestTimerForegroundService.cancelOngoingNotification(context)
-                runCatching {
-                    context.stopService(Intent(context, RestTimerForegroundService::class.java))
+                val keepWorkoutNotif = app.container.workoutRepository.getActiveSession() != null &&
+                    settings.showActiveWorkoutNotification &&
+                    RestTimerForegroundService.hasNotificationPermission(context)
+                if (keepWorkoutNotif) {
+                    if (RestTimerForegroundService.isRunning) {
+                        runCatching {
+                            context.startService(
+                                Intent(context, RestTimerForegroundService::class.java).apply {
+                                    action = RestTimerForegroundService.ACTION_SYNC_WORKOUT
+                                },
+                            )
+                        }
+                    }
+                } else {
+                    RestTimerForegroundService.cancelOngoingNotification(context)
+                    runCatching {
+                        context.stopService(Intent(context, RestTimerForegroundService::class.java))
+                    }
                 }
             } finally {
                 pendingResult.finish()

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="notif_ink_primary">#F5F4F0</color>
+    <color name="notif_ink_secondary">#A6A39C</color>
+    <color name="notif_tile_bg">#242424</color>
+    <color name="notif_tile_stroke">#333333</color>
+    <color name="notif_btn_secondary_bg">#2C2C2C</color>
+    <color name="notif_btn_secondary_stroke">#3E3E3E</color>
+    <color name="notif_badge_bg">#2E2E2E</color>
+    <color name="notif_progress_track">#333333</color>
+    <color name="notif_progress_fill">#F5F4F0</color>
+
+    <color name="notif_accent_cobalt">#2563EB</color>
+    <color name="notif_accent_vibrant">#EA580C</color>
+    <color name="notif_accent_cyan">#0891B2</color>
+    <color name="notif_accent_violet">#9333EA</color>
+    <color name="notif_accent_rose">#E11D48</color>
+    <color name="notif_accent_success">#059669</color>
+
+    <color name="notif_chrono_bg_cobalt">#162338</color>
+    <color name="notif_chrono_fg_cobalt">#93C5FD</color>
+    <color name="notif_chrono_bg_vibrant">#351D0E</color>
+    <color name="notif_chrono_fg_vibrant">#FDBA74</color>
+    <color name="notif_chrono_bg_cyan">#0D2B33</color>
+    <color name="notif_chrono_fg_cyan">#67E8F9</color>
+    <color name="notif_chrono_bg_violet">#2C1642</color>
+    <color name="notif_chrono_fg_violet">#D8B4FE</color>
+    <color name="notif_chrono_bg_rose">#3A121D</color>
+    <color name="notif_chrono_fg_rose">#FDA4AF</color>
+</resources>

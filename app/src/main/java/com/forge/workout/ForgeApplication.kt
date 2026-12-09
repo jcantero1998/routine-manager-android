@@ -18,7 +18,11 @@ class ForgeApplication : Application() {
         registerActivityLifecycleCallbacks(
             object : ActivityLifecycleCallbacks {
                 override fun onActivityStarted(activity: Activity) {
+                    val wasInForeground = container.isAppInForeground
                     container.isAppInForeground = startedActivities.incrementAndGet() > 0
+                    if (!wasInForeground && container.isAppInForeground) {
+                        container.activeWorkoutNotificationCoordinator.onAppEnteredForeground()
+                    }
                 }
 
                 override fun onActivityStopped(activity: Activity) {
@@ -36,6 +40,7 @@ class ForgeApplication : Application() {
                 override fun onActivityDestroyed(activity: Activity) = Unit
             },
         )
+        container.activeWorkoutNotificationCoordinator.start()
         container.syncBootstrap.start()
         container.maintenanceScheduler.scheduleOnBoot()
     }

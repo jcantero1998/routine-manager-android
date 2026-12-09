@@ -93,6 +93,7 @@ class DataStoreSettingsRepository(
         val VIBRATE_IN_BACKGROUND = booleanPreferencesKey("vibrate_in_background")
         val NOTIFICATIONS_ENABLED = booleanPreferencesKey("notifications_enabled")
         val SHOW_REST_COUNTDOWN_NOTIFICATION = booleanPreferencesKey("show_rest_countdown_notification")
+        val SHOW_ACTIVE_WORKOUT_NOTIFICATION = booleanPreferencesKey("show_active_workout_notification")
         val WARMUP_SCREEN_ENABLED = booleanPreferencesKey("warmup_screen_enabled")
         val COOLDOWN_SCREEN_ENABLED = booleanPreferencesKey("cooldown_screen_enabled")
         val UNILATERAL_HALF_SETS = booleanPreferencesKey("unilateral_half_sets")
@@ -288,6 +289,7 @@ class DataStoreSettingsRepository(
             vibrateInBackground = prefs[Keys.VIBRATE_IN_BACKGROUND] ?: defaults.vibrateInBackground,
             notificationsEnabled = prefs[Keys.NOTIFICATIONS_ENABLED] ?: defaults.notificationsEnabled,
             showRestCountdownNotification = prefs[Keys.SHOW_REST_COUNTDOWN_NOTIFICATION] ?: defaults.showRestCountdownNotification,
+            showActiveWorkoutNotification = prefs[Keys.SHOW_ACTIVE_WORKOUT_NOTIFICATION] ?: defaults.showActiveWorkoutNotification,
             warmupScreenEnabled = prefs[Keys.WARMUP_SCREEN_ENABLED] ?: defaults.warmupScreenEnabled,
             cooldownScreenEnabled = prefs[Keys.COOLDOWN_SCREEN_ENABLED] ?: defaults.cooldownScreenEnabled,
             unilateralHalfSets = prefs[Keys.UNILATERAL_HALF_SETS] ?: defaults.unilateralHalfSets,
@@ -337,6 +339,7 @@ class DataStoreSettingsRepository(
         prefs[Keys.VIBRATE_IN_BACKGROUND] = s.vibrateInBackground
         prefs[Keys.NOTIFICATIONS_ENABLED] = s.notificationsEnabled
         prefs[Keys.SHOW_REST_COUNTDOWN_NOTIFICATION] = s.showRestCountdownNotification
+        prefs[Keys.SHOW_ACTIVE_WORKOUT_NOTIFICATION] = s.showActiveWorkoutNotification
         prefs[Keys.WARMUP_SCREEN_ENABLED] = s.warmupScreenEnabled
         prefs[Keys.COOLDOWN_SCREEN_ENABLED] = s.cooldownScreenEnabled
         prefs[Keys.UNILATERAL_HALF_SETS] = s.unilateralHalfSets

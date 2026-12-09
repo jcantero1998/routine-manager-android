@@ -109,6 +109,7 @@ data class AppSettings(
     val vibrateInBackground: Boolean = false,
     val notificationsEnabled: Boolean = true,
     val showRestCountdownNotification: Boolean = false,
+    val showActiveWorkoutNotification: Boolean = true,
     val warmupScreenEnabled: Boolean = true,
     val cooldownScreenEnabled: Boolean = true,
     val unilateralHalfSets: Boolean = true,

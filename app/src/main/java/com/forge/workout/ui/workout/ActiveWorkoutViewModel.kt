@@ -19,6 +19,7 @@ import com.forge.workout.domain.model.WorkoutSessionWithDetails
 import com.forge.workout.domain.stats.StatsEngine
 import com.forge.workout.domain.util.SpeechScripts
 import com.forge.workout.domain.util.UnitConverter
+import com.forge.workout.domain.workout.LockScreenWorkoutNotificationFormatter
 import com.forge.workout.domain.workout.WorkoutModalityRunnerState
 import com.forge.workout.domain.workout.WorkoutTabataState
 import kotlinx.coroutines.Dispatchers
@@ -69,7 +70,6 @@ class ActiveWorkoutViewModel(
     private val container: AppContainer,
 ) : ViewModel() {
 
-    private val currentEntryIndexState = MutableStateFlow(0)
     private val restCollapsedState = MutableStateFlow(true)
     private val tickerMsState = MutableStateFlow(System.currentTimeMillis())
 
@@ -79,7 +79,6 @@ class ActiveWorkoutViewModel(
     private val _isFinishing = MutableStateFlow(false)
     val isFinishing: StateFlow<Boolean> = _isFinishing.asStateFlow()
     private val mutationMutex = Mutex()
-    private var initializedEntryForSessionId: String? = null
     private var lastRestStartedAt: Long = 0L
 
     init {
@@ -110,16 +109,16 @@ class ActiveWorkoutViewModel(
             container.modalityRunnerController.autoCompletedEvents.collect { event ->
                 val active = container.workoutRepository.getActiveSession() ?: return@collect
                 if (event.nextEntryIndex != null) {
-                    currentEntryIndexState.value = event.nextEntryIndex
+                    container.activeWorkoutFocusStore.setIndex(event.nextEntryIndex, active.entries.size)
                 } else if (event.entryAllDone) {
-                    val curIdx = currentEntryIndexState.value
+                    val curIdx = container.activeWorkoutFocusStore.focusedEntryIndex.value
                     val curEntryId = active.entries.getOrNull(curIdx)?.entry?.id
                     if (curEntryId == event.entryId) {
                         val nextPendingIdx = active.entries.indices.firstOrNull { idx ->
                             idx > curIdx && active.entries[idx].sets.any { s -> !s.isCompleted }
                         }
                         if (nextPendingIdx != null) {
-                            currentEntryIndexState.value = nextPendingIdx
+                            container.activeWorkoutFocusStore.setIndex(nextPendingIdx, active.entries.size)
                         }
                     }
                 }
@@ -136,7 +135,7 @@ class ActiveWorkoutViewModel(
     )
 
     private val localFlagsFlow = combine(
-        currentEntryIndexState,
+        container.activeWorkoutFocusStore.focusedEntryIndex,
         restCollapsedState,
         container.modalityRunnerController.tabataState,
         container.modalityRunnerController.modalityRunnerState,
@@ -170,13 +169,7 @@ class ActiveWorkoutViewModel(
         val repeatedSessionId = arr[7] as String?
         val flags = arr[8] as LocalUiFlags
 
-        if (active != null && initializedEntryForSessionId != active.session.id) {
-            initializedEntryForSessionId = active.session.id
-            val firstPending = active.entries.indexOfFirst { entry ->
-                entry.sets.any { !it.isCompleted }
-            }.takeIf { it >= 0 } ?: 0
-            currentEntryIndexState.value = firstPending
-        }
+        val syncedIndex = container.activeWorkoutFocusStore.syncForSession(active)
 
         if (rest.isActive && rest.startedAtEpochMs != lastRestStartedAt) {
             lastRestStartedAt = rest.startedAtEpochMs
@@ -186,7 +179,7 @@ class ActiveWorkoutViewModel(
         val clampedIndex = if (active == null || active.entries.isEmpty()) {
             0
         } else {
-            flags.entryIndex.coerceIn(0, active.entries.lastIndex)
+            syncedIndex.coerceIn(0, active.entries.lastIndex)
         }
         val isAutomatic = active?.session?.routineId?.let { rId ->
             routines.firstOrNull { it.routine.id == rId }?.routine?.automatic == true
@@ -222,7 +215,7 @@ class ActiveWorkoutViewModel(
     fun selectEntry(index: Int) {
         val count = uiState.value.sessionDetails?.entries?.size ?: return
         if (index in 0 until count) {
-            currentEntryIndexState.value = index
+            container.activeWorkoutFocusStore.setIndex(index, count)
         }
     }
 
@@ -286,8 +279,16 @@ class ActiveWorkoutViewModel(
 
                 if (!wasCompleted && outcome.updatedSet.isCompleted) {
                     val prevIdx = active.entries.indexOfFirst { it.entry.id == entryWithSets.entry.id }
+                    val curIdx = container.activeWorkoutFocusStore.focusedEntryIndex.value
+                    val nextIdx = LockScreenWorkoutNotificationFormatter.resolveNextEntryAfterSetCompletion(
+                        entries = active.entries,
+                        currentIndex = curIdx,
+                        completedEntryId = entryWithSets.entry.id,
+                        completedSetId = set.id,
+                        supersetNextEntryIndex = outcome.nextEntryIndex,
+                    )
+                    container.activeWorkoutFocusStore.setIndex(nextIdx, active.entries.size)
                     if (outcome.nextEntryIndex != null) {
-                        currentEntryIndexState.value = outcome.nextEntryIndex
                         if (entryWithSets.entry.isCircuitStation && settings.autoVoiceCues) {
                             val nextEntry = active.entries.getOrNull(outcome.nextEntryIndex)
                             val modCfg = entryWithSets.entry.resolvedModalityConfig()
@@ -309,17 +310,6 @@ class ActiveWorkoutViewModel(
                                         locale = speechLocale,
                                     )
                                 }
-                            }
-                        }
-                    } else {
-                        val curIdx = currentEntryIndexState.value
-                        val entryAllDone = entryWithSets.sets.all { it.id == set.id || it.isCompleted }
-                        if (entryAllDone) {
-                            val nextPendingIdx = active.entries.indices.firstOrNull { idx ->
-                                idx > curIdx && active.entries[idx].sets.any { s -> !s.isCompleted }
-                            }
-                            if (nextPendingIdx != null) {
-                                currentEntryIndexState.value = nextPendingIdx
                             }
                         }
                     }
@@ -490,7 +480,8 @@ class ActiveWorkoutViewModel(
                     lastIdx = container.workoutEngine.addExerciseToSession(sessionId, exId)
                 }
                 if (lastIdx != null) {
-                    currentEntryIndexState.value = lastIdx
+                    val newCount = container.workoutRepository.getActiveSession()?.entries?.size ?: (lastIdx + 1)
+                    container.activeWorkoutFocusStore.setIndex(lastIdx, newCount)
                 }
             }
         }
@@ -504,13 +495,14 @@ class ActiveWorkoutViewModel(
                 val removedIdx = active.entries.indexOfFirst { it.entry.id == entryId }
                 container.workoutEngine.removeEntry(active.session.id, entryId)
                 val newSize = (active.entries.size - 1).coerceAtLeast(0)
-                val cur = currentEntryIndexState.value
-                currentEntryIndexState.value = when {
+                val cur = container.activeWorkoutFocusStore.focusedEntryIndex.value
+                val nextIdx = when {
                     newSize == 0 -> 0
                     removedIdx in 0 until cur -> (cur - 1).coerceIn(0, newSize - 1)
                     cur >= newSize -> newSize - 1
                     else -> cur
                 }
+                container.activeWorkoutFocusStore.setIndex(nextIdx, newSize)
             }
         }
     }
@@ -523,13 +515,14 @@ class ActiveWorkoutViewModel(
                     return@withLock
                 }
                 container.workoutEngine.reorderEntries(active.session.id, fromIndex, toIndex)
-                val cur = currentEntryIndexState.value
-                currentEntryIndexState.value = when {
+                val cur = container.activeWorkoutFocusStore.focusedEntryIndex.value
+                val nextIdx = when {
                     cur == fromIndex -> toIndex
                     fromIndex < cur && toIndex >= cur -> cur - 1
                     fromIndex > cur && toIndex <= cur -> cur + 1
                     else -> cur
                 }
+                container.activeWorkoutFocusStore.setIndex(nextIdx, active.entries.size)
             }
         }
     }
@@ -544,7 +537,8 @@ class ActiveWorkoutViewModel(
                     replacementExerciseId = replacementId,
                 )
                 if (newFocusIndex != null) {
-                    currentEntryIndexState.value = newFocusIndex
+                    val count = container.workoutRepository.getActiveSession()?.entries?.size ?: (newFocusIndex + 1)
+                    container.activeWorkoutFocusStore.setIndex(newFocusIndex, count)
                 }
             }
         }

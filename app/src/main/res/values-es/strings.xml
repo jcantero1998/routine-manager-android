@@ -2,8 +2,8 @@
 <resources>
     <!-- App & Notification Channels -->
     <string name="app_name">Routine Manager</string>
-    <string name="rest_channel_ongoing_name">Temporizador de descanso activo</string>
-    <string name="rest_channel_ongoing_desc">Muestra la cuenta atrás en vivo mientras descansas entre series.</string>
+    <string name="rest_channel_ongoing_name">Entrenamiento activo y descanso</string>
+    <string name="rest_channel_ongoing_desc">Controles interactivos de la rutina en pantalla bloqueada y cuenta atrás del descanso.</string>
     <string name="rest_channel_alert_name">Avisos de fin de descanso</string>
     <string name="rest_channel_alert_desc">Avisa cuando tu cuenta atrás de descanso llega a cero.</string>
 
@@ -20,6 +20,52 @@
     <string name="notif_rest_complete_title">Descanso terminado</string>
     <string name="notif_rest_complete_exercise">Listo para %1$s</string>
     <string name="notif_rest_complete_default">Hora de empezar tu siguiente serie</string>
+
+    <!-- Notificación interactiva de entrenamiento en pantalla bloqueada -->
+    <string name="notif_workout_ex_counter">Ej. %1$d/%2$d</string>
+    <string name="notif_workout_set_counter">Serie %1$d/%2$d</string>
+    <string name="notif_workout_weight_per_side">%1$s/lado</string>
+    <string name="notif_workout_weight_total">%1$s total</string>
+    <string name="notif_workout_plus_bar">+ barra %1$s</string>
+    <string name="notif_workout_bodyweight">Peso corporal</string>
+    <string name="notif_workout_assisted_weight">-%1$s asist.</string>
+    <string name="notif_workout_reps">%1$s reps</string>
+    <string name="notif_workout_unilateral">Unilateral</string>
+    <string name="notif_workout_first_side">1er lado</string>
+    <string name="notif_workout_second_side">2º lado</string>
+    <string name="notif_workout_set_warmup">Calent.</string>
+    <string name="notif_workout_set_dropset">Dropset</string>
+    <string name="notif_workout_set_failure">Fallo</string>
+    <string name="notif_workout_next_ex_hint">Sig.: %1$s</string>
+    <string name="notif_workout_rest_next_ex_title">Descanso · Siguiente ejercicio</string>
+    <string name="notif_workout_rest_paused">Descanso en pausa · %1$s</string>
+    <string name="notif_workout_upcoming_prefix">Próxima: %1$s</string>
+    <string name="notif_workout_all_done_title">¡Rutina completada!</string>
+    <string name="notif_workout_all_done_named_title">%1$s · Completada</string>
+    <string name="notif_workout_all_done_body">%1$d/%2$d series completadas · Abre la app para finalizar</string>
+    <string name="notif_workout_default_name">Entrenamiento activo</string>
+    <string name="notif_workout_empty_body">Añade un ejercicio en la app para empezar</string>
+    <string name="notif_workout_ex_done">Ejercicio completado (%1$d/%2$d)</string>
+    <string name="notif_workout_action_first_side">✓ 1er lado</string>
+    <string name="notif_workout_action_second_side">✓ 2º lado</string>
+    <string name="notif_workout_action_complete_set">✓ Serie %1$d</string>
+    <string name="notif_workout_action_prev">◀ Ant.</string>
+    <string name="notif_workout_action_next">Sig. ▶</string>
+    <string name="notif_workout_action_open_finish">Abrir para finalizar</string>
+    <string name="notif_workout_action_open_short">Abrir</string>
+    <string name="notif_workout_metric_per_side">POR LADO</string>
+    <string name="notif_workout_metric_per_side_bar">POR LADO + BARRA</string>
+    <string name="notif_workout_metric_total">TOTAL</string>
+    <string name="notif_workout_metric_total_bar">TOTAL + BARRA</string>
+    <string name="notif_workout_metric_assisted">ASISTIDO</string>
+    <string name="notif_workout_metric_added_weight">LASTRE</string>
+    <string name="notif_workout_metric_load">CARGA</string>
+    <string name="notif_workout_metric_reps">REPS</string>
+    <string name="notif_workout_metric_time">TIEMPO</string>
+    <string name="notif_workout_metric_distance">DIST.</string>
+    <string name="notif_workout_metric_set">SERIE</string>
+    <string name="notif_workout_rest_sub_same_ex">Descanso · Próxima serie</string>
+    <string name="notif_workout_rest_sub_next_ex">Descanso · Siguiente ejercicio</string>
 
     <!-- Common Actions & Labels -->
     <string name="common_back">Atrás</string>
@@ -389,6 +435,8 @@
     <string name="settings_vibration_sub">Vibra al completar series y terminar descansos</string>
     <string name="settings_bg_notif_title">Aviso al terminar el descanso</string>
     <string name="settings_bg_notif_sub">Muestra una notificación cuando acaba el descanso en segundo plano</string>
+    <string name="settings_active_workout_notif_title">Rutina interactiva en pantalla bloqueada</string>
+    <string name="settings_active_workout_notif_sub">Consulta peso/reps, completa series, avanza ejercicios y controla el descanso sin desbloquear</string>
     <string name="settings_rest_notif_lockscreen_title">Cuenta atrás en barra y pantalla bloqueada</string>
     <string name="settings_rest_notif_lockscreen_sub">Muestra el descanso restante en tiempo real en notificaciones y bloqueo</string>
     <string name="settings_notif_permission_denied">El permiso de notificaciones está desactivado en el sistema</string>

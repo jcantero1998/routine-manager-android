@@ -192,16 +192,16 @@ fun SettingsScreen(
         contract = ActivityResultContracts.RequestPermission(),
     ) { granted ->
         if (granted) {
-            if (pendingNotifToggleTarget == "countdown") {
-                vm.setShowRestCountdownNotification(true)
-            } else {
-                vm.update { it.copy(notificationsEnabled = true) }
+            when (pendingNotifToggleTarget) {
+                "countdown" -> vm.setShowRestCountdownNotification(true)
+                "active_workout" -> vm.setShowActiveWorkoutNotification(true)
+                else -> vm.update { it.copy(notificationsEnabled = true) }
             }
         } else {
-            if (pendingNotifToggleTarget == "countdown") {
-                vm.setShowRestCountdownNotification(false)
-            } else {
-                vm.update { it.copy(notificationsEnabled = false) }
+            when (pendingNotifToggleTarget) {
+                "countdown" -> vm.setShowRestCountdownNotification(false)
+                "active_workout" -> vm.setShowActiveWorkoutNotification(false)
+                else -> vm.update { it.copy(notificationsEnabled = false) }
             }
             val deniedMsg = resources.getString(R.string.settings_notif_permission_denied)
             val openLabel = resources.getString(R.string.settings_notif_open_settings)
@@ -973,6 +973,28 @@ fun SettingsScreen(
                     onCheckedChange = { v -> vm.update { it.copy(vibrateInBackground = v) } },
                 )
             }
+            ForgeHairline()
+            SettingsToggleRow(
+                title = stringResource(R.string.settings_active_workout_notif_title),
+                subtitle = stringResource(R.string.settings_active_workout_notif_sub),
+                checked = settings.showActiveWorkoutNotification,
+                onCheckedChange = { enable ->
+                    if (enable && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        val granted = ContextCompat.checkSelfPermission(
+                            context,
+                            Manifest.permission.POST_NOTIFICATIONS,
+                        ) == PackageManager.PERMISSION_GRANTED
+                        if (granted) {
+                            vm.setShowActiveWorkoutNotification(true)
+                        } else {
+                            pendingNotifToggleTarget = "active_workout"
+                            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        }
+                    } else {
+                        vm.setShowActiveWorkoutNotification(enable)
+                    }
+                },
+            )
             ForgeHairline()
             SettingsToggleRow(
                 title = stringResource(R.string.settings_rest_notif_lockscreen_title),

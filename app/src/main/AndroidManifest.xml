@@ -84,7 +84,7 @@
             android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="workout_rest_timer" />
+                android:value="active_workout_and_rest_timer" />
         </service>
 
         <receiver

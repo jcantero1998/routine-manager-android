@@ -218,20 +218,28 @@ fun ActiveWorkoutScreen(
 
     val notifPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
-    ) { _ -> }
+    ) { granted ->
+        if (granted) {
+            container.activeWorkoutNotificationCoordinator.requestSync()
+        }
+    }
 
     LaunchedEffect(
+        state.sessionDetails?.session?.id,
         state.restState.isActive,
         state.workoutTabata.isRunning,
         state.modalityRunner.isRunning,
         state.settings.notificationsEnabled,
         state.settings.showRestCountdownNotification,
+        state.settings.showActiveWorkoutNotification,
     ) {
         val anyTimerActive = state.restState.isActive ||
             state.workoutTabata.isRunning ||
             state.modalityRunner.isRunning
-        if (anyTimerActive &&
-            (state.settings.notificationsEnabled || state.settings.showRestCountdownNotification) &&
+        val wantsSessionNotif = state.sessionDetails != null && state.settings.showActiveWorkoutNotification
+        val wantsTimerNotif = anyTimerActive &&
+            (state.settings.notificationsEnabled || state.settings.showRestCountdownNotification)
+        if ((wantsSessionNotif || wantsTimerNotif) &&
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             !requestedNotifPermission
         ) {

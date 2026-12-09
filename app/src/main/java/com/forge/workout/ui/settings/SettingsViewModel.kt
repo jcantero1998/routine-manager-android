@@ -120,6 +120,16 @@ class SettingsViewModel(
                 it.copy(showRestCountdownNotification = enabled)
             }
             container.restTimerController.refreshServiceState()
+            container.activeWorkoutNotificationCoordinator.requestSync()
+        }
+    }
+
+    fun setShowActiveWorkoutNotification(enabled: Boolean) {
+        viewModelScope.launch {
+            container.settingsRepository.updateSettings {
+                it.copy(showActiveWorkoutNotification = enabled)
+            }
+            container.activeWorkoutNotificationCoordinator.requestSync()
         }
     }
 
