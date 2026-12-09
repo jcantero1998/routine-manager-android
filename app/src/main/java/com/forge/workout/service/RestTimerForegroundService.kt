@@ -14,18 +14,23 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
-import android.util.Log
 import com.forge.workout.ForgeApplication
 import com.forge.workout.MainActivity
 import com.forge.workout.R
 import com.forge.workout.data.preferences.SettingsRepository
 import com.forge.workout.domain.model.ActiveRestTimerState
 import com.forge.workout.domain.model.AppLanguage
+import com.forge.workout.domain.model.AppSettings
+import com.forge.workout.domain.model.WorkoutSessionWithDetails
 import com.forge.workout.domain.util.UnitConverter
+import com.forge.workout.domain.workout.LockScreenNotificationStrings
+import com.forge.workout.domain.workout.LockScreenWorkoutAction
+import com.forge.workout.domain.workout.LockScreenWorkoutNotificationFormatter
 import com.forge.workout.domain.workout.RestServiceBridge
 import com.forge.workout.ui.i18n.ForgeLocale
 import kotlinx.coroutines.CoroutineScope
@@ -35,19 +40,25 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlin.math.ceil
 
 class RestTimerForegroundService : Service() {
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val actionMutex = Mutex()
     private var countdownJob: Job? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var lastState: ActiveRestTimerState? = null
+    private var watchedRestTargetEpochMs: Long? = null
+    private var lastPostedNotification: Notification? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
         super.onCreate()
+        isRunning = true
         val lang = (application as ForgeApplication).container.currentLanguage
         ensureChannels(this, lang)
     }
@@ -61,6 +72,7 @@ class RestTimerForegroundService : Service() {
 
         if (action == ACTION_STOP) {
             countdownJob?.cancel()
+            watchedRestTargetEpochMs = null
             releaseWakeLock()
             cancelAlarm(this)
             cancelOngoingNotification(this)
@@ -68,102 +80,192 @@ class RestTimerForegroundService : Service() {
             return START_NOT_STICKY
         }
 
+        isRunning = true
+
         // Satisfy Android's startForeground() contract immediately before any suspend I/O.
-        startAsForeground(buildOngoingNotification(this, lastState ?: ActiveRestTimerState(isActive = true), lang))
+        val bootstrapNotification = lastPostedNotification
+            ?: buildOngoingNotification(this, lastState ?: ActiveRestTimerState(isActive = true), lang)
+        startAsForeground(bootstrapNotification)
 
-        when (action) {
-            ACTION_START_OR_UPDATE -> {
-                serviceScope.launch {
-                    val state = settingsRepo.getRestTimerState()
-                    if (!state.isActive) {
-                        stopTimerForeground()
-                        return@launch
+        serviceScope.launch {
+            actionMutex.withLock {
+                when (action) {
+                    ACTION_START_OR_UPDATE, ACTION_SYNC_WORKOUT, null -> {
+                        syncStateAndNotification()
                     }
-                    lastState = state
-                    cancelAlertNotification(this@RestTimerForegroundService)
-                    startAsForeground(buildOngoingNotification(this@RestTimerForegroundService, state, app.container.currentLanguage))
-                    if (state.isPaused) {
-                        countdownJob?.cancel()
-                        releaseWakeLock()
-                        cancelAlarm(this@RestTimerForegroundService)
-                    } else {
-                        scheduleCompletionWatch(state)
-                    }
-                }
-            }
 
-            ACTION_PAUSE -> {
-                serviceScope.launch {
-                    val paused = controller.pause()
-                    if (paused != null) {
-                        lastState = paused
-                        startAsForeground(buildOngoingNotification(this@RestTimerForegroundService, paused, app.container.currentLanguage))
-                        countdownJob?.cancel()
-                        releaseWakeLock()
-                        cancelAlarm(this@RestTimerForegroundService)
-                    } else {
-                        stopTimerForeground()
+                    ACTION_COMPLETE_SET -> {
+                        handleCompleteSetAction()
                     }
-                }
-            }
 
-            ACTION_RESUME -> {
-                serviceScope.launch {
-                    val resumed = controller.resume()
-                    if (resumed != null) {
-                        lastState = resumed
-                        startAsForeground(buildOngoingNotification(this@RestTimerForegroundService, resumed, app.container.currentLanguage))
-                        scheduleCompletionWatch(resumed)
-                    } else {
-                        stopTimerForeground()
+                    ACTION_PREV_EXERCISE -> {
+                        handleStepExercise(-1)
                     }
-                }
-            }
 
-            ACTION_EXTEND_15 -> {
-                serviceScope.launch {
-                    val updated = controller.adjustBy(15)
-                    if (updated != null) {
-                        lastState = updated
+                    ACTION_NEXT_EXERCISE -> {
+                        handleStepExercise(1)
+                    }
+
+                    ACTION_PAUSE -> {
+                        controller.pause()
+                        syncStateAndNotification()
+                    }
+
+                    ACTION_RESUME -> {
+                        controller.resume()
+                        syncStateAndNotification()
+                    }
+
+                    ACTION_EXTEND_15 -> {
+                        controller.adjustBy(15)
                         cancelAlertNotification(this@RestTimerForegroundService)
-                        startAsForeground(buildOngoingNotification(this@RestTimerForegroundService, updated, app.container.currentLanguage))
-                        if (!updated.isPaused) {
-                            scheduleCompletionWatch(updated)
-                        }
-                    } else {
-                        stopTimerForeground()
+                        syncStateAndNotification()
                     }
-                }
-            }
 
-            ACTION_SKIP -> {
-                countdownJob?.cancel()
-                releaseWakeLock()
-                cancelAlarm(this)
-                serviceScope.launch {
-                    try {
+                    ACTION_SKIP -> {
+                        countdownJob?.cancel()
+                        watchedRestTargetEpochMs = null
+                        releaseWakeLock()
+                        cancelAlarm(this@RestTimerForegroundService)
                         controller.skip()
-                    } finally {
-                        stopTimerForeground()
+                        syncStateAndNotification()
                     }
-                }
-            }
 
-            else -> {
-                serviceScope.launch {
-                    val state = settingsRepo.getRestTimerState()
-                    if (state.isActive && !state.isPaused && !state.isExpired()) {
-                        lastState = state
-                        startAsForeground(buildOngoingNotification(this@RestTimerForegroundService, state, app.container.currentLanguage))
-                        scheduleCompletionWatch(state)
-                    } else {
-                        stopTimerForeground()
+                    else -> {
+                        syncStateAndNotification()
                     }
                 }
             }
         }
 
         return START_NOT_STICKY
+    }
+
+    private suspend fun handleCompleteSetAction() {
+        val app = application as ForgeApplication
+        val controller = app.container.restTimerController
+        val settingsRepo = app.container.settingsRepository
+
+        val active = app.container.workoutRepository.getActiveSession()
+        if (active == null) {
+            syncStateAndNotification()
+            return
+        }
+        val curIdx = app.container.activeWorkoutFocusStore.syncForSession(active)
+        val entryWithSets = active.entries.getOrNull(curIdx)
+        val targetSet = entryWithSets?.sets?.firstOrNull { !it.isCompleted }
+        if (entryWithSets == null || targetSet == null) {
+            syncStateAndNotification()
+            return
+        }
+
+        val hadActiveRest = settingsRepo.getRestTimerState().isActive
+        val outcome = app.container.workoutEngine.toggleSetCompletion(
+            sessionId = active.session.id,
+            entryId = entryWithSets.entry.id,
+            setId = targetSet.id,
+            forceCompleteOnly = true,
+        )
+        if (outcome == null) {
+            syncStateAndNotification()
+            return
+        }
+
+        val settings = settingsRepo.getSettings()
+        app.container.alertPlayer.playTapHaptic(settings.vibrationEnabled)
+
+        if (outcome.updatedSet.isCompleted) {
+            val nextIdx = LockScreenWorkoutNotificationFormatter.resolveNextEntryAfterSetCompletion(
+                entries = active.entries,
+                currentIndex = curIdx,
+                completedEntryId = entryWithSets.entry.id,
+                completedSetId = targetSet.id,
+                supersetNextEntryIndex = outcome.nextEntryIndex,
+            )
+            app.container.activeWorkoutFocusStore.setIndex(nextIdx, active.entries.size)
+        }
+
+        cancelAlertNotification(this)
+        val restSec = outcome.startRestSeconds
+        if (restSec != null && restSec > 0) {
+            val lctx = ForgeLocale.localizedContext(this, settings.language)
+            val completedLabel = if (entryWithSets.entry.effectiveKind.isTimedBlock) {
+                lctx.getString(R.string.workout_block_pill_desc, targetSet.position + 1)
+            } else {
+                lctx.getString(R.string.workout_set_completed_label, targetSet.position + 1)
+            }
+            controller.start(
+                durationSeconds = restSec,
+                exerciseName = entryWithSets.entry.exerciseNameSnapshot,
+                setLabel = completedLabel,
+            )
+        } else if (hadActiveRest) {
+            controller.skip()
+        }
+
+        syncStateAndNotification()
+    }
+
+    private suspend fun handleStepExercise(delta: Int) {
+        val app = application as ForgeApplication
+        val active = app.container.workoutRepository.getActiveSession()
+        if (active != null) {
+            app.container.activeWorkoutFocusStore.syncForSession(active)
+            app.container.activeWorkoutFocusStore.step(delta, active.entries.size)
+        }
+        syncStateAndNotification()
+    }
+
+    private suspend fun syncStateAndNotification() {
+        val app = application as ForgeApplication
+        val settingsRepo = app.container.settingsRepository
+        val activeSession = app.container.workoutRepository.getActiveSession()
+        val restState = settingsRepo.getRestTimerState()
+        val settings = settingsRepo.getSettings()
+        lastState = restState
+
+        val focusedIdx = app.container.activeWorkoutFocusStore.syncForSession(activeSession)
+        val showWorkout = activeSession != null &&
+            settings.showActiveWorkoutNotification &&
+            hasNotificationPermission(this)
+        val hasLiveRest = restState.isActive && (restState.isPaused || !restState.isExpired())
+        val showRestOnly = !showWorkout && hasLiveRest && settings.showRestCountdownNotification
+
+        if (!showWorkout && !showRestOnly) {
+            countdownJob?.cancel()
+            watchedRestTargetEpochMs = null
+            releaseWakeLock()
+            cancelAlarm(this)
+            cancelOngoingNotification(this)
+            stopTimerForeground()
+            return
+        }
+
+        val notification = if (showWorkout) {
+            buildActiveWorkoutNotification(
+                context = this,
+                session = activeSession,
+                focusedEntryIndex = focusedIdx,
+                restState = restState,
+                settings = settings,
+            )
+        } else {
+            buildOngoingNotification(this, restState, settings.language)
+        }
+        lastPostedNotification = notification
+        startAsForeground(notification)
+
+        if (restState.isActive && !restState.isPaused && !restState.isExpired() && restState.targetEndsAtEpochMs > 0L) {
+            if (watchedRestTargetEpochMs != restState.targetEndsAtEpochMs || countdownJob?.isActive != true) {
+                watchedRestTargetEpochMs = restState.targetEndsAtEpochMs
+                scheduleCompletionWatch(restState)
+            }
+        } else {
+            countdownJob?.cancel()
+            watchedRestTargetEpochMs = null
+            releaseWakeLock()
+            cancelAlarm(this)
+        }
     }
 
     private fun scheduleCompletionWatch(state: ActiveRestTimerState) {
@@ -224,12 +326,10 @@ class RestTimerForegroundService : Service() {
     private suspend fun handleExpired(state: ActiveRestTimerState) {
         val app = application as ForgeApplication
         val fresh = app.container.settingsRepository.getRestTimerState()
-        if (!fresh.isActive || fresh.isPaused) {
-            stopTimerForeground()
-            return
-        }
-        if (fresh.lastAlertedTargetEpochMs == fresh.targetEndsAtEpochMs) {
-            stopTimerForeground()
+        if (!fresh.isActive || fresh.isPaused || fresh.lastAlertedTargetEpochMs == fresh.targetEndsAtEpochMs) {
+            watchedRestTargetEpochMs = null
+            releaseWakeLock()
+            actionMutex.withLock { syncStateAndNotification() }
             return
         }
         cancelAlarm(this)
@@ -248,7 +348,11 @@ class RestTimerForegroundService : Service() {
         if (settings.notificationsEnabled) {
             showCompletionNotification(this, state, settings.language)
         }
-        stopTimerForeground()
+        watchedRestTargetEpochMs = null
+        releaseWakeLock()
+        actionMutex.withLock {
+            syncStateAndNotification()
+        }
     }
 
     private fun acquireWakeLock(remainingMs: Long) {
@@ -280,19 +384,27 @@ class RestTimerForegroundService : Service() {
     }
 
     private fun stopTimerForeground() {
+        isRunning = false
+        lastPostedNotification = null
         releaseWakeLock()
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
 
     override fun onDestroy() {
+        isRunning = false
         countdownJob?.cancel()
+        watchedRestTargetEpochMs = null
         releaseWakeLock()
         serviceScope.cancel()
         super.onDestroy()
     }
 
     companion object {
+        @Volatile
+        var isRunning: Boolean = false
+            private set
+
         const val CHANNEL_ONGOING = "rest_timer_ongoing_v2"
         private const val LEGACY_CHANNEL_ONGOING = "rest_timer_ongoing"
         const val CHANNEL_ALERT_V2 = "forge_rest_complete_v2"
@@ -308,8 +420,21 @@ class RestTimerForegroundService : Service() {
         const val ACTION_SKIP = "com.forge.workout.rest.SKIP"
         const val ACTION_STOP = "com.forge.workout.rest.STOP"
 
+        const val ACTION_SYNC_WORKOUT = "com.forge.workout.workout.SYNC"
+        const val ACTION_COMPLETE_SET = "com.forge.workout.workout.COMPLETE_SET"
+        const val ACTION_PREV_EXERCISE = "com.forge.workout.workout.PREV_EXERCISE"
+        const val ACTION_NEXT_EXERCISE = "com.forge.workout.workout.NEXT_EXERCISE"
+
         const val EXTRA_TARGET_ENDS_AT = "extra_target_ends_at"
         const val EXTRA_OPEN_WORKOUT = "extra_open_workout"
+
+        fun hasNotificationPermission(context: Context): Boolean {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return true
+            return ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS,
+            ) == PackageManager.PERMISSION_GRANTED
+        }
 
         fun ensureChannels(
             context: Context,
@@ -343,48 +468,119 @@ class RestTimerForegroundService : Service() {
             nm.createNotificationChannels(listOf(ongoing, alert))
         }
 
+        fun buildActiveWorkoutNotification(
+            context: Context,
+            session: WorkoutSessionWithDetails,
+            focusedEntryIndex: Int,
+            restState: ActiveRestTimerState,
+            settings: AppSettings,
+        ): Notification {
+            ensureChannels(context, settings.language)
+            val lCtx = ForgeLocale.localizedContext(context, settings.language)
+            val strings = LockScreenNotificationStrings(
+                defaultWorkoutName = lCtx.getString(R.string.notif_workout_default_name),
+                emptyWorkoutBody = lCtx.getString(R.string.notif_workout_empty_body),
+                exerciseCounter = { i, t -> lCtx.getString(R.string.notif_workout_ex_counter, i, t) },
+                setCounter = { i, t -> lCtx.getString(R.string.notif_workout_set_counter, i, t) },
+                weightPerSide = { w -> lCtx.getString(R.string.notif_workout_weight_per_side, w) },
+                weightTotal = { w -> lCtx.getString(R.string.notif_workout_weight_total, w) },
+                plusBar = { b -> lCtx.getString(R.string.notif_workout_plus_bar, b) },
+                bodyweightLabel = lCtx.getString(R.string.notif_workout_bodyweight),
+                assistedWeight = { w -> lCtx.getString(R.string.notif_workout_assisted_weight, w) },
+                repsLabel = { r -> lCtx.getString(R.string.notif_workout_reps, r) },
+                unilateralTag = lCtx.getString(R.string.notif_workout_unilateral),
+                firstSideTag = lCtx.getString(R.string.notif_workout_first_side),
+                secondSideTag = lCtx.getString(R.string.notif_workout_second_side),
+                warmupTag = lCtx.getString(R.string.notif_workout_set_warmup),
+                dropsetTag = lCtx.getString(R.string.notif_workout_set_dropset),
+                failureTag = lCtx.getString(R.string.notif_workout_set_failure),
+                nextExerciseHint = { n -> lCtx.getString(R.string.notif_workout_next_ex_hint, n) },
+                restTitleExercise = { n -> lCtx.getString(R.string.notif_rest_title_exercise, n) },
+                restTitleNextExercise = lCtx.getString(R.string.notif_workout_rest_next_ex_title),
+                restPausedLine = { t -> lCtx.getString(R.string.notif_workout_rest_paused, t) },
+                upcomingPrefix = { s -> lCtx.getString(R.string.notif_workout_upcoming_prefix, s) },
+                allSetsDoneTitle = { name ->
+                    if (!name.isNullOrBlank()) {
+                        lCtx.getString(R.string.notif_workout_all_done_named_title, name)
+                    } else {
+                        lCtx.getString(R.string.notif_workout_all_done_title)
+                    }
+                },
+                allSetsDoneBody = { done, total -> lCtx.getString(R.string.notif_workout_all_done_body, done, total) },
+                exerciseDoneBody = { done, total -> lCtx.getString(R.string.notif_workout_ex_done, done, total) },
+                actionCompleteFirstSide = lCtx.getString(R.string.notif_workout_action_first_side),
+                actionCompleteSecondSide = lCtx.getString(R.string.notif_workout_action_second_side),
+                actionCompleteSet = { n -> lCtx.getString(R.string.notif_workout_action_complete_set, n) },
+                actionPrev = lCtx.getString(R.string.notif_workout_action_prev),
+                actionNext = lCtx.getString(R.string.notif_workout_action_next),
+                actionExtend15 = lCtx.getString(R.string.notif_rest_action_extend_15),
+                actionSkipRest = lCtx.getString(R.string.notif_rest_action_skip),
+                actionResumeRest = lCtx.getString(R.string.notif_rest_action_resume),
+                actionOpenToFinish = lCtx.getString(R.string.notif_workout_action_open_finish),
+            )
+
+            val content = LockScreenWorkoutNotificationFormatter.build(
+                session = session,
+                focusedEntryIndex = focusedEntryIndex,
+                restState = restState,
+                settings = settings,
+                strings = strings,
+            )
+
+            val openAppIntent = openWorkoutPendingIntent(context, requestCode = 0)
+            val builder = NotificationCompat.Builder(context, CHANNEL_ONGOING)
+                .setSmallIcon(R.drawable.ic_notification_dumbbell)
+                .setContentTitle(content.title)
+                .setContentText(content.collapsedBody)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(content.expandedBody))
+                .setOngoing(true)
+                .setOnlyAlertOnce(true)
+                .setSilent(true)
+                .setCategory(NotificationCompat.CATEGORY_PROGRESS)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                .setContentIntent(openAppIntent)
+
+            if (content.chronometerTargetEndsAtMs != null) {
+                builder
+                    .setShowWhen(true)
+                    .setUsesChronometer(true)
+                    .setChronometerCountDown(true)
+                    .setWhen(content.chronometerTargetEndsAtMs)
+            } else {
+                builder.setShowWhen(false)
+            }
+
+            content.actions.take(3).forEach { item ->
+                val pi = when (item.action) {
+                    LockScreenWorkoutAction.COMPLETE_SET -> servicePendingIntent(context, 4, ACTION_COMPLETE_SET)
+                    LockScreenWorkoutAction.PREV_EXERCISE -> servicePendingIntent(context, 5, ACTION_PREV_EXERCISE)
+                    LockScreenWorkoutAction.NEXT_EXERCISE -> servicePendingIntent(context, 6, ACTION_NEXT_EXERCISE)
+                    LockScreenWorkoutAction.EXTEND_REST_15 -> servicePendingIntent(context, 2, ACTION_EXTEND_15)
+                    LockScreenWorkoutAction.SKIP_REST -> servicePendingIntent(context, 3, ACTION_SKIP)
+                    LockScreenWorkoutAction.PAUSE_REST -> servicePendingIntent(context, 7, ACTION_PAUSE)
+                    LockScreenWorkoutAction.RESUME_REST -> servicePendingIntent(context, 8, ACTION_RESUME)
+                    LockScreenWorkoutAction.OPEN_APP -> openAppIntent
+                }
+                builder.addAction(0, item.label, pi)
+            }
+
+            return builder.build()
+        }
+
         fun buildOngoingNotification(
             context: Context,
             state: ActiveRestTimerState,
             language: AppLanguage = AppLanguage.SYSTEM,
         ): Notification {
             val lCtx = ForgeLocale.localizedContext(context, language)
-            val openAppIntent = PendingIntent.getActivity(
-                context,
-                0,
-                Intent(context, MainActivity::class.java).apply {
-                    flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
-                    putExtra(EXTRA_OPEN_WORKOUT, true)
-                },
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            )
-
-            val pauseOrResumeIntent = PendingIntent.getService(
+            val openAppIntent = openWorkoutPendingIntent(context, requestCode = 0)
+            val pauseOrResumeIntent = servicePendingIntent(
                 context,
                 1,
-                Intent(context, RestTimerForegroundService::class.java).apply {
-                    action = if (state.isPaused) ACTION_RESUME else ACTION_PAUSE
-                },
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                if (state.isPaused) ACTION_RESUME else ACTION_PAUSE,
             )
-
-            val extendIntent = PendingIntent.getService(
-                context,
-                2,
-                Intent(context, RestTimerForegroundService::class.java).apply {
-                    action = ACTION_EXTEND_15
-                },
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            )
-
-            val skipIntent = PendingIntent.getService(
-                context,
-                3,
-                Intent(context, RestTimerForegroundService::class.java).apply {
-                    action = ACTION_SKIP
-                },
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            )
+            val extendIntent = servicePendingIntent(context, 2, ACTION_EXTEND_15)
+            val skipIntent = servicePendingIntent(context, 3, ACTION_SKIP)
 
             val title = if (state.exerciseName.isNotBlank()) {
                 lCtx.getString(R.string.notif_rest_title_exercise, state.exerciseName)
@@ -427,30 +623,37 @@ class RestTimerForegroundService : Service() {
             return builder.build()
         }
 
-        fun showCompletionNotification(
-            context: Context,
-            state: ActiveRestTimerState,
-            language: AppLanguage = AppLanguage.SYSTEM,
-        ) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                val granted = ContextCompat.checkSelfPermission(
-                    context,
-                    Manifest.permission.POST_NOTIFICATIONS,
-                ) == PackageManager.PERMISSION_GRANTED
-                if (!granted) return
-            }
-
-            ensureChannels(context, language)
-            val lCtx = ForgeLocale.localizedContext(context, language)
-            val openIntent = PendingIntent.getActivity(
+        private fun openWorkoutPendingIntent(context: Context, requestCode: Int): PendingIntent =
+            PendingIntent.getActivity(
                 context,
-                10,
+                requestCode,
                 Intent(context, MainActivity::class.java).apply {
                     flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
                     putExtra(EXTRA_OPEN_WORKOUT, true)
                 },
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
+
+        private fun servicePendingIntent(context: Context, requestCode: Int, action: String): PendingIntent =
+            PendingIntent.getService(
+                context,
+                requestCode,
+                Intent(context, RestTimerForegroundService::class.java).apply {
+                    this.action = action
+                },
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+
+        fun showCompletionNotification(
+            context: Context,
+            state: ActiveRestTimerState,
+            language: AppLanguage = AppLanguage.SYSTEM,
+        ) {
+            if (!hasNotificationPermission(context)) return
+
+            ensureChannels(context, language)
+            val lCtx = ForgeLocale.localizedContext(context, language)
+            val openIntent = openWorkoutPendingIntent(context, requestCode = 10)
 
             val subtitle = if (state.exerciseName.isNotBlank()) {
                 lCtx.getString(R.string.notif_rest_complete_exercise, state.exerciseName)
@@ -470,8 +673,12 @@ class RestTimerForegroundService : Service() {
                 .setContentIntent(openIntent)
                 .build()
 
-            runCatching {
+            try {
                 NotificationManagerCompat.from(context).notify(ALERT_NOTIFICATION_ID, notification)
+            } catch (_: SecurityException) {
+                // Permission revoked concurrently after check
+            } catch (_: Throwable) {
+                // Ignore transient notification manager failures
             }
         }
 
@@ -528,6 +735,8 @@ class AndroidRestServiceBridge(
     private val context: Context,
     private val settingsRepo: SettingsRepository,
     private val alertPlayer: AlertPlayer,
+    private val hasActiveWorkoutNotification: suspend () -> Boolean,
+    private val isAppInForeground: () -> Boolean,
     private val scope: CoroutineScope,
 ) : RestServiceBridge {
     private var dispatchJob: Job? = null
@@ -538,7 +747,8 @@ class AndroidRestServiceBridge(
         dispatchJob?.cancel()
         dispatchJob = scope.launch {
             val settings = settingsRepo.getSettings()
-            if (settings.showRestCountdownNotification) {
+            val showService = settings.showRestCountdownNotification || hasActiveWorkoutNotification()
+            if (showService) {
                 inProcessWatcherJob?.cancel()
                 val fgsStarted = dispatch(RestTimerForegroundService.ACTION_START_OR_UPDATE)
                 if (!fgsStarted) {
@@ -559,7 +769,8 @@ class AndroidRestServiceBridge(
         RestTimerForegroundService.cancelAlarm(context)
         dispatchJob = scope.launch {
             val settings = settingsRepo.getSettings()
-            if (settings.showRestCountdownNotification) {
+            val showService = settings.showRestCountdownNotification || hasActiveWorkoutNotification()
+            if (showService) {
                 dispatch(RestTimerForegroundService.ACTION_START_OR_UPDATE)
             } else {
                 stopForegroundServiceOnly()
@@ -571,9 +782,21 @@ class AndroidRestServiceBridge(
         dispatchJob?.cancel()
         inProcessWatcherJob?.cancel()
         RestTimerForegroundService.cancelAlarm(context)
-        RestTimerForegroundService.cancelOngoingNotification(context)
         RestTimerForegroundService.cancelAlertNotification(context)
-        stopForegroundServiceOnly()
+        dispatchJob = scope.launch {
+            if (hasActiveWorkoutNotification()) {
+                val intent = Intent(context, RestTimerForegroundService::class.java).apply {
+                    action = RestTimerForegroundService.ACTION_SYNC_WORKOUT
+                }
+                if (RestTimerForegroundService.isRunning) {
+                    runCatching { context.startService(intent) }
+                } else if (isAppInForeground()) {
+                    dispatch(RestTimerForegroundService.ACTION_SYNC_WORKOUT)
+                }
+            } else {
+                stopForegroundServiceOnly()
+            }
+        }
     }
 
     private fun stopForegroundServiceOnly() {

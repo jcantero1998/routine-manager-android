@@ -65,7 +65,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -126,7 +126,7 @@ fun SessionDetailScreen(
     val isSpanish = remember(locale) { locale.language.equals("es", ignoreCase = true) }
     val catalogTemplates = remember { container.exerciseCatalogRepository.getAll() }
     val scope = rememberCoroutineScope()
-    val context = LocalContext.current
+    val resources = LocalResources.current
     val snackbarHostState = remember { SnackbarHostState() }
 
     var editingPair by remember { mutableStateOf<Pair<SessionEntryWithSets, LoggedSet>?>(null) }
@@ -853,7 +853,7 @@ fun SessionDetailScreen(
                             showCreateRoutineDialog = false
                             scope.launch {
                                 snackbarHostState.showSnackbar(
-                                    context.getString(R.string.ses_detail_routine_created_toast, savedName),
+                                    resources.getString(R.string.ses_detail_routine_created_toast, savedName),
                                 )
                             }
                         } else {
