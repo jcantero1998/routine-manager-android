@@ -36,6 +36,11 @@ on:
         required: false
         default: false
         type: boolean
+      publish_wear:
+        description: 'Also upload signed Wear OS AAB to wear:<track> in Google Play Console'
+        required: false
+        default: true
+        type: boolean
 
 concurrency:
   group: ${{ github.workflow }}
@@ -86,10 +91,12 @@ jobs:
           else
             VERSION_CODE=$(( 2000 + ${{ github.run_number }} ))
           fi
+          WEAR_VERSION_CODE=$(( 100000 + VERSION_CODE ))
 
           echo "version_name=${VERSION_NAME}" >> "$GITHUB_OUTPUT"
           echo "version_code=${VERSION_CODE}" >> "$GITHUB_OUTPUT"
-          echo "Using versionName=${VERSION_NAME} versionCode=${VERSION_CODE}"
+          echo "wear_version_code=${WEAR_VERSION_CODE}" >> "$GITHUB_OUTPUT"
+          echo "Using versionName=${VERSION_NAME} versionCode=${VERSION_CODE} wearVersionCode=${WEAR_VERSION_CODE}"
 
       - name: Configure release keystore (if secret present)
         env:
@@ -118,13 +125,14 @@ jobs:
           fi
 
       - name: Run unit tests
-        run: ./gradlew testDebugUnitTest --stacktrace --console=plain
+        run: ./gradlew :wear-protocol:test :app:testDebugUnitTest --stacktrace --console=plain
 
       - name: Build release AAB and APK
         run: |
-          ./gradlew bundleRelease assembleRelease \
+          ./gradlew :app:bundleRelease :app:assembleRelease :wear:bundleRelease :wear:assembleRelease \
             -PversionName="${{ steps.version.outputs.version_name }}" \
             -PversionCode="${{ steps.version.outputs.version_code }}" \
+            -PwearVersionCode="${{ steps.version.outputs.wear_version_code }}" \
             --stacktrace --console=plain
 
       - name: Upload release artifacts
@@ -136,6 +144,9 @@ jobs:
             app/build/outputs/bundle/release/*.aab
             app/build/outputs/apk/release/*.apk
             app/build/outputs/mapping/release/mapping.txt
+            wear/build/outputs/bundle/release/*.aab
+            wear/build/outputs/apk/release/*.apk
+            wear/build/outputs/mapping/release/mapping.txt
           if-no-files-found: warn
           retention-days: 14
 
@@ -160,3 +171,30 @@ jobs:
             --track "${{ github.event.inputs.track || 'internal' }}" \
             --status completed \
             ${{ github.event.inputs.dry_run == 'true' && '--dry-run' || '' }}
+
+      - name: Publish Wear OS AAB to Google Play
+        continue-on-error: true
+        if: (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) || (github.event.inputs.publish_to_play == 'true' && github.event.inputs.publish_wear != 'false')
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          set -euo pipefail
+          if [ -z "${ANDROID_KEYSTORE_BASE64}" ]; then
+            echo "::error::Falta el secret ANDROID_KEYSTORE_BASE64."
+            exit 1
+          fi
+          if [ -z "${SERVICE_ACCOUNT_JSON}" ]; then
+            echo "::error::Falta el secret PLAY_SERVICE_ACCOUNT_JSON."
+            exit 1
+          fi
+          TRACK="${{ github.event.inputs.track || 'internal' }}"
+          if ! node scripts/play-publish.mjs \
+            --package com.routinemanager.app \
+            --aab wear/build/outputs/bundle/release/wear-release.aab \
+            --track "wear:${TRACK}" \
+            --status completed \
+            ${{ github.event.inputs.dry_run == 'true' && '--dry-run' || '' }}; then
+            echo "::warning::No se pudo publicar el AAB de Wear OS en la pista 'wear:${TRACK}'. Si es la primera vez, activa el factor de forma Wear OS en Google Play Console (Pruebas y lanzamiento -> Configuracion avanzada -> Factores de forma) y sube el artefacto wear-release.aab adjunto en este run."
+            exit 1
+          fi

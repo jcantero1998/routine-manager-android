@@ -1,8 +1,28 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
 }
+
+val localProps = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.exists()) {
+        file.inputStream().use { load(it) }
+    }
+}
+
+fun configProp(name: String, default: String = ""): String =
+    (localProps.getProperty(name) ?: System.getenv(name) ?: default).trim()
+
+val appVersionCode: Int = (project.findProperty("versionCode") as String?)?.toIntOrNull() ?: 2000
+val wearVersionCode: Int = (project.findProperty("wearVersionCode") as String?)?.toIntOrNull() ?: (100000 + appVersionCode)
+val appVersionName: String = (project.findProperty("versionName") as String?)?.takeIf { it.isNotBlank() } ?: "2.0.0"
+
+val releaseStoreFilePath: String = configProp("RELEASE_STORE_FILE")
+val releaseStoreFile = releaseStoreFilePath.takeIf { it.isNotEmpty() }?.let { rootProject.file(it) }
+val hasReleaseSigning: Boolean = releaseStoreFile != null && releaseStoreFile.exists()
 
 android {
     namespace = "com.forge.workout.wear"
@@ -16,11 +36,22 @@ android {
         applicationId = "com.routinemanager.app"
         minSdk = 30
         targetSdk = 36
-        versionCode = 102000
-        versionName = "2.0.0"
+        versionCode = wearVersionCode
+        versionName = appVersionName
 
         vectorDrawables {
             useSupportLibrary = true
+        }
+    }
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = releaseStoreFile
+                storePassword = configProp("RELEASE_STORE_PASSWORD")
+                keyAlias = configProp("RELEASE_KEY_ALIAS")
+                keyPassword = configProp("RELEASE_KEY_PASSWORD")
+            }
         }
     }
 
@@ -32,6 +63,9 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

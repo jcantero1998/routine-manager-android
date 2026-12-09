@@ -109,3 +109,12 @@ Añade en **GitHub → Settings → Secrets and variables → Actions** los 5 se
 1. Ejecuta **Run workflow** con `publish_to_play: true`, `track: internal` y `dry_run: true` para validar credenciales, firma y AAB sin publicar nada.
 2. Vuelve a ejecutar con `publish_to_play: true`, `track: internal` y `dry_run: false`.
 3. Prueba la actualización real en tu dispositivo desde Play Store (pista *Internal testing*) sobre una instalación previa de la TWA antes de promover a *Production*.
+
+---
+
+## 7. App compañera de Wear OS (`wear/`) en Google Play
+
+- **Mismo `applicationId` (`com.routinemanager.app`) y misma upload keystore**: tanto el móvil (`:app`) como el reloj (`:wear`) se firman con la misma keystore para que Wearable Data Layer reconozca ambos extremos y compartan ficha en Play Store.
+- **`versionCode` separado para no colisionar**: el módulo `:wear` usa `wearVersionCode = 100000 + versionCode` (por ejemplo, `2100` en móvil y `102100` en reloj, con el mismo `versionName`).
+- **Pista dedicada (`wear:<track>`)**: `.github/workflows/release.yml` intenta publicar `wear/build/outputs/bundle/release/wear-release.aab` en `wear:internal` (o `wear:<track>`) con `continue-on-error: true` para no bloquear al móvil si aún no está habilitado el factor de forma **Wear OS** en Google Play Console. Además, `wear-release.aab` siempre queda adjunto en los artefactos del run.
+- **Activación única en Google Play Console**: en **Pruebas y lanzamiento → Configuración → Configuración avanzada → Factores de forma**, añade **Wear OS**, configura la pista `Wear OS` correspondiente (y capturas si pasa a producción) para que las siguientes subidas por API en `wear:internal` / `wear:production` entren automáticamente.
