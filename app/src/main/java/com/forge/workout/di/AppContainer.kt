@@ -82,6 +82,7 @@ import com.forge.workout.service.AndroidModalityNotificationBridge
 import com.forge.workout.service.AndroidRestServiceBridge
 import com.forge.workout.service.RestTimerForegroundService
 import com.forge.workout.service.VoiceCuePlayer
+import com.forge.workout.service.WearWorkoutSyncBridge
 import com.forge.workout.ui.i18n.ForgeLocale
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
@@ -407,6 +408,17 @@ class AppContainer(context: Context) {
             settingsRepository = settingsRepository,
             focusStore = activeWorkoutFocusStore,
             isAppInForeground = { isAppInForeground },
+            scope = appScope,
+        )
+    }
+
+    val wearWorkoutSyncBridge: WearWorkoutSyncBridge by lazy {
+        WearWorkoutSyncBridge(
+            context = appContext,
+            workoutRepository = workoutRepository,
+            restTimerController = restTimerController,
+            settingsRepository = settingsRepository,
+            focusStore = activeWorkoutFocusStore,
             scope = appScope,
         )
     }

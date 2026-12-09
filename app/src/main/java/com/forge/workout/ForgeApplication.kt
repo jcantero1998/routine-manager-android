@@ -41,6 +41,7 @@ class ForgeApplication : Application() {
             },
         )
         container.activeWorkoutNotificationCoordinator.start()
+        container.wearWorkoutSyncBridge.start()
         container.syncBootstrap.start()
         container.maintenanceScheduler.scheduleOnBoot()
     }

@@ -25,3 +25,5 @@ dependencyResolutionManagement {
 
 rootProject.name = "Forge"
 include(":app")
+include(":wear-protocol")
+include(":wear")

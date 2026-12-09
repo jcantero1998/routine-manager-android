@@ -8,6 +8,7 @@
 -keepclassmembers class com.forge.workout.data.coaching.** { *; }
 -keepclassmembers class com.forge.workout.data.ai.** { *; }
 -keepclassmembers class com.forge.workout.domain.timer.** { *; }
+-keepclassmembers class com.forge.workout.wear.protocol.** { *; }
 
 # Keep kotlinx.serialization Companion & generated $$serializer classes
 -if @kotlinx.serialization.Serializable class **

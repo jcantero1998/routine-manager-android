@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wear_app_name">Routine Manager</string>
+    <string name="wear_ongoing_channel_name">Active Workout</string>
+    <string name="wear_ongoing_channel_desc">Shows ongoing workout status on your watch face.</string>
+    <string name="wear_ongoing_status_resting">Rest · %1$s</string>
+    <string name="wear_ongoing_status_workout">%1$s · %2$d/%3$d</string>
+    <string name="wear_rest_complete_channel_name">Rest Alerts</string>
+    <string name="wear_rest_complete_channel_desc">Alerts when a rest timer completes on your watch.</string>
+    <string name="wear_rest_complete_title">Rest complete</string>
+    <string name="wear_rest_complete_body">Next up: %1$s</string>
+</resources>

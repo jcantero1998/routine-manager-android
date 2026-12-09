@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wear_app_name">Routine Manager</string>
+    <string name="wear_ongoing_channel_name">Entrenamiento activo</string>
+    <string name="wear_ongoing_channel_desc">Muestra el estado de tu entrenamiento en la esfera del reloj.</string>
+    <string name="wear_ongoing_status_resting">Descanso · %1$s</string>
+    <string name="wear_ongoing_status_workout">%1$s · %2$d/%3$d</string>
+    <string name="wear_rest_complete_channel_name">Alertas de descanso</string>
+    <string name="wear_rest_complete_channel_desc">Avisa en el reloj cuando termina el tiempo de descanso.</string>
+    <string name="wear_rest_complete_title">Descanso terminado</string>
+    <string name="wear_rest_complete_body">Siguiente: %1$s</string>
+</resources>
