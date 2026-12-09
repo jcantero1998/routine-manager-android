@@ -9,7 +9,9 @@ import com.forge.workout.domain.model.Exercise
 import com.forge.workout.domain.model.ExerciseKind
 import com.forge.workout.domain.model.LoggedSet
 import com.forge.workout.domain.model.ModalityConfig
+import com.forge.workout.domain.model.Routine
 import com.forge.workout.domain.model.RoutineExercise
+import com.forge.workout.domain.model.RoutineWithExercises
 import com.forge.workout.domain.model.SessionEntry
 import com.forge.workout.domain.model.SessionEntryWithSets
 import com.forge.workout.domain.model.SessionStatus
@@ -84,6 +86,7 @@ class WorkoutEngine(
 
         val full = WorkoutSessionWithDetails(session = session, entries = entryWithSetsList)
         workoutRepo.saveFullSession(full)
+        settingsRepo.setRepeatedActiveSessionId(null)
         return full
     }
 
@@ -104,6 +107,7 @@ class WorkoutEngine(
         )
         val full = WorkoutSessionWithDetails(session = session, entries = emptyList())
         workoutRepo.saveFullSession(full)
+        settingsRepo.setRepeatedActiveSessionId(null)
         return full
     }
 
@@ -154,6 +158,7 @@ class WorkoutEngine(
 
         val full = WorkoutSessionWithDetails(session = newSession, entries = entries)
         workoutRepo.saveFullSession(full)
+        settingsRepo.setRepeatedActiveSessionId(newSessionId)
         return full
     }
 
@@ -711,6 +716,7 @@ class WorkoutEngine(
             updatedAt = nowEpochMs,
         )
         workoutRepo.updateSession(finalized)
+        settingsRepo.setRepeatedActiveSessionId(null)
         return workoutRepo.getSessionById(sessionId)
     }
 
@@ -732,6 +738,154 @@ class WorkoutEngine(
 
     suspend fun discardWorkout(sessionId: String) {
         workoutRepo.deleteSession(sessionId)
+        settingsRepo.setRepeatedActiveSessionId(null)
+    }
+
+    suspend fun saveSessionAsRoutine(
+        sessionId: String,
+        routineName: String,
+        nowEpochMs: Long = System.currentTimeMillis(),
+    ): RoutineWithExercises? {
+        val trimmedName = routineName.trim()
+        if (trimmedName.isEmpty()) return null
+
+        val details = workoutRepo.getSessionById(sessionId) ?: return null
+        val validEntries = details.entries
+            .sortedBy { it.entry.position }
+            .mapNotNull { entryWithSets ->
+                val exercise = exerciseRepo.getById(entryWithSets.entry.exerciseId) ?: return@mapNotNull null
+                entryWithSets to exercise
+            }
+        if (validEntries.isEmpty()) return null
+
+        val cleanedGroups = SupersetLayout.cleanupSingletonGroups(
+            validEntries.map { it.first.entry.supersetGroup },
+        )
+        val nextSort = (routineRepo.getAllWithExercises().maxOfOrNull { it.routine.sortOrder } ?: -1) + 1
+        val routineId = UUID.randomUUID().toString()
+        val routine = Routine(
+            id = routineId,
+            name = trimmedName,
+            description = "",
+            folderGroup = "",
+            scheduledDays = emptyList(),
+            isArchived = false,
+            automatic = false,
+            sortOrder = nextSort,
+            createdAt = nowEpochMs,
+            updatedAt = nowEpochMs,
+        )
+
+        val prescriptions = validEntries.mapIndexed { idx, (entryWithSets, exercise) ->
+            val entry = entryWithSets.entry
+            val effectiveKind = entry.effectiveKind
+            val kindOverride = effectiveKind.takeIf { it != exercise.kind }
+            val modalityConfig = entry.modalityConfig?.takeUnless { it.isEmpty() }
+            val isTabata = effectiveKind == ExerciseKind.TABATA
+            val tabataWork = if (isTabata) entry.tabataWorkSeconds ?: modalityConfig?.tabataWorkSeconds else null
+            val tabataRest = if (isTabata) entry.tabataRestSeconds ?: modalityConfig?.tabataRestSeconds else null
+            val tabataRounds = if (isTabata) entry.tabataRounds ?: modalityConfig?.tabataRounds else null
+
+            val sourceSets = entryWithSets.sets.filter { it.isCompleted && it.setType.countsForStats }
+                .ifEmpty { entryWithSets.sets.filter { it.isCompleted } }
+                .ifEmpty { entryWithSets.sets.filter { it.setType.countsForStats } }
+                .ifEmpty { entryWithSets.sets }
+
+            val targetSets = sourceSets.size.coerceIn(1, 20)
+            val perSetTargets = sourceSets.take(targetSets).map { s ->
+                SetTarget(
+                    weightKg = if (effectiveKind.allowsOptionalWeight) s.weightKg ?: s.targetWeightKg else null,
+                    reps = if (effectiveKind.tracksRepsOrRounds) s.reps ?: s.targetReps else null,
+                    repsMax = if (effectiveKind.tracksRepsOrRounds && s.reps == null) s.targetRepsMax else null,
+                    timeSeconds = if (effectiveKind.tracksDuration) s.timeSeconds ?: s.targetTimeSeconds else null,
+                    distanceMeters = if (effectiveKind.requiresDistance) s.distanceMeters ?: s.targetDistanceMeters else null,
+                    rir = s.rir ?: s.targetRir,
+                    rirMax = if (s.rir == null) s.targetRirMax else null,
+                )
+            }
+
+            val hasAnyTargetValue = perSetTargets.any {
+                it.weightKg != null ||
+                    it.reps != null ||
+                    it.repsMax != null ||
+                    it.timeSeconds != null ||
+                    it.distanceMeters != null ||
+                    it.rir != null ||
+                    it.rirMax != null
+            }
+            val hasDistinctTargets = perSetTargets.size > 1 && perSetTargets.distinct().size > 1 && hasAnyTargetValue
+
+            val targetWeightKg: Double?
+            val targetReps: Int?
+            val targetRepsMax: Int?
+            val targetTimeSeconds: Int?
+            val targetDistanceMeters: Double?
+            val targetRir: Int?
+            val targetRirMax: Int?
+            val finalSetTargets: List<SetTarget>
+
+            if (hasDistinctTargets) {
+                finalSetTargets = perSetTargets
+                targetWeightKg = perSetTargets.firstNotNullOfOrNull { it.weightKg }
+                val minReps = perSetTargets.mapNotNull { it.reps }.minOrNull()
+                val maxReps = perSetTargets.mapNotNull { it.repsMax ?: it.reps }.maxOrNull()
+                    ?.takeIf { minReps != null && it > minReps }
+                targetReps = minReps
+                targetRepsMax = maxReps
+                targetTimeSeconds = perSetTargets.firstNotNullOfOrNull { it.timeSeconds }
+                targetDistanceMeters = perSetTargets.firstNotNullOfOrNull { it.distanceMeters }
+                val minRir = perSetTargets.mapNotNull { it.rir }.minOrNull()
+                val maxRir = perSetTargets.mapNotNull { it.rirMax ?: it.rir }.maxOrNull()
+                    ?.takeIf { minRir != null && it > minRir }
+                targetRir = minRir
+                targetRirMax = maxRir
+            } else {
+                finalSetTargets = emptyList()
+                val first = perSetTargets.firstOrNull()
+                targetWeightKg = first?.weightKg
+                targetReps = first?.reps
+                targetRepsMax = first?.repsMax
+                targetTimeSeconds = first?.timeSeconds
+                targetDistanceMeters = first?.distanceMeters
+                targetRir = first?.rir
+                targetRirMax = first?.rirMax
+            }
+
+            RoutineExercise(
+                id = UUID.randomUUID().toString(),
+                routineId = routineId,
+                exerciseId = exercise.id,
+                position = idx,
+                targetSets = targetSets,
+                targetWeightKg = targetWeightKg,
+                targetReps = targetReps,
+                targetRepsMax = targetRepsMax,
+                targetTimeSeconds = targetTimeSeconds,
+                targetDistanceMeters = targetDistanceMeters,
+                targetRir = targetRir,
+                targetRirMax = targetRirMax,
+                restSeconds = entry.defaultRestSecondsSnapshot ?: exercise.defaultRestSeconds,
+                setTargets = finalSetTargets,
+                supersetGroup = cleanedGroups[idx],
+                tabataWorkSeconds = tabataWork,
+                tabataRestSeconds = tabataRest,
+                tabataRounds = tabataRounds,
+                notes = entry.notes.trim(),
+                kindOverride = kindOverride,
+                modalityConfig = modalityConfig,
+            )
+        }
+
+        // Persist routine before linking the session so sync outbox preserves routine -> session order.
+        routineRepo.saveRoutineWithExercises(routine, prescriptions)
+        workoutRepo.updateSession(
+            details.session.copy(
+                routineId = routineId,
+                routineNameSnapshot = trimmedName,
+                updatedAt = nowEpochMs,
+            ),
+        )
+        return routineRepo.getWithExercises(routineId)
     }
 
     private fun buildEntryFromPrescription(

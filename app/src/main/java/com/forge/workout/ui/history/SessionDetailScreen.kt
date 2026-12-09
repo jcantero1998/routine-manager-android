@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -47,6 +48,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -57,10 +60,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -77,6 +82,7 @@ import com.forge.workout.domain.model.SessionEntryWithSets
 import com.forge.workout.domain.model.SetType
 import com.forge.workout.domain.model.Side
 import com.forge.workout.domain.model.SupersetLayout
+import com.forge.workout.domain.stats.StatsEngine
 import com.forge.workout.domain.util.UnitConverter
 import com.forge.workout.ui.components.ForgeConfirmDialog
 import com.forge.workout.ui.components.ForgeEmptyBlock
@@ -93,6 +99,7 @@ import com.forge.workout.ui.i18n.LocalAppLocale
 import com.forge.workout.ui.i18n.localizedLabel
 import com.forge.workout.ui.theme.ForgeNumericStyles
 import com.forge.workout.ui.theme.ForgeThemeTokens
+import com.forge.workout.ui.workout.CreateRoutineFromSessionSheet
 import com.forge.workout.ui.workout.WorkoutSharePreviewSheet
 import com.forge.workout.ui.workout.formatLoggedSetSummary
 import com.forge.workout.ui.workout.rememberWorkoutShareCardData
@@ -100,6 +107,7 @@ import java.text.DateFormat
 import java.time.Instant
 import java.time.ZoneId
 import java.util.Date
+import kotlinx.coroutines.launch
 
 @Composable
 fun SessionDetailScreen(
@@ -117,6 +125,9 @@ fun SessionDetailScreen(
     val locale = LocalAppLocale.current
     val isSpanish = remember(locale) { locale.language.equals("es", ignoreCase = true) }
     val catalogTemplates = remember { container.exerciseCatalogRepository.getAll() }
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val snackbarHostState = remember { SnackbarHostState() }
 
     var editingPair by remember { mutableStateOf<Pair<SessionEntryWithSets, LoggedSet>?>(null) }
     var editingSessionNotes by remember { mutableStateOf(false) }
@@ -130,12 +141,31 @@ fun SessionDetailScreen(
     var showAddExerciseSheet by remember { mutableStateOf(false) }
     var removingEntryId by remember { mutableStateOf<String?>(null) }
     var showShareSheet by remember { mutableStateOf(false) }
+    var showCreateRoutineDialog by remember { mutableStateOf(false) }
+    var routineNameDraft by remember { mutableStateOf("") }
+    var isCreatingRoutine by remember { mutableStateOf(false) }
+    var routineCreateError by remember { mutableStateOf<String?>(null) }
 
     val details = state.details
     val dateFormat = remember(locale) { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, locale) }
+    val canCreateRoutine = remember(details, state.exercisesById) {
+        details != null &&
+            details.session.routineId == null &&
+            details.entries.any { it.entry.exerciseId in state.exercisesById }
+    }
+    val freeWorkoutFallback = stringResource(R.string.common_free_workout)
+    val muscleFocus = remember(details, state.exercisesById) {
+        if (details != null) StatsEngine.muscleFocusForSession(details, state.exercisesById, limit = 2) else emptyList()
+    }
+    val suggestedRoutineName = details?.session?.routineNameSnapshot?.trim().orEmpty()
+        .ifBlank { muscleFocus.map { it.muscle.localizedLabel() }.joinToString(" · ") }
+        .ifBlank { freeWorkoutFallback }
+    val routineNameRequiredText = stringResource(R.string.summary_save_routine_name_required)
+    val routineCreateErrorText = stringResource(R.string.ses_detail_routine_create_error)
 
     Scaffold(
         containerColor = c.canvas,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             ForgeTopBar(
                 title = "",
@@ -194,6 +224,18 @@ fun SessionDetailScreen(
                                         showEditInfoDialog = true
                                     },
                                 )
+                                if (canCreateRoutine) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.summary_add_to_routines)) },
+                                        leadingIcon = { Icon(Icons.Outlined.BookmarkAdd, null) },
+                                        onClick = {
+                                            showTopMenu = false
+                                            routineNameDraft = suggestedRoutineName
+                                            routineCreateError = null
+                                            showCreateRoutineDialog = true
+                                        },
+                                    )
+                                }
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.ses_detail_delete_workout), color = c.destructive) },
                                     leadingIcon = { Icon(Icons.Outlined.Delete, null, tint = c.destructive) },
@@ -788,6 +830,53 @@ fun SessionDetailScreen(
                 vm.repeatWorkout(replaceActive = true, onStarted = onRepeated)
             },
             onDismiss = { showRepeatActiveConfirm = false },
+        )
+    }
+
+    if (showCreateRoutineDialog && details != null) {
+        val savableExerciseNames = remember(details, state.exercisesById) {
+            details.entries
+                .sortedBy { it.entry.position }
+                .filter { it.entry.exerciseId in state.exercisesById }
+                .map { it.entry.exerciseNameSnapshot }
+        }
+        val triggerCreate: () -> Unit = {
+            if (!isCreatingRoutine) {
+                if (routineNameDraft.isBlank()) {
+                    routineCreateError = routineNameRequiredText
+                } else {
+                    isCreatingRoutine = true
+                    routineCreateError = null
+                    vm.saveAsRoutine(routineNameDraft) { savedName ->
+                        isCreatingRoutine = false
+                        if (savedName != null) {
+                            showCreateRoutineDialog = false
+                            scope.launch {
+                                snackbarHostState.showSnackbar(
+                                    context.getString(R.string.ses_detail_routine_created_toast, savedName),
+                                )
+                            }
+                        } else {
+                            routineCreateError = routineCreateErrorText
+                        }
+                    }
+                }
+            }
+        }
+        CreateRoutineFromSessionSheet(
+            title = stringResource(R.string.summary_add_to_routines),
+            subtitle = stringResource(R.string.summary_add_to_routines_subtitle),
+            name = routineNameDraft,
+            onNameChange = {
+                routineNameDraft = it
+                if (routineCreateError != null) routineCreateError = null
+            },
+            exerciseNames = savableExerciseNames,
+            error = routineCreateError,
+            isCreating = isCreatingRoutine,
+            confirmLabel = stringResource(R.string.ses_detail_create_routine_confirm),
+            onConfirm = triggerCreate,
+            onDismiss = { if (!isCreatingRoutine) showCreateRoutineDialog = false },
         )
     }
 

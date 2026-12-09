@@ -63,6 +63,9 @@ class MainViewModel(
     private val _sessionBootChecked = MutableStateFlow(false)
     val sessionBootChecked: StateFlow<Boolean> = _sessionBootChecked.asStateFlow()
 
+    private val _legacyMigrationBootChecked = MutableStateFlow(false)
+    val legacyMigrationBootChecked: StateFlow<Boolean> = _legacyMigrationBootChecked.asStateFlow()
+
     private val _showLegacyMigrationPrompt = MutableStateFlow(false)
     val showLegacyMigrationPrompt: StateFlow<Boolean> = _showLegacyMigrationPrompt.asStateFlow()
 
@@ -175,42 +178,50 @@ class MainViewModel(
     }
 
     fun checkLegacyMigrationOnBoot(context: Context) {
-        if (legacyMigrationChecked || legacyMigrationResolved) return
+        if (legacyMigrationChecked || legacyMigrationResolved) {
+            _legacyMigrationBootChecked.value = true
+            return
+        }
         legacyMigrationChecked = true
         val appContext = context.applicationContext
         legacyMigrationCheckJob = viewModelScope.launch {
-            val handled = container.settingsRepository.isLegacyMigrationHandled()
-            if (handled || legacyMigrationResolved) return@launch
+            try {
+                val handled = container.settingsRepository.isLegacyMigrationHandled()
+                if (handled || legacyMigrationResolved) return@launch
 
-            val isDbEmpty = withContext(Dispatchers.IO) {
-                container.exerciseRepository.getAll().isEmpty() &&
-                    container.routineRepository.getAllWithExercises().isEmpty() &&
-                    container.workoutRepository.getCompletedSessions().isEmpty() &&
-                    container.workoutRepository.getActiveSession() == null
-            }
-            val isSignedIn = container.authManager.currentUser.value != null
-            val installInfo = withContext(Dispatchers.IO) {
-                LegacyTwaDetector.inspectInstallState(appContext)
-            }
-            val shouldPrompt = LegacyTwaDetector.shouldPromptLegacyMigration(
-                firstInstallTime = installInfo.firstInstallTime,
-                lastUpdateTime = installInfo.lastUpdateTime,
-                hasLegacyTwaPrefs = installInfo.hasLegacyTwaPrefs,
-                isNativeDbEmpty = isDbEmpty,
-                alreadyHandled = handled,
-                isSignedIn = isSignedIn,
-            )
-            if (legacyMigrationResolved) return@launch
-            if (shouldPrompt) {
-                _showLegacyMigrationPrompt.value = true
-            } else {
-                container.settingsRepository.setLegacyMigrationHandled(true)
+                val isDbEmpty = withContext(Dispatchers.IO) {
+                    container.exerciseRepository.getAll().isEmpty() &&
+                        container.routineRepository.getAllWithExercises().isEmpty() &&
+                        container.workoutRepository.getCompletedSessions().isEmpty() &&
+                        container.workoutRepository.getActiveSession() == null
+                }
+                val isSignedIn = container.authManager.currentUser.value != null
+                val installInfo = withContext(Dispatchers.IO) {
+                    LegacyTwaDetector.inspectInstallState(appContext)
+                }
+                val shouldPrompt = LegacyTwaDetector.shouldPromptLegacyMigration(
+                    firstInstallTime = installInfo.firstInstallTime,
+                    lastUpdateTime = installInfo.lastUpdateTime,
+                    hasLegacyTwaPrefs = installInfo.hasLegacyTwaPrefs,
+                    isNativeDbEmpty = isDbEmpty,
+                    alreadyHandled = handled,
+                    isSignedIn = isSignedIn,
+                )
+                if (legacyMigrationResolved) return@launch
+                if (shouldPrompt) {
+                    _showLegacyMigrationPrompt.value = true
+                } else {
+                    container.settingsRepository.setLegacyMigrationHandled(true)
+                }
+            } finally {
+                _legacyMigrationBootChecked.value = true
             }
         }
     }
 
     fun dismissLegacyMigrationPrompt() {
         legacyMigrationResolved = true
+        _legacyMigrationBootChecked.value = true
         legacyMigrationCheckJob?.cancel()
         _showLegacyMigrationPrompt.value = false
         viewModelScope.launch {
@@ -220,6 +231,7 @@ class MainViewModel(
 
     fun openLoginFromLegacyMigration() {
         legacyMigrationResolved = true
+        _legacyMigrationBootChecked.value = true
         legacyMigrationCheckJob?.cancel()
         _showLegacyMigrationPrompt.value = false
         _pendingLegacyImport.value = null
@@ -239,6 +251,7 @@ class MainViewModel(
                 SetCounterBackupImporter.parseSetCounterSnapshot(decoded.rawSnapshotJson)
                     .onSuccess { preview ->
                         legacyMigrationResolved = true
+                        _legacyMigrationBootChecked.value = true
                         legacyMigrationCheckJob?.cancel()
                         _showLegacyMigrationPrompt.value = false
                         _pendingLegacyImport.value = preview
@@ -249,6 +262,7 @@ class MainViewModel(
             }
             LegacyMigrationUriResult.Empty -> {
                 legacyMigrationResolved = true
+                _legacyMigrationBootChecked.value = true
                 legacyMigrationCheckJob?.cancel()
                 _showLegacyMigrationPrompt.value = false
                 _authFeedback.value = UiText.Res(R.string.legacy_migration_no_data_found)
@@ -275,6 +289,7 @@ class MainViewModel(
                 SetCounterBackupImporter.parseSetCounterSnapshot(raw).getOrThrow()
             }.onSuccess { preview ->
                 legacyMigrationResolved = true
+                _legacyMigrationBootChecked.value = true
                 legacyMigrationCheckJob?.cancel()
                 _showLegacyMigrationPrompt.value = false
                 _pendingLegacyImport.value = preview
@@ -287,6 +302,7 @@ class MainViewModel(
     fun confirmLegacyImport() {
         val preview = _pendingLegacyImport.value ?: return
         legacyMigrationResolved = true
+        _legacyMigrationBootChecked.value = true
         legacyMigrationCheckJob?.cancel()
         _pendingLegacyImport.value = null
         _showLegacyMigrationPrompt.value = false

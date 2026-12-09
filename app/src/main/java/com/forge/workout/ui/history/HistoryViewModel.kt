@@ -434,6 +434,16 @@ class SessionDetailViewModel(
         }
     }
 
+    fun saveAsRoutine(routineName: String, onResult: (String?) -> Unit) {
+        viewModelScope.launch {
+            val saved = container.workoutEngine.saveSessionAsRoutine(
+                sessionId = sessionId,
+                routineName = routineName,
+            )
+            onResult(saved?.routine?.name)
+        }
+    }
+
     fun deleteSession(onDeleted: () -> Unit) {
         viewModelScope.launch {
             container.workoutRepository.deleteSession(sessionId)

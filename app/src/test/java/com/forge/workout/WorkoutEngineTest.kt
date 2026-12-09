@@ -4,6 +4,7 @@ import com.forge.workout.domain.model.AppSettings
 import com.forge.workout.domain.model.Exercise
 import com.forge.workout.domain.model.ExerciseKind
 import com.forge.workout.domain.model.LoggedSet
+import com.forge.workout.domain.model.ModalityConfig
 import com.forge.workout.domain.model.Routine
 import com.forge.workout.domain.model.RoutineExercise
 import com.forge.workout.domain.model.SessionEntry
@@ -15,6 +16,7 @@ import com.forge.workout.domain.model.WeightCountMode
 import com.forge.workout.domain.model.WorkoutSession
 import com.forge.workout.domain.model.WorkoutSessionWithDetails
 import com.forge.workout.domain.workout.WorkoutEngine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -695,5 +697,240 @@ class WorkoutEngineTest {
             assertTrue(out.updatedSet.isCompleted)
             assertEquals(60, out.startRestSeconds)
         }
+    }
+
+    @Test
+    fun `saveSessionAsRoutine converts finished free workout into reusable routine and links session`() = runTest {
+        val (engine, repos, _) = setupEngine()
+        val (exRepo, rtRepo, wkRepo) = repos
+
+        val bench = Exercise(id = "ex-bench", name = "Bench Press", kind = ExerciseKind.WEIGHT_REPS, defaultRestSeconds = 120)
+        val row = Exercise(id = "ex-row", name = "Cable Row", kind = ExerciseKind.WEIGHT_REPS, defaultRestSeconds = 90)
+        val sprints = Exercise(id = "ex-sprint", name = "Air Bike", kind = ExerciseKind.TIME, defaultRestSeconds = 60)
+        exRepo.upsertAll(listOf(bench, row, sprints))
+
+        rtRepo.saveRoutineWithExercises(
+            Routine(id = "rt-existing", name = "Existing", sortOrder = 3),
+            emptyList(),
+        )
+
+        val ses = WorkoutSessionWithDetails(
+            session = WorkoutSession(
+                id = "ses-free",
+                routineId = null,
+                routineNameSnapshot = "",
+                status = SessionStatus.COMPLETED,
+                startedAt = 1_000L,
+                endedAt = 4_000L,
+            ),
+            entries = listOf(
+                SessionEntryWithSets(
+                    entry = SessionEntry(
+                        id = "e-bench",
+                        sessionId = "ses-free",
+                        exerciseId = bench.id,
+                        position = 0,
+                        exerciseNameSnapshot = bench.name,
+                        exerciseKindSnapshot = ExerciseKind.WEIGHT_REPS,
+                        defaultRestSecondsSnapshot = 150,
+                        supersetGroup = "ss-1",
+                        notes = " Pause on chest ",
+                    ),
+                    sets = listOf(
+                        LoggedSet("b-w", "e-bench", 0, setType = SetType.WARMUP, weightKg = 40.0, reps = 10, completedAt = 1_100L),
+                        LoggedSet("b-1", "e-bench", 1, setType = SetType.WORKING, weightKg = 80.0, reps = 8, rir = 2, completedAt = 1_200L),
+                        LoggedSet("b-2", "e-bench", 2, setType = SetType.WORKING, weightKg = 80.0, reps = 8, rir = 2, completedAt = 1_300L),
+                        LoggedSet("b-3", "e-bench", 3, setType = SetType.WORKING, weightKg = 80.0, reps = 8, rir = 2, completedAt = null),
+                    ),
+                ),
+                SessionEntryWithSets(
+                    entry = SessionEntry(
+                        id = "e-row",
+                        sessionId = "ses-free",
+                        exerciseId = row.id,
+                        position = 1,
+                        exerciseNameSnapshot = row.name,
+                        exerciseKindSnapshot = ExerciseKind.WEIGHT_REPS,
+                        defaultRestSecondsSnapshot = 90,
+                        supersetGroup = "ss-1",
+                    ),
+                    sets = listOf(
+                        LoggedSet("r-1", "e-row", 0, setType = SetType.WORKING, weightKg = 60.0, reps = 12, completedAt = 2_000L),
+                        LoggedSet("r-2", "e-row", 1, setType = SetType.WORKING, weightKg = 65.0, reps = 10, completedAt = 2_100L),
+                    ),
+                ),
+                SessionEntryWithSets(
+                    entry = SessionEntry(
+                        id = "e-sprint",
+                        sessionId = "ses-free",
+                        exerciseId = sprints.id,
+                        position = 2,
+                        exerciseNameSnapshot = sprints.name,
+                        exerciseKindSnapshot = ExerciseKind.TABATA,
+                        tabataWorkSeconds = 20,
+                        tabataRestSeconds = 10,
+                        tabataRounds = 8,
+                        modalityConfig = ModalityConfig(tabataWorkSeconds = 20, tabataRestSeconds = 10, tabataRounds = 8),
+                    ),
+                    sets = listOf(
+                        LoggedSet("s-1", "e-sprint", 0, setType = SetType.WORKING, timeSeconds = 240, completedAt = 3_000L),
+                    ),
+                ),
+            ),
+        )
+        wkRepo.saveFullSession(ses)
+
+        val saved = engine.saveSessionAsRoutine("ses-free", "  Upper Power  ", nowEpochMs = 5_000L)
+        assertNotNull(saved)
+        saved!!
+        assertEquals("Upper Power", saved.routine.name)
+        assertEquals(4, saved.routine.sortOrder)
+        assertEquals(5_000L, saved.routine.createdAt)
+        assertEquals(3, saved.items.size)
+
+        // Bench: warmup and uncompleted set excluded -> 2 uniform working sets collapsed
+        val benchRx = saved.items[0].prescription
+        assertEquals(bench.id, benchRx.exerciseId)
+        assertEquals(2, benchRx.targetSets)
+        assertEquals(80.0, benchRx.targetWeightKg!!, 0.001)
+        assertEquals(8, benchRx.targetReps)
+        assertNull(benchRx.targetRepsMax)
+        assertEquals(2, benchRx.targetRir)
+        assertTrue(benchRx.setTargets.isEmpty())
+        assertEquals(150, benchRx.restSeconds)
+        assertEquals("ss-1", benchRx.supersetGroup)
+        assertEquals("Pause on chest", benchRx.notes)
+
+        // Row: varied working sets preserved in setTargets with min/max reps
+        val rowRx = saved.items[1].prescription
+        assertEquals(2, rowRx.targetSets)
+        assertEquals(2, rowRx.setTargets.size)
+        assertEquals(60.0, rowRx.setTargets[0].weightKg!!, 0.001)
+        assertEquals(12, rowRx.setTargets[0].reps)
+        assertEquals(65.0, rowRx.setTargets[1].weightKg!!, 0.001)
+        assertEquals(10, rowRx.setTargets[1].reps)
+        assertEquals(10, rowRx.targetReps)
+        assertEquals(12, rowRx.targetRepsMax)
+        assertEquals("ss-1", rowRx.supersetGroup)
+
+        // Air Bike: overridden TABATA modality preserved
+        val sprintRx = saved.items[2].prescription
+        assertEquals(ExerciseKind.TABATA, sprintRx.kindOverride)
+        assertEquals(20, sprintRx.tabataWorkSeconds)
+        assertEquals(10, sprintRx.tabataRestSeconds)
+        assertEquals(8, sprintRx.tabataRounds)
+        assertEquals(1, sprintRx.targetSets)
+
+        // Completed session linked to the new routine
+        val updatedSession = wkRepo.getSessionById("ses-free")!!.session
+        assertEquals(saved.routine.id, updatedSession.routineId)
+        assertEquals("Upper Power", updatedSession.routineNameSnapshot)
+
+        // Starting a new workout from the saved routine succeeds
+        val restarted = engine.startFromRoutine(saved.routine.id, nowEpochMs = 10_000L)
+        assertNotNull(restarted)
+        assertEquals(saved.routine.id, restarted!!.session.routineId)
+        assertEquals("Upper Power", restarted.session.routineNameSnapshot)
+        assertEquals(3, restarted.entries.size)
+        assertEquals(2, restarted.entries[0].sets.size)
+        assertEquals(2, restarted.entries[1].sets.size)
+    }
+
+    @Test
+    fun `saveSessionAsRoutine handles edge cases safely`() = runTest {
+        val (engine, repos, _) = setupEngine()
+        val (exRepo, _, wkRepo) = repos
+
+        val squat = Exercise(id = "ex-squat", name = "Squat", kind = ExerciseKind.WEIGHT_REPS)
+        exRepo.upsert(squat)
+
+        // Empty session
+        val emptySes = WorkoutSessionWithDetails(
+            session = WorkoutSession(id = "ses-empty", status = SessionStatus.COMPLETED, startedAt = 1_000L, endedAt = 2_000L),
+            entries = emptyList(),
+        )
+        wkRepo.saveFullSession(emptySes)
+        assertNull(engine.saveSessionAsRoutine("ses-empty", "Empty"))
+        assertNull(engine.saveSessionAsRoutine("ses-missing", "Missing"))
+
+        // Session with deleted catalog exercise + uncompleted working sets + singleton superset cleanup
+        val ses = WorkoutSessionWithDetails(
+            session = WorkoutSession(id = "ses-edge", status = SessionStatus.COMPLETED, startedAt = 1_000L, endedAt = 3_000L),
+            entries = listOf(
+                SessionEntryWithSets(
+                    entry = SessionEntry("e-del", "ses-edge", "ex-deleted", 0, "Deleted", ExerciseKind.WEIGHT_REPS, supersetGroup = "ss-x"),
+                    sets = listOf(LoggedSet("d-1", "e-del", 0, weightKg = 20.0, reps = 10, completedAt = 1_500L)),
+                ),
+                SessionEntryWithSets(
+                    entry = SessionEntry("e-sq", "ses-edge", squat.id, 1, squat.name, ExerciseKind.WEIGHT_REPS, supersetGroup = "ss-x"),
+                    sets = listOf(
+                        LoggedSet("sq-w", "e-sq", 0, setType = SetType.WARMUP, weightKg = 40.0, reps = 5, completedAt = null),
+                        LoggedSet("sq-1", "e-sq", 1, setType = SetType.WORKING, targetWeightKg = 100.0, targetReps = 5, completedAt = null),
+                        LoggedSet("sq-2", "e-sq", 2, setType = SetType.WORKING, targetWeightKg = 100.0, targetReps = 5, completedAt = null),
+                    ),
+                ),
+            ),
+        )
+        wkRepo.saveFullSession(ses)
+
+        // Blank name rejected
+        assertNull(engine.saveSessionAsRoutine("ses-edge", "   "))
+
+        val saved = engine.saveSessionAsRoutine("ses-edge", "Leg Day")!!
+        assertEquals(1, saved.items.size)
+        val sqRx = saved.items[0].prescription
+        assertEquals(squat.id, sqRx.exerciseId)
+        assertNull(sqRx.supersetGroup)
+        assertEquals(2, sqRx.targetSets)
+        assertEquals(100.0, sqRx.targetWeightKg!!, 0.001)
+        assertEquals(5, sqRx.targetReps)
+    }
+
+    @Test
+    fun `repeatSession marks active repeated session and start or end clears it`() = runTest {
+        val (engine, repos, setRepo) = setupEngine()
+        val (exRepo, rtRepo, wkRepo) = repos
+
+        val bench = Exercise(id = "ex-bench", name = "Bench Press", kind = ExerciseKind.WEIGHT_REPS)
+        exRepo.upsert(bench)
+        val rt = Routine(id = "rt-1", name = "Push")
+        rtRepo.saveRoutineWithExercises(
+            rt,
+            listOf(RoutineExercise("rx-1", rt.id, bench.id, 0, targetSets = 2)),
+        )
+
+        val free = engine.startFreeWorkout(nowEpochMs = 1_000L)
+        assertNull(setRepo.repeatedActiveSessionIdFlow.first())
+        engine.finishWorkout(free.session.id, nowEpochMs = 2_000L)
+        assertNull(setRepo.repeatedActiveSessionIdFlow.first())
+
+        val pastFree = WorkoutSessionWithDetails(
+            session = WorkoutSession(id = "ses-past-free", routineId = null, status = SessionStatus.COMPLETED, startedAt = 500L, endedAt = 900L),
+            entries = listOf(
+                SessionEntryWithSets(
+                    entry = SessionEntry("e1", "ses-past-free", bench.id, 0, bench.name, ExerciseKind.WEIGHT_REPS),
+                    sets = listOf(LoggedSet("s1", "e1", 0, weightKg = 60.0, reps = 8, completedAt = 800L)),
+                ),
+            ),
+        )
+        wkRepo.saveFullSession(pastFree)
+
+        val repeated = engine.repeatSession(pastFree.session.id, nowEpochMs = 3_000L)!!
+        assertEquals(repeated.session.id, setRepo.repeatedActiveSessionIdFlow.first())
+
+        engine.finishWorkout(repeated.session.id, nowEpochMs = 4_000L)
+        assertNull(setRepo.repeatedActiveSessionIdFlow.first())
+
+        val repeatedAgain = engine.repeatSession(pastFree.session.id, nowEpochMs = 5_000L)!!
+        assertEquals(repeatedAgain.session.id, setRepo.repeatedActiveSessionIdFlow.first())
+
+        engine.discardWorkout(repeatedAgain.session.id)
+        assertNull(setRepo.repeatedActiveSessionIdFlow.first())
+
+        val repeatedThird = engine.repeatSession(pastFree.session.id, nowEpochMs = 6_000L)!!
+        assertEquals(repeatedThird.session.id, setRepo.repeatedActiveSessionIdFlow.first())
+        engine.discardWorkout(repeatedThird.session.id)
+        engine.startFromRoutine(rt.id, nowEpochMs = 7_000L)
+        assertNull(setRepo.repeatedActiveSessionIdFlow.first())
     }
 }

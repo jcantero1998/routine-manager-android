@@ -1114,7 +1114,7 @@ fun ActiveWorkoutScreen(
                 val activeTabata = state.workoutTabata.takeIf { it.entryId == curEntry.id }
                 val activeRunner = state.modalityRunner.takeIf { it.entryId == curEntry.id }
                 val isLastExercise = state.currentEntryIndex >= entries.lastIndex
-                val isFreeWorkout = session.routineId == null
+                val isNewFreeWorkout = session.routineId == null && !state.isRepeatedSession
 
                 val circuitGroupEntries = if (curEntry.isCircuitStation && !curEntry.supersetGroup.isNullOrBlank()) {
                     entries.filter { it.entry.supersetGroup == curEntry.supersetGroup }
@@ -1378,7 +1378,7 @@ fun ActiveWorkoutScreen(
                         tooltip = stringResource(R.string.tooltip_workout_next_exercise),
                         onClick = vm::nextEntry,
                     )
-                    isFreeWorkout -> BottomCtaSpec(
+                    isNewFreeWorkout -> BottomCtaSpec(
                         text = stringResource(R.string.workout_add_exercise_cta),
                         icon = Icons.Default.Add,
                         tooltip = stringResource(R.string.tooltip_workout_add_exercise),
@@ -1396,7 +1396,7 @@ fun ActiveWorkoutScreen(
                     text = ctaSpec.text,
                     icon = ctaSpec.icon,
                     enabled = !isFinishing,
-                    loading = isFinishing && actionSet == null && isLastExercise && !isFreeWorkout,
+                    loading = isFinishing && actionSet == null && isLastExercise && !isNewFreeWorkout,
                     tooltip = ctaSpec.tooltip,
                     onClick = {
                         focusManager.clearFocus(force = true)

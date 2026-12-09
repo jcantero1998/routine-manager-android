@@ -35,9 +35,11 @@ class FakeSettingsRepository(
     private var standaloneTimersJson: String? = null
     private var lastAutoBackupAt: Long? = null
     private var lastGcAt: Long? = null
+    private val repeatedSessionIdState = MutableStateFlow<String?>(null)
 
     override val settingsFlow: Flow<AppSettings> = settingsState
     override val restTimerStateFlow: Flow<ActiveRestTimerState> = restState
+    override val repeatedActiveSessionIdFlow: Flow<String?> = repeatedSessionIdState
 
     override suspend fun getSettings(): AppSettings = settingsState.value
 
@@ -75,6 +77,10 @@ class FakeSettingsRepository(
 
     override suspend fun setLastGcAt(ts: Long) {
         lastGcAt = ts
+    }
+
+    override suspend fun setRepeatedActiveSessionId(sessionId: String?) {
+        repeatedSessionIdState.value = sessionId?.takeIf { it.isNotBlank() }
     }
 }
 

@@ -52,6 +52,10 @@ interface SettingsRepository {
     /** Whether legacy TWA -> native upgrade migration check has already been resolved. */
     suspend fun isLegacyMigrationHandled(): Boolean = true
     suspend fun setLegacyMigrationHandled(handled: Boolean) {}
+
+    /** Session ID of an active workout started via [com.forge.workout.domain.workout.WorkoutEngine.repeatSession], or null. */
+    val repeatedActiveSessionIdFlow: Flow<String?> get() = flowOf(null)
+    suspend fun setRepeatedActiveSessionId(sessionId: String?) {}
 }
 
 internal fun resolveStoredThemeColor(
@@ -116,6 +120,7 @@ class DataStoreSettingsRepository(
         val LAST_GC_AT = longPreferencesKey("last_gc_at")
         val WORKOUT_GUIDE_SEEN = booleanPreferencesKey("workout_guide_seen")
         val LEGACY_MIGRATION_HANDLED = booleanPreferencesKey("legacy_migration_handled")
+        val REPEATED_ACTIVE_SESSION_ID = stringPreferencesKey("repeated_active_session_id")
 
         // Persisted Active Rest Timer State
         val REST_ACTIVE = booleanPreferencesKey("rest_active")
@@ -232,6 +237,20 @@ class DataStoreSettingsRepository(
 
     override suspend fun setLegacyMigrationHandled(handled: Boolean) {
         dataStore.edit { prefs -> prefs[Keys.LEGACY_MIGRATION_HANDLED] = handled }
+    }
+
+    override val repeatedActiveSessionIdFlow: Flow<String?> = dataStore.data.map { prefs ->
+        prefs[Keys.REPEATED_ACTIVE_SESSION_ID]
+    }
+
+    override suspend fun setRepeatedActiveSessionId(sessionId: String?) {
+        dataStore.edit { prefs ->
+            if (sessionId.isNullOrBlank()) {
+                prefs.remove(Keys.REPEATED_ACTIVE_SESSION_ID)
+            } else {
+                prefs[Keys.REPEATED_ACTIVE_SESSION_ID] = sessionId
+            }
+        }
     }
 
     private fun mapSettings(prefs: Preferences): AppSettings {

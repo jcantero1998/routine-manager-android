@@ -948,6 +948,16 @@
     <string name="summary_share_page_footer">Page %1$d</string>
     <string name="summary_share_session_notes">Session Notes</string>
     <string name="summary_share_pr_highlights">Personal Records</string>
+    <string name="summary_add_to_routines">Add to my routines</string>
+    <string name="summary_add_to_routines_subtitle">Create a routine from this free workout</string>
+    <string name="summary_save_routine_name_label">Routine name</string>
+    <string name="summary_save_routine_name_placeholder">e.g. Upper Body</string>
+    <string name="summary_save_routine_name_required">Enter a routine name</string>
+    <string name="summary_create_routine_prompt_title">Create a routine?</string>
+    <string name="summary_create_routine_not_now">Not now</string>
+    <string name="ses_detail_create_routine_confirm">Create routine</string>
+    <string name="ses_detail_routine_created_toast">Added to your routines as “%1$s”</string>
+    <string name="ses_detail_routine_create_error">Could not create routine</string>
 
     <!-- History & Comparison & Manual Log -->
     <string name="history_search_hint">Search log…</string>

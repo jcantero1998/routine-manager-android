@@ -150,6 +150,9 @@ fun WorkoutSummaryScreen(
     var isSaving by remember { mutableStateOf(false) }
     var expandedEntryIds by remember(details.session.id) { mutableStateOf(emptySet<String>()) }
     var showShareSheet by rememberSaveable(details.session.id) { mutableStateOf(false) }
+    var showCreateRoutineSheet by rememberSaveable(details.session.id) { mutableStateOf(false) }
+    var routineNameDraft by rememberSaveable(details.session.id) { mutableStateOf("") }
+    var routineNameError by remember { mutableStateOf<String?>(null) }
     val scrollState = rememberScrollState()
 
     LaunchedEffect(cooldownExpanded) {
@@ -213,6 +216,23 @@ fun WorkoutSummaryScreen(
     val muscleFocus = remember(details, exercisesById) {
         StatsEngine.muscleFocusForSession(details, exercisesById, limit = 6)
     }
+    val hasSavableExercises = remember(details.entries, exercisesById) {
+        details.entries.any { it.entry.exerciseId in exercisesById }
+    }
+    val canPromptCreateRoutine = details.session.routineId == null && hasSavableExercises
+    val savableExerciseNames = remember(details.entries, exercisesById) {
+        details.entries
+            .sortedBy { it.entry.position }
+            .filter { it.entry.exerciseId in exercisesById }
+            .map { it.entry.exerciseNameSnapshot }
+    }
+    val freeWorkoutFallback = stringResource(R.string.common_free_workout)
+    val suggestedRoutineName = muscleFocus
+        .take(2)
+        .map { it.muscle.localizedLabel() }
+        .joinToString(" · ")
+        .ifBlank { freeWorkoutFallback }
+    val routineNameRequiredText = stringResource(R.string.summary_save_routine_name_required)
 
     val totalCompletedReps = remember(details) {
         details.entries.sumOf { entry ->
@@ -254,7 +274,7 @@ fun WorkoutSummaryScreen(
         stringResource(R.string.summary_tag_walk),
         stringResource(R.string.summary_tag_breathing),
     )
-    val saveAndExit: () -> Unit = {
+    val persistAndExit: (String?) -> Unit = { createRoutineName ->
         if (!isSaving) {
             isSaving = true
             scope.launch {
@@ -267,7 +287,14 @@ fun WorkoutSummaryScreen(
                             notes = cooldownNotes,
                         )
                     }
+                    if (!createRoutineName.isNullOrBlank()) {
+                        container.workoutEngine.saveSessionAsRoutine(
+                            sessionId = sessionId,
+                            routineName = createRoutineName,
+                        )
+                    }
                     withContext(Dispatchers.Main.immediate) {
+                        showCreateRoutineSheet = false
                         onDone()
                     }
                 } finally {
@@ -277,7 +304,7 @@ fun WorkoutSummaryScreen(
         }
     }
 
-    BackHandler(onBack = saveAndExit)
+    BackHandler(onBack = { persistAndExit(null) })
 
     Scaffold(
         containerColor = c.canvas,
@@ -296,7 +323,17 @@ fun WorkoutSummaryScreen(
                         enabled = !isSaving,
                         loading = isSaving,
                         icon = Icons.Default.Check,
-                        onClick = saveAndExit,
+                        onClick = {
+                            if (canPromptCreateRoutine) {
+                                if (routineNameDraft.isBlank()) {
+                                    routineNameDraft = suggestedRoutineName
+                                }
+                                routineNameError = null
+                                showCreateRoutineSheet = true
+                            } else {
+                                persistAndExit(null)
+                            }
+                        },
                         modifier = Modifier.fillMaxWidth(),
                         tooltip = stringResource(R.string.tooltip_summary_save),
                     )
@@ -815,6 +852,32 @@ fun WorkoutSummaryScreen(
 
             Spacer(Modifier.height(28.dp))
         }
+    }
+
+    if (showCreateRoutineSheet) {
+        CreateRoutineFromSessionSheet(
+            title = stringResource(R.string.summary_create_routine_prompt_title),
+            subtitle = stringResource(R.string.summary_add_to_routines_subtitle),
+            name = routineNameDraft,
+            onNameChange = {
+                routineNameDraft = it
+                if (routineNameError != null) routineNameError = null
+            },
+            exerciseNames = savableExerciseNames,
+            error = routineNameError,
+            isCreating = isSaving,
+            confirmLabel = stringResource(R.string.ses_detail_create_routine_confirm),
+            onConfirm = {
+                if (routineNameDraft.isBlank()) {
+                    routineNameError = routineNameRequiredText
+                } else {
+                    persistAndExit(routineNameDraft)
+                }
+            },
+            secondaryLabel = stringResource(R.string.summary_create_routine_not_now),
+            onSecondary = { persistAndExit(null) },
+            onDismiss = { if (!isSaving) showCreateRoutineSheet = false },
+        )
     }
 
     if (showShareSheet) {

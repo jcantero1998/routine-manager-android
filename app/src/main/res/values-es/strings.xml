@@ -948,6 +948,16 @@
     <string name="summary_share_page_footer">Página %1$d</string>
     <string name="summary_share_session_notes">Notas de la sesión</string>
     <string name="summary_share_pr_highlights">Récords personales</string>
+    <string name="summary_add_to_routines">Añadir a mis rutinas</string>
+    <string name="summary_add_to_routines_subtitle">Crea una rutina a partir de este entreno libre</string>
+    <string name="summary_save_routine_name_label">Nombre de la rutina</string>
+    <string name="summary_save_routine_name_placeholder">ej. Torso</string>
+    <string name="summary_save_routine_name_required">Escribe un nombre para la rutina</string>
+    <string name="summary_create_routine_prompt_title">¿Crear una rutina?</string>
+    <string name="summary_create_routine_not_now">Ahora no</string>
+    <string name="ses_detail_create_routine_confirm">Crear rutina</string>
+    <string name="ses_detail_routine_created_toast">Añadida a tus rutinas como «%1$s»</string>
+    <string name="ses_detail_routine_create_error">No se pudo crear la rutina</string>
 
     <!-- History & Comparison & Manual Log -->
     <string name="history_search_hint">Buscar en historial…</string>

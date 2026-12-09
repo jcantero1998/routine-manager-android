@@ -134,6 +134,7 @@ class MainActivity : ComponentActivity() {
             val showLegacyMigrationPrompt by mainVm.showLegacyMigrationPrompt.collectAsStateWithLifecycle()
             val pendingLegacyImport by mainVm.pendingLegacyImport.collectAsStateWithLifecycle()
             val pendingOpenLogin by mainVm.pendingOpenLogin.collectAsStateWithLifecycle()
+            val legacyMigrationBootChecked by mainVm.legacyMigrationBootChecked.collectAsStateWithLifecycle()
 
             val legacyBackupPicker = rememberLauncherForActivityResult(
                 contract = ActivityResultContracts.OpenDocument(),
@@ -225,6 +226,7 @@ class MainActivity : ComponentActivity() {
                             container = container,
                             activeSession = activeSession,
                             sessionBootChecked = sessionBootChecked,
+                            legacyMigrationBootChecked = legacyMigrationBootChecked,
                             restTimerState = restState,
                             openWorkoutSignal = openWorkoutSignal,
                             onConsumedOpenWorkoutSignal = { openWorkoutSignal = 0 },

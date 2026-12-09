@@ -55,6 +55,7 @@ data class ActiveWorkoutUiState(
     val catalogExercises: List<Exercise> = emptyList(),
     val completedSessions: List<WorkoutSessionWithDetails> = emptyList(),
     val isAutomaticRoutine: Boolean = false,
+    val isRepeatedSession: Boolean = false,
     val latestBodyweightKg: Double? = null,
     val workoutTabata: WorkoutTabataState = WorkoutTabataState(),
     val modalityRunner: WorkoutModalityRunnerState = WorkoutModalityRunnerState(),
@@ -152,6 +153,7 @@ class ActiveWorkoutViewModel(
         container.workoutRepository.observeCompletedSessions(),
         container.metricsRepository.observeBodyweight(),
         container.routineRepository.observeAllWithExercises(),
+        container.settingsRepository.repeatedActiveSessionIdFlow,
         localFlagsFlow,
     ) { arr ->
         val active = arr[0] as WorkoutSessionWithDetails?
@@ -165,7 +167,8 @@ class ActiveWorkoutViewModel(
         val bwList = arr[5] as List<com.forge.workout.domain.model.BodyweightEntry>
         @Suppress("UNCHECKED_CAST")
         val routines = arr[6] as List<com.forge.workout.domain.model.RoutineWithExercises>
-        val flags = arr[7] as LocalUiFlags
+        val repeatedSessionId = arr[7] as String?
+        val flags = arr[8] as LocalUiFlags
 
         if (active != null && initializedEntryForSessionId != active.session.id) {
             initializedEntryForSessionId = active.session.id
@@ -199,6 +202,7 @@ class ActiveWorkoutViewModel(
             catalogExercises = allExercises,
             completedSessions = history,
             isAutomaticRoutine = isAutomatic,
+            isRepeatedSession = active != null && repeatedSessionId == active.session.id,
             latestBodyweightKg = bwList.firstOrNull()?.weightKg,
             workoutTabata = flags.tabata,
             modalityRunner = flags.modalityRunner,

@@ -2,6 +2,8 @@ package com.forge.workout.ui.navigation
 
 import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -221,6 +223,7 @@ fun ForgeAppShell(
     pendingInviteToken: String? = null,
     onConsumedInviteToken: () -> Unit = {},
     sessionBootChecked: Boolean = true,
+    legacyMigrationBootChecked: Boolean = true,
     suppressOnboarding: Boolean = false,
     pendingOpenLogin: Boolean = false,
     onConsumedOpenLogin: () -> Unit = {},
@@ -244,6 +247,8 @@ fun ForgeAppShell(
         .collectAsStateWithLifecycle(initialValue = null)
     var autoPromptedOnboarding by rememberSaveable { mutableStateOf(false) }
     var onboardingAutoOpened by rememberSaveable { mutableStateOf(false) }
+    var bootResolved by rememberSaveable { mutableStateOf(false) }
+    var awaitingInitialOnboardingRoute by remember { mutableStateOf(false) }
 
     LaunchedEffect(
         loadedSettings,
@@ -251,24 +256,35 @@ fun ForgeAppShell(
         loadedRoutines,
         loadedSessions,
         activeSession,
+        sessionBootChecked,
+        legacyMigrationBootChecked,
         currentRoute,
         pendingInviteToken,
         pendingPasswordRecovery,
         pendingSharedRoutineText,
         suppressOnboarding,
+        bootResolved,
     ) {
         val s = loadedSettings ?: return@LaunchedEffect
         val exs = loadedExercises ?: return@LaunchedEffect
         val rts = loadedRoutines ?: return@LaunchedEffect
         val sess = loadedSessions ?: return@LaunchedEffect
+        if (!sessionBootChecked || !legacyMigrationBootChecked) return@LaunchedEffect
+
         val isEmpty = exs.isEmpty() && rts.isEmpty() && sess.isEmpty() && activeSession == null
         val needsOnboarding = !s.onboardingCompleted && isEmpty
 
         if (!needsOnboarding) {
             autoPromptedOnboarding = false
+            if (awaitingInitialOnboardingRoute) {
+                awaitingInitialOnboardingRoute = false
+            }
             if (onboardingAutoOpened && currentRoute == ForgeRoutes.ONBOARDING) {
                 onboardingAutoOpened = false
                 navController.popBackStack(ForgeRoutes.HOME, inclusive = false)
+            }
+            if (!bootResolved) {
+                bootResolved = true
             }
         } else if (
             !suppressOnboarding &&
@@ -281,9 +297,17 @@ fun ForgeAppShell(
         ) {
             autoPromptedOnboarding = true
             onboardingAutoOpened = true
+            if (!bootResolved) {
+                awaitingInitialOnboardingRoute = true
+            }
             navController.navigate(ForgeRoutes.ONBOARDING) {
                 popUpTo(ForgeRoutes.HOME) { inclusive = false }
                 launchSingleTop = true
+            }
+        } else if (!bootResolved) {
+            if (!awaitingInitialOnboardingRoute || currentRoute == ForgeRoutes.ONBOARDING || suppressOnboarding) {
+                awaitingInitialOnboardingRoute = false
+                bootResolved = true
             }
         }
     }
@@ -419,7 +443,8 @@ fun ForgeAppShell(
 
     val c = ForgeThemeTokens.colors
 
-    Scaffold(
+    Box(modifier = Modifier.fillMaxSize()) {
+        Scaffold(
         containerColor = c.canvas,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
@@ -610,7 +635,16 @@ fun ForgeAppShell(
                 .fillMaxSize()
                 .padding(innerPadding),
         ) {
-            composable(ForgeRoutes.HOME) {
+            composable(
+                route = ForgeRoutes.HOME,
+                exitTransition = {
+                    if (targetState.destination.route == ForgeRoutes.ONBOARDING && onboardingAutoOpened) {
+                        ExitTransition.None
+                    } else {
+                        null
+                    }
+                },
+            ) {
                 TodayScreen(
                     container = container,
                     onOpenSettings = { navController.navigate(ForgeRoutes.SETTINGS) },
@@ -1245,7 +1279,12 @@ fun ForgeAppShell(
                 HelpScreen(onBack = { navController.popBackStack() })
             }
 
-            composable(ForgeRoutes.ONBOARDING) {
+            composable(
+                route = ForgeRoutes.ONBOARDING,
+                enterTransition = {
+                    if (onboardingAutoOpened) EnterTransition.None else null
+                },
+            ) {
                 OnboardingScreen(
                     container = container,
                     onBack = {
@@ -1268,6 +1307,14 @@ fun ForgeAppShell(
                     },
                 )
             }
+        }
+        }
+        if (!bootResolved) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(c.canvas),
+            )
         }
     }
 }
