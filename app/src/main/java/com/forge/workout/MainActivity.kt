@@ -43,6 +43,7 @@ import com.forge.workout.domain.model.AppLanguage
 import com.forge.workout.domain.util.UnitConverter
 import com.forge.workout.domain.workout.IdleSessionPolicy
 import com.forge.workout.service.RestTimerForegroundService
+import com.forge.workout.widget.ActiveWorkoutWidgetProvider
 import com.forge.workout.ui.account.launchWebBridgeCustomTab
 import com.forge.workout.ui.components.ForgeConfirmDialog
 import com.forge.workout.ui.components.OledDimHost
@@ -58,6 +59,7 @@ import java.util.Locale
 class MainActivity : ComponentActivity() {
 
     private var openWorkoutSignal by mutableIntStateOf(0)
+    private var openRoutinesSignal by mutableIntStateOf(0)
     private var incomingShareText by mutableStateOf<String?>(null)
     private var pendingAuthCallbackUri by mutableStateOf<String?>(null)
     private var pendingInviteRaw by mutableStateOf<String?>(null)
@@ -230,6 +232,8 @@ class MainActivity : ComponentActivity() {
                             restTimerState = restState,
                             openWorkoutSignal = openWorkoutSignal,
                             onConsumedOpenWorkoutSignal = { openWorkoutSignal = 0 },
+                            openRoutinesSignal = openRoutinesSignal,
+                            onConsumedOpenRoutinesSignal = { openRoutinesSignal = 0 },
                             onDismissRecoveryForIntent = { mainVm.dismissRecoveryPrompt() },
                             pendingSharedRoutineText = pendingShareText,
                             onConsumedSharedRoutineText = mainVm::consumeSharedRoutineText,
@@ -422,6 +426,10 @@ class MainActivity : ComponentActivity() {
         if (intent.getBooleanExtra(RestTimerForegroundService.EXTRA_OPEN_WORKOUT, false)) {
             openWorkoutSignal += 1
             intent.removeExtra(RestTimerForegroundService.EXTRA_OPEN_WORKOUT)
+        }
+        if (intent.getBooleanExtra(ActiveWorkoutWidgetProvider.EXTRA_OPEN_ROUTINES, false)) {
+            openRoutinesSignal += 1
+            intent.removeExtra(ActiveWorkoutWidgetProvider.EXTRA_OPEN_ROUTINES)
         }
         if (intent.action == Intent.ACTION_VIEW) {
             val dataString = intent.dataString

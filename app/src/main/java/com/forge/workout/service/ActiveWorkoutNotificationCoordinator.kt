@@ -8,6 +8,7 @@ import com.forge.workout.data.preferences.SettingsRepository
 import com.forge.workout.data.repository.WorkoutRepository
 import com.forge.workout.domain.workout.ActiveWorkoutFocusStore
 import com.forge.workout.domain.workout.RestTimerController
+import com.forge.workout.widget.ActiveWorkoutWidgetProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.combine
@@ -49,6 +50,7 @@ class ActiveWorkoutNotificationCoordinator(
             val shouldShowRestOnly = !shouldShowWorkout && hasLiveRest && settings.showRestCountdownNotification
             shouldShowWorkout to (shouldShowRestOnly to hasLiveRest)
         }.onEach { (shouldShowWorkout, restFlags) ->
+            runCatching { ActiveWorkoutWidgetProvider.updateAll(context) }
             val (shouldShowRestOnly, hasLiveRest) = restFlags
             if (shouldShowWorkout || shouldShowRestOnly) {
                 val intent = Intent(context, RestTimerForegroundService::class.java).apply {

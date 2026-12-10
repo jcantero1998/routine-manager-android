@@ -215,6 +215,8 @@ fun ForgeAppShell(
     restTimerState: ActiveRestTimerState,
     openWorkoutSignal: Int,
     onConsumedOpenWorkoutSignal: () -> Unit = {},
+    openRoutinesSignal: Int = 0,
+    onConsumedOpenRoutinesSignal: () -> Unit = {},
     onDismissRecoveryForIntent: () -> Unit = {},
     pendingSharedRoutineText: String? = null,
     onConsumedSharedRoutineText: () -> Unit = {},
@@ -344,6 +346,17 @@ fun ForgeAppShell(
                 }
             }
             onConsumedOpenWorkoutSignal()
+        }
+    }
+
+    LaunchedEffect(openRoutinesSignal) {
+        if (openRoutinesSignal > 0) {
+            navController.navigate(ForgeRoutes.ROUTINES) {
+                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                launchSingleTop = true
+                restoreState = false
+            }
+            onConsumedOpenRoutinesSignal()
         }
     }
 

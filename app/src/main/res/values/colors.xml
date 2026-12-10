@@ -27,4 +27,13 @@
     <color name="notif_chrono_fg_violet">#7E22CE</color>
     <color name="notif_chrono_bg_rose">#FFEBEF</color>
     <color name="notif_chrono_fg_rose">#BE123C</color>
+
+    <color name="widget_surface">#FAF9F5</color>
+    <color name="widget_border">#E5E1D8</color>
+    <color name="widget_cta_bg">#161615</color>
+    <color name="widget_cta_fg">#FAF9F5</color>
+    <color name="widget_pill_bg">#EFECE6</color>
+    <color name="widget_pill_stroke">#E2DED5</color>
+    <color name="widget_tile_bg">#F2F0EB</color>
+    <color name="widget_tile_stroke">#E6E2DA</color>
 </resources>
