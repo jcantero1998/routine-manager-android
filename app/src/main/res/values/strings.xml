@@ -1782,6 +1782,11 @@
     <string name="workout_quick_notes">Notes</string>
     <string name="workout_actions_exercise_section">Current exercise</string>
     <string name="workout_actions_session_section">Session</string>
+    <string name="workout_show_on_watch_menu">Show on watch</string>
+    <string name="tooltip_workout_show_on_watch">Open the active workout directly on your Wear OS watch</string>
+    <string name="workout_show_on_watch_opened">Opening on your watch…</string>
+    <string name="workout_show_on_watch_no_device">No Wear OS watch connected</string>
+    <string name="workout_show_on_watch_failed">Could not open on watch</string>
     <string name="workout_set_target_header">Set %1$d/%2$d</string>
     <string name="workout_weight_step_desc">Change weight increment</string>
     <string name="warmup_cancel_title">Cancel Workout?</string>

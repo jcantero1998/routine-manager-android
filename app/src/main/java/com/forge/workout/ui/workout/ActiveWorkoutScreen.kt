@@ -118,6 +118,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.forge.workout.R
 import com.forge.workout.di.AppContainer
+import com.forge.workout.service.WearOpenResult
 import com.forge.workout.domain.model.ExerciseKind
 import com.forge.workout.domain.model.LoggedSet
 import com.forge.workout.domain.model.ModalityConfig
@@ -1420,6 +1421,10 @@ fun ActiveWorkoutScreen(
     }
 
     // Sheets & Dialogs
+    val watchOpenedMsg = stringResource(R.string.workout_show_on_watch_opened)
+    val watchNoDeviceMsg = stringResource(R.string.workout_show_on_watch_no_device)
+    val watchFailedMsg = stringResource(R.string.workout_show_on_watch_failed)
+
     if (showTopMenu) {
         val curEntry = currentEntryWithSets?.entry
         val curModalityLabel = curEntry?.effectiveKind?.localizedShortLabel()
@@ -1441,6 +1446,18 @@ fun ActiveWorkoutScreen(
             onAddExercise = { showAddExercisePicker = true },
             onOpenWarmup = onOpenWarmup,
             onStartHandsFree = { container.autoWorkoutRunner.start(state.currentEntryIndex) },
+            onShowOnWatch = {
+                coroutineScope.launch {
+                    val result = container.wearWorkoutSyncBridge.openOnWatch()
+                    val msg = when (result) {
+                        WearOpenResult.OPENED -> watchOpenedMsg
+                        WearOpenResult.NO_WATCH_CONNECTED -> watchNoDeviceMsg
+                        WearOpenResult.FAILED -> watchFailedMsg
+                    }
+                    snackbarHostState.currentSnackbarData?.dismiss()
+                    snackbarHostState.showSnackbar(msg, duration = SnackbarDuration.Short)
+                }
+            },
             onOpenGuide = { showGuideSheet = true },
             onDiscardWorkout = { showDiscardConfirm = true },
             onDismiss = { showTopMenu = false },

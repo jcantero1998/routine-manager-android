@@ -42,6 +42,7 @@ import androidx.compose.material.icons.filled.SelfImprovement
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Watch
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -502,6 +503,7 @@ fun WorkoutActionsSheet(
     onAddExercise: () -> Unit,
     onOpenWarmup: () -> Unit,
     onStartHandsFree: () -> Unit,
+    onShowOnWatch: () -> Unit,
     onOpenGuide: () -> Unit,
     onDiscardWorkout: () -> Unit,
     onDismiss: () -> Unit,
@@ -629,6 +631,13 @@ fun WorkoutActionsSheet(
                 label = stringResource(R.string.workout_hands_free_mode),
                 tooltip = stringResource(R.string.tooltip_workout_handsfree_banner),
                 onClick = { onDismiss(); onStartHandsFree() },
+            )
+            ForgeHairline()
+            ActionSheetRow(
+                icon = Icons.Default.Watch,
+                label = stringResource(R.string.workout_show_on_watch_menu),
+                tooltip = stringResource(R.string.tooltip_workout_show_on_watch),
+                onClick = { onDismiss(); onShowOnWatch() },
             )
             ForgeHairline()
             ActionSheetRow(

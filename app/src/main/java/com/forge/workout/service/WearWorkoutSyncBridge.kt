@@ -11,6 +11,7 @@ import com.forge.workout.ui.i18n.ForgeLocale
 import com.forge.workout.wear.protocol.WearProtocolCodec
 import com.forge.workout.wear.protocol.WearProtocolPaths
 import com.forge.workout.wear.protocol.WearWorkoutSnapshot
+import com.google.android.gms.wearable.CapabilityClient
 import com.google.android.gms.wearable.PutDataMapRequest
 import com.google.android.gms.wearable.Wearable
 import kotlinx.coroutines.CoroutineScope
@@ -18,6 +19,12 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.tasks.await
+
+enum class WearOpenResult {
+    OPENED,
+    NO_WATCH_CONNECTED,
+    FAILED,
+}
 
 /**
  * Publishes active workout state snapshots to connected Wear OS devices via Wearable DataClient.
@@ -31,6 +38,9 @@ class WearWorkoutSyncBridge(
     private val scope: CoroutineScope,
 ) {
     private val dataClient by lazy { Wearable.getDataClient(context) }
+    private val messageClient by lazy { Wearable.getMessageClient(context) }
+    private val capabilityClient by lazy { Wearable.getCapabilityClient(context) }
+    private val nodeClient by lazy { Wearable.getNodeClient(context) }
 
     @Volatile
     private var lastPushedComparable: WearWorkoutSnapshot? = null
@@ -76,6 +86,40 @@ class WearWorkoutSyncBridge(
             isSpanish = ForgeLocale.isSpanish(settings.language),
         )
         pushSnapshot(snapshot, force = true)
+    }
+
+    suspend fun openOnWatch(): WearOpenResult {
+        pushCurrentSnapshotNow()
+
+        val capNodes = runCatching {
+            capabilityClient
+                .getCapability(WearProtocolPaths.CAPABILITY_WEAR_APP, CapabilityClient.FILTER_REACHABLE)
+                .await()
+                .nodes
+                .toList()
+        }.getOrNull().orEmpty()
+
+        val targetNodes = if (capNodes.isNotEmpty()) {
+            capNodes
+        } else {
+            runCatching { nodeClient.connectedNodes.await() }.getOrNull().orEmpty()
+        }
+
+        if (targetNodes.isEmpty()) {
+            return WearOpenResult.NO_WATCH_CONNECTED
+        }
+
+        var anySent = false
+        for (node in targetNodes) {
+            val sent = runCatching {
+                messageClient.sendMessage(node.id, WearProtocolPaths.OPEN_APP_PATH, ByteArray(0)).await()
+                true
+            }.onFailure { err ->
+                Log.w("WearWorkoutSyncBridge", "openOnWatch sendMessage failed for ${node.id}", err)
+            }.getOrDefault(false)
+            if (sent) anySent = true
+        }
+        return if (anySent) WearOpenResult.OPENED else WearOpenResult.FAILED
     }
 
     private suspend fun pushSnapshot(snapshot: WearWorkoutSnapshot, force: Boolean) {

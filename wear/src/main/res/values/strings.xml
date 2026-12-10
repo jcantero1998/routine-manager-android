@@ -9,4 +9,6 @@
     <string name="wear_rest_complete_channel_desc">Alerts when a rest timer completes on your watch.</string>
     <string name="wear_rest_complete_title">Rest complete</string>
     <string name="wear_rest_complete_body">Next up: %1$s</string>
+    <string name="wear_open_prompt_channel_name">Open Workout</string>
+    <string name="wear_open_prompt_body">Tap to open active workout</string>
 </resources>

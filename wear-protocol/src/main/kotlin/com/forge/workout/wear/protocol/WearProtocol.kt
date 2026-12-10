@@ -6,6 +6,7 @@ import kotlinx.serialization.json.Json
 object WearProtocolPaths {
     const val WORKOUT_STATE_DATA_PATH = "/forge/active_workout_state"
     const val WORKOUT_COMMAND_PATH = "/forge/workout_command"
+    const val OPEN_APP_PATH = "/forge/open_app"
     const val KEY_STATE_JSON = "state_json"
     const val KEY_UPDATED_AT = "updated_at"
     const val CAPABILITY_PHONE_APP = "forge_phone_app"

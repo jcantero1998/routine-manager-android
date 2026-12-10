@@ -1782,6 +1782,11 @@
     <string name="workout_quick_notes">Notas</string>
     <string name="workout_actions_exercise_section">Ejercicio actual</string>
     <string name="workout_actions_session_section">Sesión</string>
+    <string name="workout_show_on_watch_menu">Mostrar en el reloj</string>
+    <string name="tooltip_workout_show_on_watch">Abre la rutina activa directamente en tu reloj Wear OS</string>
+    <string name="workout_show_on_watch_opened">Abriendo en el reloj…</string>
+    <string name="workout_show_on_watch_no_device">No hay ningún reloj Wear OS conectado</string>
+    <string name="workout_show_on_watch_failed">No se pudo abrir en el reloj</string>
     <string name="workout_set_target_header">Serie %1$d/%2$d</string>
     <string name="workout_weight_step_desc">Cambiar incremento de peso</string>
     <string name="warmup_cancel_title">¿Cancelar entreno?</string>

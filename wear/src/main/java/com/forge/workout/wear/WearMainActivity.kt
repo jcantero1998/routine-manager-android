@@ -9,6 +9,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.forge.workout.wear.data.WearOngoingActivityHelper
 import com.forge.workout.wear.ui.WearWorkoutScreen
 
 class WearMainActivity : ComponentActivity() {
@@ -47,6 +48,7 @@ class WearMainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        WearOngoingActivityHelper.cancelOpenPrompt(this)
         (application as WearApplication).repository.requestSync()
     }
 
