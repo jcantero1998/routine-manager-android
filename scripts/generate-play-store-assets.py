@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
-"""Generate Play Store & Web Desktop visual assets (phone, tablet, desktop, feature graphic) for Routine Manager.
+"""Generate Play Store & Web Desktop visual assets (phone, tablet, desktop, wear, feature graphic) for Routine Manager.
 
 Uses Warm Monolith Dark Mode + Vibrant Orange tokens aligned with:
   - Android: app/src/main/java/com/forge/workout/ui/theme/Color.kt
+  - Wear OS: wear/src/main/java/com/forge/workout/wear/ui/WearTheme.kt
   - Web PWA: https://gym-setcounter.netlify.app/ (Routine Manager / SetCounter)
 
 Outputs strict 24-bit RGB PNGs (no alpha channel):
   store-assets/play-store/{es,en}/01_active_workout.png .. 08_themes_offline.png, feature_graphic.png
   store-assets/play-store/{es,en}/tablet/01_active_workout.png .. 08_themes_offline.png
   store-assets/play-store/{es,en}/desktop/01_dashboard_web.png .. 08_themes_pwa.png
+  store-assets/play-store/{es,en}/wear/01_active_set.png .. 07_workout_complete.png (1080x1080, policy-compliant raw UI)
 """
 
 from __future__ import annotations
@@ -619,7 +621,7 @@ COPY = {
         "s1": {
             "eyebrow": "MODO ENFOQUE",
             "headline": 'Entrena sin<br><span class="hl">distracciones</span>',
-            "sub": "Series rápidas, descanso automático en 2.º plano y récords en directo.",
+            "sub": "Series rápidas, reloj Wear OS en directo y récords al instante.",
             "finish": "Finalizar",
             "ex_name": "Press de banca",
             "target": "4 series · 6–8 reps · 82,5 kg · RIR 2",
@@ -806,7 +808,7 @@ COPY = {
         },
         "fg": {
             "headline": 'Tu entrenamiento de fuerza,<br><span class="hl">a otro nivel.</span>',
-            "chips": ["Modo Enfoque", "Mesociclos", "IA + Coaching"],
+            "chips": ["Modo Enfoque", "Wear OS", "IA + Coaching"],
             "ex": "Press de banca",
             "target": "82,5 kg × 6 · RIR 2",
             "set_active": "Serie 3",
@@ -820,7 +822,7 @@ COPY = {
         "s1": {
             "eyebrow": "FOCUS MODE",
             "headline": 'Train without<br><span class="hl">distractions</span>',
-            "sub": "Fast set logging, background rest alerts, and live PR tracking.",
+            "sub": "Fast set logging, live Wear OS companion, and instant PR tracking.",
             "finish": "Finish",
             "ex_name": "Bench Press",
             "target": "4 sets · 6–8 reps · 82.5 kg · RIR 2",
@@ -1007,7 +1009,7 @@ COPY = {
         },
         "fg": {
             "headline": 'Strength training,<br><span class="hl">elevated.</span>',
-            "chips": ["Focus Mode", "Mesocycles", "AI + Coaching"],
+            "chips": ["Focus Mode", "Wear OS", "AI + Coaching"],
             "ex": "Bench Press",
             "target": "82.5 kg × 6 · RIR 2",
             "set_active": "Set 3",
@@ -1022,6 +1024,110 @@ COPY = {
 # ==============================================================================
 # Slide Builders (1 .. 8) + Feature Graphic
 # ==============================================================================
+
+def wear_watch_3d_mockup(lang: str, size: int = 296, style: str = "", show_badge: bool = True) -> str:
+    """Photorealistic 3D Wear OS smartwatch mockup (titanium chassis, crown, sport strap, live synced rest UI)."""
+    import math
+
+    is_es = lang == "es"
+    rest_lbl = "DESCANSO" if is_es else "REST"
+    sync_lbl = "WEAR OS"
+    scale = size / 296.0
+    strap_w = round(122 * scale)
+    strap_h = round(54 * scale)
+    bezel_pad = max(8, round(13 * scale))
+    inner = size - bezel_pad * 2
+    r = inner * 0.452
+    cx = inner / 2.0
+    cy = inner / 2.0
+    circ = 2.0 * math.pi * r
+    arc_len = circ * (290.0 / 360.0)
+    fill_len = arc_len * 0.68
+    sw = max(3.0, round(5.2 * scale, 1))
+    crown_w = max(8, round(13 * scale))
+    crown_h = max(24, round(42 * scale))
+    btn_w = max(5, round(8 * scale))
+    btn_h = max(16, round(28 * scale))
+    clock_px = round(42 * scale)
+    lbl_px = round(12 * scale)
+    time_px = round(14 * scale)
+    step_w = round(44 * scale)
+    step_h = round(34 * scale)
+    step_px = round(12.5 * scale)
+    btn_d = round(44 * scale)
+    badge_html = (
+        f'<div style="position:absolute; left:50%; bottom:{round(-16 * scale)}px; transform:translateX(-50%); '
+        f'padding:{round(6 * scale)}px {round(14 * scale)}px; border-radius:999px; '
+        f'background:rgba(18,16,15,0.94); border:1.5px solid rgba(251,146,60,0.52); '
+        f'box-shadow:0 10px 26px rgba(0,0,0,0.75); display:flex; align-items:center; gap:{round(7 * scale)}px; '
+        f'white-space:nowrap; z-index:40;">'
+        f'<span style="width:{round(8 * scale)}px; height:{round(8 * scale)}px; border-radius:50%; background:#34D399; box-shadow:0 0 10px #34D399;"></span>'
+        f'<span style="font-size:{round(13.5 * scale)}px; font-weight:750; letter-spacing:0.10em; color:#F5F4F0;">{sync_lbl}</span>'
+        f'</div>'
+    ) if show_badge else ""
+
+    return f"""
+    <div style="position:absolute; width:{size}px; height:{size + strap_h * 2 - round(24 * scale)}px; display:flex; align-items:center; justify-content:center; {style}">
+      <!-- Top & Bottom Sculpted Fluoroelastomer Sport Straps -->
+      <div style="position:absolute; top:0; left:50%; transform:translateX(-50%); width:{strap_w}px; height:{strap_h + round(24 * scale)}px; border-radius:{round(20 * scale)}px {round(20 * scale)}px 0 0; background:linear-gradient(90deg, #0C0B0B 0%, #262321 26%, #1D1B19 72%, #0A0909 100%); border:1px solid rgba(255,255,255,0.06); box-shadow:inset 0 8px 18px rgba(0,0,0,0.65), 0 16px 36px rgba(0,0,0,0.65);">
+        <div style="position:absolute; left:18%; right:18%; top:{round(14 * scale)}px; height:2px; background:rgba(255,255,255,0.06); border-radius:99px;"></div>
+        <div style="position:absolute; left:18%; right:18%; top:{round(26 * scale)}px; height:2px; background:rgba(255,255,255,0.05); border-radius:99px;"></div>
+      </div>
+      <div style="position:absolute; bottom:0; left:50%; transform:translateX(-50%); width:{strap_w}px; height:{strap_h + round(24 * scale)}px; border-radius:0 0 {round(20 * scale)}px {round(20 * scale)}px; background:linear-gradient(90deg, #0C0B0B 0%, #262321 26%, #1D1B19 72%, #0A0909 100%); border:1px solid rgba(255,255,255,0.06); box-shadow:inset 0 -8px 18px rgba(0,0,0,0.7), 0 22px 42px rgba(0,0,0,0.8);">
+        <div style="position:absolute; left:18%; right:18%; bottom:{round(14 * scale)}px; height:2px; background:rgba(255,255,255,0.06); border-radius:99px;"></div>
+        <div style="position:absolute; left:18%; right:18%; bottom:{round(26 * scale)}px; height:2px; background:rgba(255,255,255,0.05); border-radius:99px;"></div>
+      </div>
+
+      <!-- Circular Warm-Titanium Watch Chassis -->
+      <div style="position:relative; width:{size}px; height:{size}px; border-radius:50%; padding:{bezel_pad}px; background:linear-gradient(142deg, #625850 0%, #2B2724 28%, #131211 66%, #45382F 100%); box-shadow:0 36px 76px rgba(0,0,0,0.92), 0 0 54px rgba(251,146,60,0.22), inset 0 2px 2px rgba(255,230,208,0.34), inset 0 -2px 3px rgba(251,146,60,0.18); z-index:10;">
+        <!-- Knurled Rotary Crown (3 o'clock) -->
+        <div style="position:absolute; right:{-crown_w + 3}px; top:50%; transform:translateY(-50%); width:{crown_w}px; height:{crown_h}px; border-radius:0 {round(6 * scale)}px {round(6 * scale)}px 0; background:repeating-linear-gradient(180deg, #5A5149 0px, #5A5149 2px, #211E1C 2px, #211E1C 4px); box-shadow:2px 4px 10px rgba(0,0,0,0.75); border:1px solid rgba(255,255,255,0.12); border-left:none;"></div>
+        <!-- Accent Side Button (2 o'clock) -->
+        <div style="position:absolute; right:{round(11 * scale)}px; top:{round(58 * scale)}px; transform:rotate(-32deg); width:{btn_w}px; height:{btn_h}px; border-radius:0 {round(4 * scale)}px {round(4 * scale)}px 0; background:linear-gradient(180deg, #524942, #23201E); box-shadow:1px 2px 6px rgba(0,0,0,0.7);"></div>
+
+        <!-- OLED Round Screen -->
+        <div style="position:relative; width:100%; height:100%; border-radius:50%; overflow:hidden; background:radial-gradient(circle at 50% 48%, rgba(251,146,60,0.18) 0%, rgba(0,0,0,0) 68%), #000000; box-shadow:inset 0 0 0 2px #090909;">
+          <!-- Live Horseshoe Progress Arc -->
+          <svg viewBox="0 0 {inner} {inner}" width="{inner}" height="{inner}" style="position:absolute; inset:0; pointer-events:none;">
+            <defs>
+              <filter id="w3dGlow{size}" x="-15%" y="-15%" width="130%" height="130%">
+                <feGaussianBlur stdDeviation="2.8" result="blur"/>
+                <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+              </filter>
+            </defs>
+            <circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r:.1f}" fill="none" stroke="rgba(251,146,60,0.22)" stroke-width="{sw}" stroke-linecap="round" stroke-dasharray="{arc_len:.2f} {circ:.2f}" transform="rotate(-55 {cx:.1f} {cy:.1f})" />
+            <circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r:.1f}" fill="none" stroke="#FB923C" stroke-width="{sw}" stroke-linecap="round" stroke-dasharray="{fill_len:.2f} {circ:.2f}" transform="rotate(-55 {cx:.1f} {cy:.1f})" filter="url(#w3dGlow{size})" />
+          </svg>
+
+          <!-- Top Time & Status -->
+          <div class="tnum" style="position:absolute; top:{round(10 * scale)}px; left:0; right:0; text-align:center; font-size:{time_px}px; font-weight:700; color:#DCDAD4;">17:41</div>
+          <div style="position:absolute; top:{round(32 * scale)}px; left:0; right:0; text-align:center; font-size:{lbl_px}px; font-weight:800; letter-spacing:0.13em; color:#FDBA74;">{rest_lbl}</div>
+
+          <!-- Center Countdown + -15s/+15s -->
+          <div style="position:absolute; top:48%; left:{round(16 * scale)}px; right:{round(16 * scale)}px; transform:translateY(-50%); display:flex; align-items:center; justify-content:space-between;">
+            <div class="tnum" style="width:{step_w}px; height:{step_h}px; border-radius:999px; background:#252525; border:1px solid #3A3936; color:#F5F4F0; font-size:{step_px}px; font-weight:700; display:flex; align-items:center; justify-content:center;">-15s</div>
+            <div class="display tnum" style="font-size:{clock_px}px; font-weight:800; letter-spacing:-0.03em; color:#F5F4F0; line-height:1;">01:45</div>
+            <div class="tnum" style="width:{step_w}px; height:{step_h}px; border-radius:999px; background:#252525; border:1px solid #3A3936; color:#F5F4F0; font-size:{step_px}px; font-weight:700; display:flex; align-items:center; justify-content:center;">+15s</div>
+          </div>
+
+          <!-- Bottom Pause / Stop Controls -->
+          <div style="position:absolute; bottom:{round(26 * scale)}px; left:0; right:0; display:flex; align-items:center; justify-content:center; gap:{round(16 * scale)}px;">
+            <div style="width:{btn_d}px; height:{btn_d}px; border-radius:50%; background:#FB923C; display:flex; align-items:center; justify-content:center; box-shadow:0 4px 14px rgba(251,146,60,0.35);">
+              <svg width="{round(20 * scale)}" height="{round(20 * scale)}" viewBox="0 0 24 24" fill="#1C0C02"><rect x="6" y="4.5" width="4.4" height="15" rx="2"/><rect x="13.6" y="4.5" width="4.4" height="15" rx="2"/></svg>
+            </div>
+            <div style="width:{btn_d}px; height:{btn_d}px; border-radius:50%; background:#252525; border:1px solid #3A3936; display:flex; align-items:center; justify-content:center;">
+              <svg width="{round(17 * scale)}" height="{round(17 * scale)}" viewBox="0 0 24 24" fill="#F5F4F0"><rect x="5.5" y="5.5" width="13" height="13" rx="3"/></svg>
+            </div>
+          </div>
+
+          <!-- Curved Glass Specular Highlight -->
+          <div style="position:absolute; inset:0; border-radius:50%; background:linear-gradient(132deg, rgba(255,255,255,0.14) 0%, rgba(255,255,255,0.03) 34%, transparent 54%); pointer-events:none;"></div>
+        </div>
+        {badge_html}
+      </div>
+    </div>
+    """
+
 
 def slide_01_active_workout(lang: str, icon_chalk: str) -> str:
     t = COPY[lang]["s1"]
@@ -1134,10 +1240,10 @@ def slide_01_active_workout(lang: str, icon_chalk: str) -> str:
     """
     stage = f"""
     <div class="floor-glow"></div>
-    {phone_frame(phone_inner, style="left:222px; top:38px;")}
+    {phone_frame(phone_inner, style="left:162px; top:38px;")}
 
     <!-- Pop-out PR Card (top-right, clear of center numbers) -->
-    <div class="float-card" style="right:42px; top:200px; padding:18px 24px; display:flex; align-items:center; gap:16px; transform:rotate(2deg);">
+    <div class="float-card" style="right:34px; top:168px; padding:18px 24px; display:flex; align-items:center; gap:16px; transform:rotate(2deg);">
       <div style="width:52px; height:52px; border-radius:16px; background:linear-gradient(135deg, #FB923C, #C2410C); display:flex; align-items:center; justify-content:center; box-shadow:0 8px 20px rgba(251,146,60,0.35);">
         {svg_icon("trophy", 28, "#231002", 2.2)}
       </div>
@@ -1149,7 +1255,7 @@ def slide_01_active_workout(lang: str, icon_chalk: str) -> str:
     </div>
 
     <!-- Pop-out Background Rest Notification Card (positioned cleanly in open left gap above RestTimerPanel) -->
-    <div class="float-card" style="left:32px; bottom:372px; padding:18px 22px; width:404px; transform:rotate(-2deg);">
+    <div class="float-card" style="left:28px; bottom:372px; padding:18px 22px; width:392px; transform:rotate(-2deg);">
       <div style="display:flex; align-items:center; justify-content:space-between; gap:16px;">
         <div style="display:flex; align-items:center; gap:10px;">
           <div style="width:32px; height:32px; border-radius:10px; background:#351D0E; display:flex; align-items:center; justify-content:center; flex-shrink:0;">
@@ -1167,6 +1273,9 @@ def slide_01_active_workout(lang: str, icon_chalk: str) -> str:
         </div>
       </div>
     </div>
+
+    <!-- 3D Wear OS Smartwatch Companion (bottom-right foreground, synced to 01:45) -->
+    {wear_watch_3d_mockup(lang, size=292, style="right:28px; bottom:108px; transform:rotate(6deg); z-index:28;", show_badge=True)}
     """
     return wrap_slide_html(t["eyebrow"], t["headline"], t["sub"], stage, variant=1)
 
@@ -2121,10 +2230,13 @@ def build_feature_graphic(lang: str, icon_chalk: str) -> str:
       </div>
     </div>
 
-    <!-- Floating PR Badge cleanly placed near lower-right bridge, not covering back phone header -->
-    <div class="float-card" style="right:36px; bottom:30px; padding:10px 16px; border-radius:16px; display:flex; align-items:center; gap:8px; transform:rotate(-2deg);">
+    <!-- 3D Wear OS Smartwatch Companion (foreground lower-right) -->
+    {wear_watch_3d_mockup(lang, size=168, style="right:26px; bottom:18px; transform:rotate(7deg); z-index:30;", show_badge=False)}
+
+    <!-- Floating PR Badge cleanly placed in open upper-center studio space (zero overlap with CTA) -->
+    <div class="float-card" style="left:368px; top:42px; padding:9px 15px; border-radius:16px; display:flex; align-items:center; gap:8px; transform:rotate(-3deg); z-index:32;">
       {svg_icon("trophy", 18, "#FB923C", 2.3)}
-      <span class="tnum" style="font-size:16px; font-weight:700; color:#F5F4F0;">{t['pr']}</span>
+      <span class="tnum" style="font-size:15px; font-weight:700; color:#F5F4F0;">{t['pr']}</span>
     </div>
   </div>
 </body>
@@ -4992,15 +5104,92 @@ DESKTOP_SLIDES: list[tuple[str, Callable[[str, str, str], str], int, int]] = [
 ]
 
 
-def _wear_arc_svg(fraction: float, color: str, track_color: str | None = None, stroke_width: float = 7.0) -> str:
-    """Open-top 290-degree horseshoe SVG arc centered on a 454x454 Wear OS canvas (matches Compose startAngle=-55, sweep=290)."""
+WEAR_SIZE = 1080
+WEAR_VIEWPORT = 540  # rendered at device_scale_factor=2 -> crisp 1080x1080 RGB PNG
+
+WEAR_THEMES: dict[str, dict[str, str]] = {
+    "VIBRANT": {
+        "accent": "#FB923C",
+        "on_accent": "#1C0C02",
+        "accent_tint": "#351D0E",
+        "accent_tint_border": "rgba(251,146,60,0.45)",
+        "on_accent_tint": "#FDBA74",
+        "glow": "rgba(251,146,60,0.16)",
+        "arc_track": "rgba(251,146,60,0.20)",
+    },
+    "COBALT": {
+        "accent": "#3B82F6",
+        "on_accent": "#FFFFFF",
+        "accent_tint": "#162338",
+        "accent_tint_border": "rgba(59,130,246,0.50)",
+        "on_accent_tint": "#93C5FD",
+        "glow": "rgba(59,130,246,0.18)",
+        "arc_track": "rgba(59,130,246,0.22)",
+    },
+    "SUCCESS": {
+        "accent": "#34D399",
+        "on_accent": "#042318",
+        "accent_tint": "#0D2E23",
+        "accent_tint_border": "rgba(52,211,153,0.45)",
+        "on_accent_tint": "#6EE7B7",
+        "glow": "rgba(52,211,153,0.15)",
+        "arc_track": "rgba(52,211,153,0.20)",
+    },
+}
+
+
+def _wear_svg_icon(name: str, size: int = 24, color: str = "#F5F4F0") -> str:
+    icons = {
+        "chevron_left": f'<svg width="{size}" height="{size}" viewBox="0 0 24 24" fill="none" stroke="{color}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>',
+        "chevron_right": f'<svg width="{size}" height="{size}" viewBox="0 0 24 24" fill="none" stroke="{color}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>',
+        "check": f'<svg width="{size}" height="{size}" viewBox="0 0 24 24" fill="none" stroke="{color}" stroke-width="3.0" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>',
+        "timer": f'<svg width="{size}" height="{size}" viewBox="0 0 24 24" fill="none" stroke="{color}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="10" x2="14" y1="2" y2="2"/><line x1="12" x2="15.5" y1="14" y2="10.5"/><circle cx="12" cy="14" r="8"/></svg>',
+        "pause": f'<svg width="{size}" height="{size}" viewBox="0 0 24 24" fill="{color}"><rect x="6" y="4.5" width="4.4" height="15" rx="2"/><rect x="13.6" y="4.5" width="4.4" height="15" rx="2"/></svg>',
+        "stop": f'<svg width="{size}" height="{size}" viewBox="0 0 24 24" fill="{color}"><rect x="5.5" y="5.5" width="13" height="13" rx="3"/></svg>',
+        "minus": f'<svg width="{size}" height="{size}" viewBox="0 0 24 24" fill="none" stroke="{color}" stroke-width="2.8" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/></svg>',
+        "plus": f'<svg width="{size}" height="{size}" viewBox="0 0 24 24" fill="none" stroke="{color}" stroke-width="2.8" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>',
+    }
+    return icons[name]
+
+
+def _wear_curved_time_svg(time_str: str) -> str:
+    """Authentic Wear OS Material 3 curved TimeText following the top rim of the 540x540 round display."""
+    cx, cy, r = 270.0, 270.0, 241.0
+    # Left-to-right clockwise arc across 12 o'clock (from 10:30 to 1:30)
+    return (
+        f'<svg class="time-svg" viewBox="0 0 540 540" width="540" height="540">'
+        f'<defs>'
+        f'<path id="wearTimeArc" d="M {cx - r:.1f},{cy:.1f} A {r:.1f},{r:.1f} 0 1,1 {cx + r:.1f},{cy:.1f}" />'
+        f'</defs>'
+        f'<text fill="#E2E0DA" font-size="29" font-weight="700" letter-spacing="1.2" '
+        f'font-family="\'Inter Variable\', \'Inter\', system-ui, sans-serif" '
+        f'style="font-variant-numeric: tabular-nums;">'
+        f'<textPath href="#wearTimeArc" startOffset="50%" text-anchor="middle">{html.escape(time_str)}</textPath>'
+        f'</text>'
+        f'</svg>'
+    )
+
+
+def _wear_arc_svg(
+    fraction: float,
+    color: str,
+    track_color: str | None = None,
+    stroke_width: float = 8.0,
+    glow: bool = True,
+) -> str:
+    """Open-top 290-degree horseshoe SVG arc centered on a 540x540 Wear OS canvas (matches Compose startAngle=-55, sweep=290)."""
     import math
 
-    cx, cy, r = 227.0, 227.0, 215.0
+    cx, cy, r = 270.0, 270.0, 256.0
     circumference = 2.0 * math.pi * r
     arc_len = circumference * (290.0 / 360.0)
     fill_len = arc_len * max(0.0, min(1.0, fraction))
-    # Rotate so the 290 deg arc starts at -55 deg (top-right, ~1:10 o'clock) and sweeps clockwise through 6 o'clock to ~10:50
+    defs = (
+        '<defs><filter id="arcGlow" x="-15%" y="-15%" width="130%" height="130%">'
+        '<feGaussianBlur stdDeviation="4.5" result="blur"/>'
+        '<feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>'
+        '</filter></defs>'
+    ) if glow else ""
     track_svg = ""
     if track_color:
         track_svg = (
@@ -5011,20 +5200,32 @@ def _wear_arc_svg(fraction: float, color: str, track_color: str | None = None, s
         )
     fill_svg = ""
     if fraction > 0.0:
+        filt = ' filter="url(#arcGlow)"' if glow else ""
         fill_svg = (
             f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="none" stroke="{color}" '
             f'stroke-width="{stroke_width}" stroke-linecap="round" '
             f'stroke-dasharray="{fill_len:.2f} {circumference:.2f}" '
-            f'transform="rotate(-55 {cx} {cy})" />'
+            f'transform="rotate(-55 {cx} {cy})"{filt} />'
         )
-    return f'<svg class="arc" viewBox="0 0 454 454" width="454" height="454">{track_svg}{fill_svg}</svg>'
+    return f'<svg class="arc" viewBox="0 0 540 540" width="540" height="540">{defs}{track_svg}{fill_svg}</svg>'
 
 
-def _wrap_wear_html(time_str: str, body_html: str, active_dot: int = 0, arc_svg: str = "", glow_color: str = "rgba(249,115,22,0.13)") -> str:
-    dots = "".join(
-        f'<span class="dot{" active" if i == active_dot else ""}"></span>'
-        for i in range(3)
-    )
+def _wrap_wear_html(
+    time_str: str,
+    body_html: str,
+    active_dot: int = 0,
+    arc_svg: str = "",
+    theme_name: str = "VIBRANT",
+    show_dots: bool = True,
+) -> str:
+    t = WEAR_THEMES[theme_name]
+    dots_html = ""
+    if show_dots:
+        dots = "".join(
+            f'<span class="dot{" active" if i == active_dot else ""}"></span>'
+            for i in range(3)
+        )
+        dots_html = f'<div class="dots">{dots}</div>'
     return f"""<!doctype html>
 <html>
 <head>
@@ -5032,67 +5233,65 @@ def _wrap_wear_html(time_str: str, body_html: str, active_dot: int = 0, arc_svg:
 <style>
   * {{ box-sizing: border-box; margin: 0; padding: 0; }}
   html, body {{
-    width: 454px;
-    height: 454px;
+    width: 540px;
+    height: 540px;
     overflow: hidden;
     background: #000000;
     color: #F5F4F0;
-    font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+    font-family: 'Inter Variable', 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
     -webkit-font-smoothing: antialiased;
   }}
   .watch {{
     position: relative;
-    width: 454px;
-    height: 454px;
-    background: radial-gradient(circle at 50% 50%, {glow_color} 0%, rgba(0,0,0,0) 72%), #000000;
+    width: 540px;
+    height: 540px;
+    background:
+      radial-gradient(circle at 50% 46%, {t["glow"]} 0%, rgba(0,0,0,0) 68%),
+      #000000;
     overflow: hidden;
   }}
-  .arc {{
+  .arc, .time-svg {{
     position: absolute;
     inset: 0;
     pointer-events: none;
   }}
-  .time-text {{
-    position: absolute;
-    top: 10px;
-    left: 0;
-    right: 0;
-    text-align: center;
-    font-size: 27px;
-    font-weight: 700;
-    letter-spacing: 0.4px;
-    color: #D4D2CC;
-    font-variant-numeric: tabular-nums;
-  }}
   .dots {{
     position: absolute;
-    bottom: 20px;
+    bottom: 22px;
     left: 0;
     right: 0;
     display: flex;
     justify-content: center;
     align-items: center;
-    gap: 10px;
+    gap: 11px;
+    z-index: 20;
   }}
   .dot {{
-    width: 7px;
-    height: 7px;
+    width: 8px;
+    height: 8px;
     border-radius: 999px;
-    background: #3A3936;
+    background: #333333;
   }}
   .dot.active {{
-    width: 10px;
-    height: 10px;
-    background: #FB923C;
+    width: 11px;
+    height: 11px;
+    background: {t["accent"]};
+    box-shadow: 0 0 10px {t["accent"]};
   }}
   .tnum {{
     font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
   }}
+  .display {{
+    font-family: 'Space Grotesk', 'Inter Variable', 'Inter', sans-serif;
+  }}
+
+  /* Page 1: Active Set */
   .top-header {{
     position: absolute;
-    top: 52px;
-    left: 68px;
-    right: 68px;
+    top: 66px;
+    left: 78px;
+    right: 78px;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -5104,48 +5303,49 @@ def _wrap_wear_html(time_str: str, body_html: str, active_dot: int = 0, arc_svg:
     gap: 10px;
   }}
   .counter-txt {{
-    font-size: 20px;
+    font-size: 22px;
     font-weight: 600;
-    color: #A8A6A0;
+    color: #A6A39C;
   }}
   .tag-pill {{
-    background: rgba(249,115,22,0.22);
-    color: #FDBA74;
-    font-size: 16px;
+    background: {t["accent_tint"]};
+    border: 1px solid {t["accent_tint_border"]};
+    color: {t["on_accent_tint"]};
+    font-size: 17px;
     font-weight: 700;
-    padding: 3px 10px;
+    padding: 3px 12px;
     border-radius: 12px;
-    letter-spacing: 0.4px;
+    letter-spacing: 0.5px;
   }}
   .ex-title {{
-    margin-top: 4px;
-    font-size: 26px;
-    line-height: 30px;
+    margin-top: 6px;
+    font-size: 31px;
+    line-height: 35px;
     font-weight: 700;
+    letter-spacing: -0.02em;
     color: #F5F4F0;
   }}
   .equator {{
     position: absolute;
-    top: 50%;
-    left: 28px;
-    right: 28px;
+    top: 51%;
+    left: 34px;
+    right: 34px;
     transform: translateY(-50%);
     display: flex;
     align-items: center;
     justify-content: space-between;
   }}
   .nav-circle {{
-    width: 64px;
-    height: 64px;
+    width: 74px;
+    height: 74px;
     border-radius: 999px;
-    background: #232220;
-    border: 2px solid #3A3936;
+    background: #252525;
+    border: 1.8px solid #3A3936;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.08);
     display: flex;
     align-items: center;
     justify-content: center;
-    color: #F5F4F0;
-    font-size: 28px;
-    font-weight: 700;
+    flex-shrink: 0;
   }}
   .center-metrics {{
     flex: 1;
@@ -5153,90 +5353,102 @@ def _wrap_wear_html(time_str: str, body_html: str, active_dot: int = 0, arc_svg:
     flex-direction: column;
     align-items: center;
     text-align: center;
-    padding: 0 8px;
+    padding: 0 10px;
   }}
   .weight-big {{
-    font-size: 42px;
-    line-height: 46px;
+    font-family: 'Space Grotesk', 'Inter Variable', sans-serif;
+    font-size: 52px;
+    line-height: 54px;
     font-weight: 800;
+    letter-spacing: -0.03em;
     color: #F5F4F0;
   }}
   .mode-badge {{
-    margin-top: 6px;
-    background: rgba(249,115,22,0.22);
-    color: #FDBA74;
-    font-size: 17px;
+    margin-top: 8px;
+    background: {t["accent_tint"]};
+    border: 1px solid {t["accent_tint_border"]};
+    color: {t["on_accent_tint"]};
+    font-size: 18px;
     font-weight: 700;
-    padding: 3px 12px;
+    padding: 4px 14px;
     border-radius: 12px;
+    letter-spacing: 0.6px;
   }}
   .sub-meta {{
-    margin-top: 6px;
-    font-size: 21px;
+    margin-top: 9px;
+    font-size: 23px;
     font-weight: 500;
-    color: #A8A6A0;
+    color: #A6A39C;
   }}
   .bottom-row {{
     position: absolute;
-    bottom: 48px;
+    bottom: 56px;
     left: 0;
     right: 0;
     display: flex;
     justify-content: center;
     align-items: center;
-    gap: 12px;
+    gap: 14px;
   }}
   .cta-pill {{
-    width: 176px;
-    height: 68px;
+    min-width: 214px;
+    height: 78px;
+    padding: 0 26px;
     border-radius: 999px;
-    background: #FB923C;
-    color: #121212;
-    font-size: 23px;
+    background: {t["accent"]};
+    color: {t["on_accent"]};
+    box-shadow: 0 8px 24px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.22);
+    font-size: 26px;
     font-weight: 800;
     display: flex;
     align-items: center;
     justify-content: center;
+    gap: 9px;
   }}
   .timer-circle {{
-    width: 68px;
-    height: 68px;
+    width: 78px;
+    height: 78px;
     border-radius: 999px;
-    background: #232220;
-    border: 2px solid #3A3936;
+    background: #252525;
+    border: 1.8px solid #3A3936;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.08);
     display: flex;
     align-items: center;
     justify-content: center;
   }}
+
+  /* Page 1: Rest & Overtime */
   .rest-status {{
     position: absolute;
-    top: 52px;
-    left: 72px;
-    right: 72px;
+    top: 66px;
+    left: 84px;
+    right: 84px;
     text-align: center;
-    font-size: 19px;
-    font-weight: 700;
-    letter-spacing: 1.8px;
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: 2.2px;
+    text-transform: uppercase;
   }}
   .rest-equator {{
     position: absolute;
-    top: 50%;
-    left: 28px;
-    right: 28px;
+    top: 47%;
+    left: 34px;
+    right: 34px;
     transform: translateY(-50%);
-    height: 76px;
+    height: 92px;
   }}
   .step-pill {{
     position: absolute;
     top: 50%;
     transform: translateY(-50%);
-    width: 72px;
-    height: 60px;
+    width: 84px;
+    height: 68px;
     border-radius: 999px;
-    background: #232220;
-    border: 2px solid #3A3936;
+    background: #252525;
+    border: 1.8px solid #3A3936;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.08);
     color: #F5F4F0;
-    font-size: 20px;
+    font-size: 22px;
     font-weight: 700;
     display: flex;
     align-items: center;
@@ -5245,104 +5457,123 @@ def _wrap_wear_html(time_str: str, body_html: str, active_dot: int = 0, arc_svg:
   .step-pill.left {{ left: 0; }}
   .step-pill.right {{ right: 0; }}
   .step-pill.muted {{
-    background: #171614;
-    border-color: rgba(58,57,54,0.45);
-    color: rgba(168,166,160,0.45);
+    background: #1A1A1A;
+    border-color: rgba(51,51,51,0.55);
+    color: rgba(166,163,156,0.40);
+    box-shadow: none;
   }}
   .clock-center {{
     position: absolute;
     top: 50%;
     left: 50%;
     transform: translate(-50%, -50%);
-    font-size: 60px;
+    font-family: 'Space Grotesk', 'Inter Variable', sans-serif;
+    font-size: 74px;
     font-weight: 800;
+    letter-spacing: -0.03em;
     color: #F5F4F0;
     white-space: nowrap;
   }}
   .clock-center.overtime {{
-    font-size: 54px;
-    color: #22C55E;
+    font-size: 66px;
+    color: #34D399;
+    text-shadow: 0 0 28px rgba(52,211,153,0.28);
   }}
   .rest-bottom {{
     position: absolute;
-    bottom: 40px;
+    bottom: 50px;
     left: 0;
     right: 0;
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 12px;
+    gap: 14px;
   }}
   .upnext-chip {{
-    max-width: 350px;
-    background: #171614;
-    border: 2px solid #3A3936;
-    border-radius: 24px;
-    padding: 6px 18px;
-    font-size: 20px;
-    line-height: 24px;
-    color: #A8A6A0;
+    max-width: 410px;
+    background: #1A1A1A;
+    border: 1.8px solid #333333;
+    border-radius: 26px;
+    padding: 8px 20px;
+    font-size: 21px;
+    line-height: 26px;
+    font-weight: 500;
+    color: #C7C4BC;
     text-align: center;
   }}
   .round-btns {{
     display: flex;
     align-items: center;
-    gap: 28px;
+    gap: 30px;
   }}
   .round-btn {{
-    width: 76px;
-    height: 76px;
+    width: 86px;
+    height: 86px;
     border-radius: 999px;
     display: flex;
     align-items: center;
     justify-content: center;
   }}
-  .round-btn.accent {{ background: #FB923C; }}
-  .round-btn.dark {{ background: #232220; border: 2px solid #3A3936; }}
-  .round-btn.success {{ width: 80px; height: 80px; background: #22C55E; }}
+  .round-btn.accent {{
+    background: {t["accent"]};
+    box-shadow: 0 8px 24px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.22);
+  }}
+  .round-btn.dark {{
+    background: #252525;
+    border: 1.8px solid #3A3936;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.08);
+  }}
+  .round-btn.success {{
+    width: 90px;
+    height: 90px;
+    background: #34D399;
+    box-shadow: 0 8px 26px rgba(52,211,153,0.32), inset 0 1px 0 rgba(255,255,255,0.28);
+  }}
+
+  /* Page 2: Quick Adjust */
   .adjust-wrap {{
     position: absolute;
-    top: 54px;
-    bottom: 44px;
-    left: 48px;
-    right: 48px;
+    top: 66px;
+    bottom: 54px;
+    left: 56px;
+    right: 56px;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: space-between;
   }}
   .adjust-title {{
-    font-size: 21px;
+    font-size: 24px;
     font-weight: 600;
-    color: #A8A6A0;
+    color: #A6A39C;
   }}
   .steppers {{
     width: 100%;
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 14px;
   }}
   .stepper-card {{
     width: 100%;
-    background: #171614;
-    border: 2px solid #3A3936;
-    border-radius: 32px;
-    padding: 10px 16px;
+    background: #1A1A1A;
+    border: 2px solid #333333;
+    border-radius: 36px;
+    padding: 13px 18px;
     display: flex;
     align-items: center;
     justify-content: space-between;
   }}
   .stepper-card.selected {{
-    border-color: #FB923C;
+    border-color: {t["accent"]};
+    background: linear-gradient(180deg, rgba(251,146,60,0.08) 0%, #1A1A1A 100%);
+    box-shadow: 0 0 22px rgba(251,146,60,0.14);
   }}
   .mini-circle {{
-    width: 52px;
-    height: 52px;
+    width: 60px;
+    height: 60px;
     border-radius: 999px;
-    background: #232220;
-    color: #F5F4F0;
-    font-size: 28px;
-    font-weight: 700;
+    background: #252525;
+    border: 1.5px solid #3A3936;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -5353,36 +5584,162 @@ def _wrap_wear_html(time_str: str, body_html: str, active_dot: int = 0, arc_svg:
     align-items: center;
   }}
   .stepper-hdr {{
-    font-size: 17px;
+    font-size: 18px;
     font-weight: 700;
-    color: #A8A6A0;
-    letter-spacing: 0.6px;
+    color: #A6A39C;
+    letter-spacing: 0.9px;
   }}
   .stepper-val {{
-    font-size: 27px;
+    font-family: 'Space Grotesk', 'Inter Variable', sans-serif;
+    font-size: 33px;
+    line-height: 38px;
     font-weight: 800;
     color: #F5F4F0;
   }}
   .cta-wide {{
-    width: 228px;
-    height: 64px;
+    min-width: 260px;
+    height: 74px;
+    padding: 0 28px;
     border-radius: 999px;
-    background: #FB923C;
-    color: #121212;
-    font-size: 23px;
+    background: {t["accent"]};
+    color: {t["on_accent"]};
+    box-shadow: 0 8px 24px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.22);
+    font-size: 25px;
     font-weight: 800;
     display: flex;
     align-items: center;
     justify-content: center;
+    gap: 9px;
+  }}
+
+  /* Page 3: Routine Outline */
+  .outline-wrap {{
+    position: absolute;
+    top: 66px;
+    bottom: 48px;
+    left: 52px;
+    right: 52px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }}
+  .outline-title {{
+    font-size: 22px;
+    font-weight: 600;
+    color: #A6A39C;
+    margin-bottom: 14px;
+  }}
+  .outline-list {{
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+  }}
+  .outline-row {{
+    width: 100%;
+    background: #1A1A1A;
+    border: 1.8px solid #333333;
+    border-radius: 26px;
+    padding: 15px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }}
+  .outline-row.focused {{
+    background: {t["accent_tint"]};
+    border-color: {t["accent"]};
+    box-shadow: 0 0 20px rgba(251,146,60,0.15);
+  }}
+  .outline-name {{
+    font-size: 23px;
+    font-weight: 600;
+    color: #F5F4F0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }}
+  .outline-row.focused .outline-name {{
+    color: {t["on_accent_tint"]};
+    font-weight: 700;
+  }}
+  .outline-count {{
+    font-size: 21px;
+    font-weight: 700;
+    color: #A6A39C;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }}
+  .outline-count.done {{
+    color: #34D399;
+  }}
+  .outline-row.faded {{
+    opacity: 0.58;
+    width: 88%;
+    align-self: center;
+  }}
+  .outline-row.edge-top {{
+    width: 92%;
+    align-self: center;
+  }}
+
+  /* Workout Complete */
+  .done-wrap {{
+    position: absolute;
+    inset: 0;
+    padding: 64px 58px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+  }}
+  .done-badge {{
+    width: 112px;
+    height: 112px;
+    border-radius: 999px;
+    background: #0D2E23;
+    border: 2.5px solid rgba(52,211,153,0.45);
+    box-shadow: 0 0 38px rgba(52,211,153,0.28);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 22px;
+  }}
+  .done-title {{
+    font-family: 'Space Grotesk', 'Inter Variable', sans-serif;
+    font-size: 40px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: #F5F4F0;
+  }}
+  .done-sub {{
+    margin-top: 10px;
+    font-size: 23px;
+    line-height: 30px;
+    font-weight: 500;
+    color: #A6A39C;
+  }}
+  .done-pill {{
+    margin-top: 20px;
+    background: #0D2E23;
+    border: 1.5px solid rgba(52,211,153,0.38);
+    color: #6EE7B7;
+    font-size: 21px;
+    font-weight: 700;
+    padding: 8px 20px;
+    border-radius: 999px;
   }}
 </style>
 </head>
 <body>
   <div class="watch">
     {arc_svg}
-    <div class="time-text">{html.escape(time_str)}</div>
+    {_wear_curved_time_svg(time_str)}
     {body_html}
-    <div class="dots">{dots}</div>
+    {dots_html}
   </div>
 </body>
 </html>"""
@@ -5390,53 +5747,45 @@ def _wrap_wear_html(time_str: str, body_html: str, active_dot: int = 0, arc_svg:
 
 def w_slide_01_active_set(lang: str) -> str:
     is_es = lang == "es"
-    counter = "Ej. 2/6" if is_es else "Ex. 2/6"
-    unilat = "UNILAT. · 1º" if is_es else "UNILAT. · 1st"
-    title = "Remo en polea" if is_es else "Cable Row"
-    mode = "POR LADO" if is_es else "PER SIDE"
-    sub = "10–12 reps · Serie 2/4" if is_es else "10–12 reps · Set 2/4"
-    cta = "✓ Serie 2" if is_es else "✓ Set 2"
-    timer_svg = (
-        '<svg width="32" height="32" viewBox="0 0 24 24" fill="none">'
-        '<path d="M9 2h6v2H9V2zm3 12l3-3-1.4-1.4L11 12.2V8h-2v6h3zm7.03-6.61l1.42-1.42c-.43-.51-.9-.99-1.41-1.41l-1.42 1.42A8.962 8.962 0 0 0 12 4c-4.97 0-9 4.03-9 9s4.02 9 9 9 9-4.03 9-9c0-2.12-.74-4.07-1.97-5.61zM12 20c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z" fill="#F5F4F0"/>'
-        '</svg>'
-    )
+    counter = "Ej. 1/6" if is_es else "Ex. 1/6"
+    title = "Press banca inclinado" if is_es else "Incline Bench Press"
+    mode = "TOTAL"
+    sub = "8–10 reps · Serie 3/4" if is_es else "8–10 reps · Set 3/4"
+    cta = "Serie 3" if is_es else "Set 3"
     body = f"""
     <div class="top-header">
       <div class="counter-row">
-        <span class="counter-txt">{counter}</span>
-        <span class="tag-pill">{unilat}</span>
+        <span class="counter-txt tnum">{counter}</span>
       </div>
       <div class="ex-title">{title}</div>
     </div>
     <div class="equator">
-      <div class="nav-circle">‹</div>
+      <div class="nav-circle" style="opacity:0.42;">{_wear_svg_icon("chevron_left", 36, "#A6A39C")}</div>
       <div class="center-metrics">
-        <div class="weight-big tnum">20 kg</div>
+        <div class="weight-big tnum">80 kg</div>
         <div class="mode-badge">{mode}</div>
         <div class="sub-meta tnum">{sub}</div>
       </div>
-      <div class="nav-circle">›</div>
+      <div class="nav-circle">{_wear_svg_icon("chevron_right", 36, "#F5F4F0")}</div>
     </div>
     <div class="bottom-row">
-      <div class="cta-pill">{cta}</div>
-      <div class="timer-circle">{timer_svg}</div>
+      <div class="cta-pill">{_wear_svg_icon("check", 28, "#1C0C02")}<span>{cta}</span></div>
+      <div class="timer-circle">{_wear_svg_icon("timer", 34, "#F5F4F0")}</div>
     </div>
     """
     return _wrap_wear_html(
         time_str="17:40",
         body_html=body,
         active_dot=0,
-        arc_svg=_wear_arc_svg(0.38, "rgba(251,146,60,0.78)", "rgba(58,57,54,0.5)", stroke_width=5.0),
+        arc_svg=_wear_arc_svg(0.42, "rgba(251,146,60,0.88)", "rgba(51,51,51,0.55)", stroke_width=6.5),
+        theme_name="VIBRANT",
     )
 
 
 def w_slide_02_rest_timer(lang: str) -> str:
     is_es = lang == "es"
     label = "DESCANSO" if is_es else "REST"
-    upnext = "Próx.: 20 kg · 10–12 reps · Serie 3/4" if is_es else "Next: 20 kg · 10–12 reps · Set 3/4"
-    pause_svg = '<svg width="34" height="34" viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1.5" fill="#121212"/><rect x="14" y="5" width="4" height="14" rx="1.5" fill="#121212"/></svg>'
-    stop_svg = '<svg width="32" height="32" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2.2" fill="#F5F4F0"/></svg>'
+    upnext = "Próx.: 80 kg · 8–10 reps · Serie 4/4" if is_es else "Next: 80 kg · 8–10 reps · Set 4/4"
     body = f"""
     <div class="rest-status" style="color:#FDBA74;">{label}</div>
     <div class="rest-equator">
@@ -5447,8 +5796,8 @@ def w_slide_02_rest_timer(lang: str) -> str:
     <div class="rest-bottom">
       <div class="upnext-chip tnum">{upnext}</div>
       <div class="round-btns">
-        <div class="round-btn accent">{pause_svg}</div>
-        <div class="round-btn dark">{stop_svg}</div>
+        <div class="round-btn accent">{_wear_svg_icon("pause", 38, "#1C0C02")}</div>
+        <div class="round-btn dark">{_wear_svg_icon("stop", 34, "#F5F4F0")}</div>
       </div>
     </div>
     """
@@ -5456,17 +5805,17 @@ def w_slide_02_rest_timer(lang: str) -> str:
         time_str="17:41",
         body_html=body,
         active_dot=0,
-        arc_svg=_wear_arc_svg(0.72, "#FB923C", "rgba(251,146,60,0.18)", stroke_width=7.0),
+        arc_svg=_wear_arc_svg(0.72, "#FB923C", "rgba(251,146,60,0.20)", stroke_width=8.5),
+        theme_name="VIBRANT",
     )
 
 
 def w_slide_03_rest_overtime(lang: str) -> str:
     is_es = lang == "es"
     label = "¡LISTO!" if is_es else "READY!"
-    upnext = "Próx.: Press banca · 6–10 reps · Serie 1/3" if is_es else "Next: Bench Press · 6–10 reps · Set 1/3"
-    check_svg = '<svg width="38" height="38" viewBox="0 0 24 24" fill="none"><path d="M5 13l4 4L19 7" stroke="#121212" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+    upnext = "Próx.: Remo en polea · 10–12 reps · Serie 1/4" if is_es else "Next: Cable Row · 10–12 reps · Set 1/4"
     body = f"""
-    <div class="rest-status" style="color:#22C55E;">{label}</div>
+    <div class="rest-status" style="color:#34D399;">{label}</div>
     <div class="rest-equator">
       <div class="step-pill left muted tnum">-15s</div>
       <div class="clock-center overtime tnum">-00:08</div>
@@ -5475,7 +5824,7 @@ def w_slide_03_rest_overtime(lang: str) -> str:
     <div class="rest-bottom">
       <div class="upnext-chip tnum">{upnext}</div>
       <div class="round-btns">
-        <div class="round-btn success">{check_svg}</div>
+        <div class="round-btn success">{_wear_svg_icon("check", 42, "#042318")}</div>
       </div>
     </div>
     """
@@ -5483,8 +5832,8 @@ def w_slide_03_rest_overtime(lang: str) -> str:
         time_str="17:43",
         body_html=body,
         active_dot=0,
-        arc_svg=_wear_arc_svg(1.0, "#22C55E", None, stroke_width=7.0),
-        glow_color="rgba(34,197,94,0.12)",
+        arc_svg=_wear_arc_svg(1.0, "#34D399", None, stroke_width=8.5),
+        theme_name="SUCCESS",
     )
 
 
@@ -5493,39 +5842,147 @@ def w_slide_04_quick_adjust(lang: str) -> str:
     title = "Ajustar serie" if is_es else "Adjust set"
     weight_hdr = "PESO" if is_es else "WEIGHT"
     reps_hdr = "REPS"
-    cta = "✓ Serie 2" if is_es else "✓ Set 2"
+    cta = "Serie 3" if is_es else "Set 3"
     body = f"""
     <div class="adjust-wrap">
       <div class="adjust-title">{title}</div>
       <div class="steppers">
         <div class="stepper-card selected">
-          <div class="mini-circle">−</div>
+          <div class="mini-circle">{_wear_svg_icon("minus", 28, "#F5F4F0")}</div>
           <div class="stepper-val-col">
             <div class="stepper-hdr">{weight_hdr}</div>
-            <div class="stepper-val tnum">20 kg</div>
+            <div class="stepper-val tnum">82.5 kg</div>
           </div>
-          <div class="mini-circle">+</div>
+          <div class="mini-circle">{_wear_svg_icon("plus", 28, "#F5F4F0")}</div>
         </div>
         <div class="stepper-card">
-          <div class="mini-circle">−</div>
+          <div class="mini-circle">{_wear_svg_icon("minus", 28, "#F5F4F0")}</div>
           <div class="stepper-val-col">
             <div class="stepper-hdr">{reps_hdr}</div>
             <div class="stepper-val tnum">10</div>
           </div>
-          <div class="mini-circle">+</div>
+          <div class="mini-circle">{_wear_svg_icon("plus", 28, "#F5F4F0")}</div>
         </div>
       </div>
-      <div class="cta-wide">{cta}</div>
+      <div class="cta-wide">{_wear_svg_icon("check", 26, "#1C0C02")}<span>{cta}</span></div>
     </div>
     """
-    return _wrap_wear_html(time_str="17:44", body_html=body, active_dot=1, arc_svg="")
+    return _wrap_wear_html(time_str="17:44", body_html=body, active_dot=1, arc_svg="", theme_name="VIBRANT")
+
+
+def w_slide_05_workout_outline(lang: str) -> str:
+    is_es = lang == "es"
+    routine = "Torso Fuerza A" if is_es else "Upper Strength A"
+    items = (
+        [
+            ("Press banca inclinado", "4/4", True, False, False),
+            ("Remo en polea", "2/4", False, True, False),
+            ("Press militar mancuernas", "0/3", False, False, False),
+            ("Elevaciones laterales", "0/3", False, False, True),
+        ]
+        if is_es
+        else [
+            ("Incline Bench Press", "4/4", True, False, False),
+            ("Cable Row", "2/4", False, True, False),
+            ("Dumbbell Overhead Press", "0/3", False, False, False),
+            ("Lateral Raises", "0/3", False, False, True),
+        ]
+    )
+    rows = []
+    for idx, (name, count, is_done, is_focused, is_faded) in enumerate(items):
+        cls = "outline-row"
+        if idx == 0:
+            cls += " edge-top"
+        if is_focused:
+            cls += " focused"
+        if is_faded:
+            cls += " faded"
+        count_html = (
+            f'<span class="outline-count done tnum">{_wear_svg_icon("check", 20, "#34D399")}{count}</span>'
+            if is_done
+            else f'<span class="outline-count tnum">{count}</span>'
+        )
+        rows.append(f'<div class="{cls}"><span class="outline-name">{html.escape(name)}</span>{count_html}</div>')
+    body = f"""
+    <div class="outline-wrap">
+      <div class="outline-title">{html.escape(routine)}</div>
+      <div class="outline-list">
+        {"".join(rows)}
+      </div>
+    </div>
+    """
+    return _wrap_wear_html(time_str="17:52", body_html=body, active_dot=2, arc_svg="", theme_name="VIBRANT")
+
+
+def w_slide_06_unilateral_cobalt(lang: str) -> str:
+    is_es = lang == "es"
+    counter = "Ej. 2/6" if is_es else "Ex. 2/6"
+    unilat = "UNILAT. · 2º" if is_es else "UNILAT. · 2nd"
+    title = "Remo en polea" if is_es else "Cable Row"
+    mode = "POR LADO" if is_es else "PER SIDE"
+    sub = "10–12 reps · Serie 2/4" if is_es else "10–12 reps · Set 2/4"
+    cta = "2º lado" if is_es else "2nd side"
+    body = f"""
+    <div class="top-header">
+      <div class="counter-row">
+        <span class="counter-txt tnum">{counter}</span>
+        <span class="tag-pill">{unilat}</span>
+      </div>
+      <div class="ex-title">{title}</div>
+    </div>
+    <div class="equator">
+      <div class="nav-circle">{_wear_svg_icon("chevron_left", 36, "#F5F4F0")}</div>
+      <div class="center-metrics">
+        <div class="weight-big tnum">22.5 kg</div>
+        <div class="mode-badge">{mode}</div>
+        <div class="sub-meta tnum">{sub}</div>
+      </div>
+      <div class="nav-circle">{_wear_svg_icon("chevron_right", 36, "#F5F4F0")}</div>
+    </div>
+    <div class="bottom-row">
+      <div class="cta-pill">{_wear_svg_icon("check", 28, "#FFFFFF")}<span>{cta}</span></div>
+      <div class="timer-circle">{_wear_svg_icon("timer", 34, "#F5F4F0")}</div>
+    </div>
+    """
+    return _wrap_wear_html(
+        time_str="17:56",
+        body_html=body,
+        active_dot=0,
+        arc_svg=_wear_arc_svg(0.58, "#3B82F6", "rgba(59,130,246,0.22)", stroke_width=6.5),
+        theme_name="COBALT",
+    )
+
+
+def w_slide_07_workout_complete(lang: str) -> str:
+    is_es = lang == "es"
+    title = "¡Completada!" if is_es else "Complete!"
+    sub = "Finaliza en el móvil" if is_es else "Finish on your phone"
+    pill = "20/20 series" if is_es else "20/20 sets"
+    body = f"""
+    <div class="done-wrap">
+      <div class="done-badge">{_wear_svg_icon("check", 56, "#34D399")}</div>
+      <div class="done-title">{title}</div>
+      <div class="done-sub">{sub}</div>
+      <div class="done-pill tnum">{pill}</div>
+    </div>
+    """
+    return _wrap_wear_html(
+        time_str="18:24",
+        body_html=body,
+        active_dot=0,
+        arc_svg=_wear_arc_svg(1.0, "#34D399", None, stroke_width=7.5),
+        theme_name="SUCCESS",
+    )
 
 
 WEAR_SLIDES: list[tuple[str, Callable[[str], str], int, int]] = [
-    ("wear/01_active_set.png", w_slide_01_active_set, 454, 454),
-    ("wear/02_rest_timer.png", w_slide_02_rest_timer, 454, 454),
-    ("wear/03_rest_overtime.png", w_slide_03_rest_overtime, 454, 454),
-    ("wear/04_quick_adjust.png", w_slide_04_quick_adjust, 454, 454),
+    ("wear/01_active_set.png", w_slide_01_active_set, WEAR_SIZE, WEAR_SIZE),
+    ("wear/02_rest_timer.png", w_slide_02_rest_timer, WEAR_SIZE, WEAR_SIZE),
+    ("wear/03_rest_overtime.png", w_slide_03_rest_overtime, WEAR_SIZE, WEAR_SIZE),
+    ("wear/04_quick_adjust.png", w_slide_04_quick_adjust, WEAR_SIZE, WEAR_SIZE),
+    ("wear/05_workout_outline.png", w_slide_05_workout_outline, WEAR_SIZE, WEAR_SIZE),
+    ("wear/06_unilateral_cobalt.png", w_slide_06_unilateral_cobalt, WEAR_SIZE, WEAR_SIZE),
+    ("wear/07_workout_complete.png", w_slide_07_workout_complete, WEAR_SIZE, WEAR_SIZE),
 ]
 
 
@@ -5556,7 +6013,10 @@ def main() -> None:
                 (1080, 1920): browser.new_page(viewport={"width": 1080, "height": 1920}, device_scale_factor=1),
                 (1024, 500): browser.new_page(viewport={"width": 1024, "height": 500}, device_scale_factor=1),
                 (1920, 1080): browser.new_page(viewport={"width": 1920, "height": 1080}, device_scale_factor=1),
-                (454, 454): browser.new_page(viewport={"width": 454, "height": 454}, device_scale_factor=1),
+                (WEAR_SIZE, WEAR_SIZE): browser.new_page(
+                    viewport={"width": WEAR_VIEWPORT, "height": WEAR_VIEWPORT},
+                    device_scale_factor=2,
+                ),
             }
             for lang in ("es", "en"):
                 lang_dir = OUT_ROOT / lang

@@ -50,6 +50,20 @@ Se generan 8 vistas panorámicas de escritorio fieles a la versión web PWA ([`g
 | `desktop/07_coaching_sync.png` | `1920 × 1080` | PNG 24-bit RGB | Portal entrenador-atleta (`/coach`) con sync Web ↔ Android e informes PDF/PNG |
 | `desktop/08_themes_pwa.png` | `1920 × 1080` | PNG 24-bit RGB | Comparativa modo Oscuro/Claro, 5 paletas web (`Vibrant Fitness`), OLED y backup JSON/CSV/ICS |
 
+### Wear OS (`es/wear/` y `en/wear/`)
+
+Se generan 7 vistas HiDPI (`1080 × 1080`, relación 1:1, fondo negro puro `#000000`, PNG 24-bit sin canal alfa) fieles a la app real de Wear OS (`WearWorkoutScreen.kt` + `WearTheme.kt`), cumpliendo estrictamente las políticas de Google Play para Wear OS (**solo interfaz real**, sin marcos de reloj ni textos promocionales añadidos; Google Play aplica automáticamente la máscara circular):
+
+| Archivo | Resolución | Formato | Contenido |
+|---|---|---|---|
+| `wear/01_active_set.png` | `1080 × 1080` | PNG 24-bit RGB | Serie activa (Press banca inclinado), arco de progreso de sesión y descanso manual |
+| `wear/02_rest_timer.png` | `1080 × 1080` | PNG 24-bit RGB | Temporizador de descanso con arco luminoso, `-15s/+15s`, próxima serie y pausa/stop |
+| `wear/03_rest_overtime.png` | `1080 × 1080` | PNG 24-bit RGB | Descanso completado en esmeralda (`#34D399`), tiempo extra y siguiente ejercicio |
+| `wear/04_quick_adjust.png` | `1080 × 1080` | PNG 24-bit RGB | Ajuste rápido de peso y repeticiones con foco de corona giratoria |
+| `wear/05_workout_outline.png` | `1080 × 1080` | PNG 24-bit RGB | Lista de ejercicios de la rutina con progreso (`✓ 4/4`) y ejercicio activo resaltado |
+| `wear/06_unilateral_cobalt.png` | `1080 × 1080` | PNG 24-bit RGB | Seguimiento unilateral por lado (`2º lado`) con paleta sincronizada Cobalt (`#3B82F6`) |
+| `wear/07_workout_complete.png` | `1080 × 1080` | PNG 24-bit RGB | Pantalla de sesión completada (`20/20 series`) en esmeralda |
+
 ## Subida automática bajo demanda (GitHub Actions)
 
 El workflow [`.github/workflows/play-store-graphics.yml`](../../.github/workflows/play-store-graphics.yml) se ejecuta **únicamente de forma manual** (`workflow_dispatch`):

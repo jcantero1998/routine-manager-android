@@ -29,7 +29,7 @@ on:
         default: true
         type: boolean
       include_wear:
-        description: 'Replace Wear OS Screenshots (454x454, up to 8)'
+        description: 'Replace Wear OS Screenshots (1080x1080, up to 8)'
         required: false
         default: true
         type: boolean
