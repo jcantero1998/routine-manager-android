@@ -4992,11 +4992,548 @@ DESKTOP_SLIDES: list[tuple[str, Callable[[str, str, str], str], int, int]] = [
 ]
 
 
+def _wear_arc_svg(fraction: float, color: str, track_color: str | None = None, stroke_width: float = 7.0) -> str:
+    """Open-top 290-degree horseshoe SVG arc centered on a 454x454 Wear OS canvas (matches Compose startAngle=-55, sweep=290)."""
+    import math
+
+    cx, cy, r = 227.0, 227.0, 215.0
+    circumference = 2.0 * math.pi * r
+    arc_len = circumference * (290.0 / 360.0)
+    fill_len = arc_len * max(0.0, min(1.0, fraction))
+    # Rotate so the 290 deg arc starts at -55 deg (top-right, ~1:10 o'clock) and sweeps clockwise through 6 o'clock to ~10:50
+    track_svg = ""
+    if track_color:
+        track_svg = (
+            f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="none" stroke="{track_color}" '
+            f'stroke-width="{stroke_width}" stroke-linecap="round" '
+            f'stroke-dasharray="{arc_len:.2f} {circumference:.2f}" '
+            f'transform="rotate(-55 {cx} {cy})" />'
+        )
+    fill_svg = ""
+    if fraction > 0.0:
+        fill_svg = (
+            f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="none" stroke="{color}" '
+            f'stroke-width="{stroke_width}" stroke-linecap="round" '
+            f'stroke-dasharray="{fill_len:.2f} {circumference:.2f}" '
+            f'transform="rotate(-55 {cx} {cy})" />'
+        )
+    return f'<svg class="arc" viewBox="0 0 454 454" width="454" height="454">{track_svg}{fill_svg}</svg>'
+
+
+def _wrap_wear_html(time_str: str, body_html: str, active_dot: int = 0, arc_svg: str = "", glow_color: str = "rgba(249,115,22,0.13)") -> str:
+    dots = "".join(
+        f'<span class="dot{" active" if i == active_dot else ""}"></span>'
+        for i in range(3)
+    )
+    return f"""<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<style>
+  * {{ box-sizing: border-box; margin: 0; padding: 0; }}
+  html, body {{
+    width: 454px;
+    height: 454px;
+    overflow: hidden;
+    background: #000000;
+    color: #F5F4F0;
+    font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }}
+  .watch {{
+    position: relative;
+    width: 454px;
+    height: 454px;
+    background: radial-gradient(circle at 50% 50%, {glow_color} 0%, rgba(0,0,0,0) 72%), #000000;
+    overflow: hidden;
+  }}
+  .arc {{
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }}
+  .time-text {{
+    position: absolute;
+    top: 10px;
+    left: 0;
+    right: 0;
+    text-align: center;
+    font-size: 27px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    color: #D4D2CC;
+    font-variant-numeric: tabular-nums;
+  }}
+  .dots {{
+    position: absolute;
+    bottom: 20px;
+    left: 0;
+    right: 0;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+  }}
+  .dot {{
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    background: #3A3936;
+  }}
+  .dot.active {{
+    width: 10px;
+    height: 10px;
+    background: #FB923C;
+  }}
+  .tnum {{
+    font-variant-numeric: tabular-nums;
+  }}
+  .top-header {{
+    position: absolute;
+    top: 52px;
+    left: 68px;
+    right: 68px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }}
+  .counter-row {{
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }}
+  .counter-txt {{
+    font-size: 20px;
+    font-weight: 600;
+    color: #A8A6A0;
+  }}
+  .tag-pill {{
+    background: rgba(249,115,22,0.22);
+    color: #FDBA74;
+    font-size: 16px;
+    font-weight: 700;
+    padding: 3px 10px;
+    border-radius: 12px;
+    letter-spacing: 0.4px;
+  }}
+  .ex-title {{
+    margin-top: 4px;
+    font-size: 26px;
+    line-height: 30px;
+    font-weight: 700;
+    color: #F5F4F0;
+  }}
+  .equator {{
+    position: absolute;
+    top: 50%;
+    left: 28px;
+    right: 28px;
+    transform: translateY(-50%);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }}
+  .nav-circle {{
+    width: 64px;
+    height: 64px;
+    border-radius: 999px;
+    background: #232220;
+    border: 2px solid #3A3936;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #F5F4F0;
+    font-size: 28px;
+    font-weight: 700;
+  }}
+  .center-metrics {{
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    padding: 0 8px;
+  }}
+  .weight-big {{
+    font-size: 42px;
+    line-height: 46px;
+    font-weight: 800;
+    color: #F5F4F0;
+  }}
+  .mode-badge {{
+    margin-top: 6px;
+    background: rgba(249,115,22,0.22);
+    color: #FDBA74;
+    font-size: 17px;
+    font-weight: 700;
+    padding: 3px 12px;
+    border-radius: 12px;
+  }}
+  .sub-meta {{
+    margin-top: 6px;
+    font-size: 21px;
+    font-weight: 500;
+    color: #A8A6A0;
+  }}
+  .bottom-row {{
+    position: absolute;
+    bottom: 48px;
+    left: 0;
+    right: 0;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 12px;
+  }}
+  .cta-pill {{
+    width: 176px;
+    height: 68px;
+    border-radius: 999px;
+    background: #FB923C;
+    color: #121212;
+    font-size: 23px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }}
+  .timer-circle {{
+    width: 68px;
+    height: 68px;
+    border-radius: 999px;
+    background: #232220;
+    border: 2px solid #3A3936;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }}
+  .rest-status {{
+    position: absolute;
+    top: 52px;
+    left: 72px;
+    right: 72px;
+    text-align: center;
+    font-size: 19px;
+    font-weight: 700;
+    letter-spacing: 1.8px;
+  }}
+  .rest-equator {{
+    position: absolute;
+    top: 50%;
+    left: 28px;
+    right: 28px;
+    transform: translateY(-50%);
+    height: 76px;
+  }}
+  .step-pill {{
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 72px;
+    height: 60px;
+    border-radius: 999px;
+    background: #232220;
+    border: 2px solid #3A3936;
+    color: #F5F4F0;
+    font-size: 20px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }}
+  .step-pill.left {{ left: 0; }}
+  .step-pill.right {{ right: 0; }}
+  .step-pill.muted {{
+    background: #171614;
+    border-color: rgba(58,57,54,0.45);
+    color: rgba(168,166,160,0.45);
+  }}
+  .clock-center {{
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 60px;
+    font-weight: 800;
+    color: #F5F4F0;
+    white-space: nowrap;
+  }}
+  .clock-center.overtime {{
+    font-size: 54px;
+    color: #22C55E;
+  }}
+  .rest-bottom {{
+    position: absolute;
+    bottom: 40px;
+    left: 0;
+    right: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+  }}
+  .upnext-chip {{
+    max-width: 350px;
+    background: #171614;
+    border: 2px solid #3A3936;
+    border-radius: 24px;
+    padding: 6px 18px;
+    font-size: 20px;
+    line-height: 24px;
+    color: #A8A6A0;
+    text-align: center;
+  }}
+  .round-btns {{
+    display: flex;
+    align-items: center;
+    gap: 28px;
+  }}
+  .round-btn {{
+    width: 76px;
+    height: 76px;
+    border-radius: 999px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }}
+  .round-btn.accent {{ background: #FB923C; }}
+  .round-btn.dark {{ background: #232220; border: 2px solid #3A3936; }}
+  .round-btn.success {{ width: 80px; height: 80px; background: #22C55E; }}
+  .adjust-wrap {{
+    position: absolute;
+    top: 54px;
+    bottom: 44px;
+    left: 48px;
+    right: 48px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+  }}
+  .adjust-title {{
+    font-size: 21px;
+    font-weight: 600;
+    color: #A8A6A0;
+  }}
+  .steppers {{
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }}
+  .stepper-card {{
+    width: 100%;
+    background: #171614;
+    border: 2px solid #3A3936;
+    border-radius: 32px;
+    padding: 10px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }}
+  .stepper-card.selected {{
+    border-color: #FB923C;
+  }}
+  .mini-circle {{
+    width: 52px;
+    height: 52px;
+    border-radius: 999px;
+    background: #232220;
+    color: #F5F4F0;
+    font-size: 28px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }}
+  .stepper-val-col {{
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }}
+  .stepper-hdr {{
+    font-size: 17px;
+    font-weight: 700;
+    color: #A8A6A0;
+    letter-spacing: 0.6px;
+  }}
+  .stepper-val {{
+    font-size: 27px;
+    font-weight: 800;
+    color: #F5F4F0;
+  }}
+  .cta-wide {{
+    width: 228px;
+    height: 64px;
+    border-radius: 999px;
+    background: #FB923C;
+    color: #121212;
+    font-size: 23px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }}
+</style>
+</head>
+<body>
+  <div class="watch">
+    {arc_svg}
+    <div class="time-text">{html.escape(time_str)}</div>
+    {body_html}
+    <div class="dots">{dots}</div>
+  </div>
+</body>
+</html>"""
+
+
+def w_slide_01_active_set(lang: str) -> str:
+    is_es = lang == "es"
+    counter = "Ej. 2/6" if is_es else "Ex. 2/6"
+    unilat = "UNILAT. · 1º" if is_es else "UNILAT. · 1st"
+    title = "Remo en polea" if is_es else "Cable Row"
+    mode = "POR LADO" if is_es else "PER SIDE"
+    sub = "10–12 reps · Serie 2/4" if is_es else "10–12 reps · Set 2/4"
+    cta = "✓ Serie 2" if is_es else "✓ Set 2"
+    timer_svg = (
+        '<svg width="32" height="32" viewBox="0 0 24 24" fill="none">'
+        '<path d="M9 2h6v2H9V2zm3 12l3-3-1.4-1.4L11 12.2V8h-2v6h3zm7.03-6.61l1.42-1.42c-.43-.51-.9-.99-1.41-1.41l-1.42 1.42A8.962 8.962 0 0 0 12 4c-4.97 0-9 4.03-9 9s4.02 9 9 9 9-4.03 9-9c0-2.12-.74-4.07-1.97-5.61zM12 20c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z" fill="#F5F4F0"/>'
+        '</svg>'
+    )
+    body = f"""
+    <div class="top-header">
+      <div class="counter-row">
+        <span class="counter-txt">{counter}</span>
+        <span class="tag-pill">{unilat}</span>
+      </div>
+      <div class="ex-title">{title}</div>
+    </div>
+    <div class="equator">
+      <div class="nav-circle">‹</div>
+      <div class="center-metrics">
+        <div class="weight-big tnum">20 kg</div>
+        <div class="mode-badge">{mode}</div>
+        <div class="sub-meta tnum">{sub}</div>
+      </div>
+      <div class="nav-circle">›</div>
+    </div>
+    <div class="bottom-row">
+      <div class="cta-pill">{cta}</div>
+      <div class="timer-circle">{timer_svg}</div>
+    </div>
+    """
+    return _wrap_wear_html(
+        time_str="17:40",
+        body_html=body,
+        active_dot=0,
+        arc_svg=_wear_arc_svg(0.38, "rgba(251,146,60,0.78)", "rgba(58,57,54,0.5)", stroke_width=5.0),
+    )
+
+
+def w_slide_02_rest_timer(lang: str) -> str:
+    is_es = lang == "es"
+    label = "DESCANSO" if is_es else "REST"
+    upnext = "Próx.: 20 kg · 10–12 reps · Serie 3/4" if is_es else "Next: 20 kg · 10–12 reps · Set 3/4"
+    pause_svg = '<svg width="34" height="34" viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1.5" fill="#121212"/><rect x="14" y="5" width="4" height="14" rx="1.5" fill="#121212"/></svg>'
+    stop_svg = '<svg width="32" height="32" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2.2" fill="#F5F4F0"/></svg>'
+    body = f"""
+    <div class="rest-status" style="color:#FDBA74;">{label}</div>
+    <div class="rest-equator">
+      <div class="step-pill left tnum">-15s</div>
+      <div class="clock-center tnum">01:25</div>
+      <div class="step-pill right tnum">+15s</div>
+    </div>
+    <div class="rest-bottom">
+      <div class="upnext-chip tnum">{upnext}</div>
+      <div class="round-btns">
+        <div class="round-btn accent">{pause_svg}</div>
+        <div class="round-btn dark">{stop_svg}</div>
+      </div>
+    </div>
+    """
+    return _wrap_wear_html(
+        time_str="17:41",
+        body_html=body,
+        active_dot=0,
+        arc_svg=_wear_arc_svg(0.72, "#FB923C", "rgba(251,146,60,0.18)", stroke_width=7.0),
+    )
+
+
+def w_slide_03_rest_overtime(lang: str) -> str:
+    is_es = lang == "es"
+    label = "¡LISTO!" if is_es else "READY!"
+    upnext = "Próx.: Press banca · 6–10 reps · Serie 1/3" if is_es else "Next: Bench Press · 6–10 reps · Set 1/3"
+    check_svg = '<svg width="38" height="38" viewBox="0 0 24 24" fill="none"><path d="M5 13l4 4L19 7" stroke="#121212" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+    body = f"""
+    <div class="rest-status" style="color:#22C55E;">{label}</div>
+    <div class="rest-equator">
+      <div class="step-pill left muted tnum">-15s</div>
+      <div class="clock-center overtime tnum">-00:08</div>
+      <div class="step-pill right tnum">+15s</div>
+    </div>
+    <div class="rest-bottom">
+      <div class="upnext-chip tnum">{upnext}</div>
+      <div class="round-btns">
+        <div class="round-btn success">{check_svg}</div>
+      </div>
+    </div>
+    """
+    return _wrap_wear_html(
+        time_str="17:43",
+        body_html=body,
+        active_dot=0,
+        arc_svg=_wear_arc_svg(1.0, "#22C55E", None, stroke_width=7.0),
+        glow_color="rgba(34,197,94,0.12)",
+    )
+
+
+def w_slide_04_quick_adjust(lang: str) -> str:
+    is_es = lang == "es"
+    title = "Ajustar serie" if is_es else "Adjust set"
+    weight_hdr = "PESO" if is_es else "WEIGHT"
+    reps_hdr = "REPS"
+    cta = "✓ Serie 2" if is_es else "✓ Set 2"
+    body = f"""
+    <div class="adjust-wrap">
+      <div class="adjust-title">{title}</div>
+      <div class="steppers">
+        <div class="stepper-card selected">
+          <div class="mini-circle">−</div>
+          <div class="stepper-val-col">
+            <div class="stepper-hdr">{weight_hdr}</div>
+            <div class="stepper-val tnum">20 kg</div>
+          </div>
+          <div class="mini-circle">+</div>
+        </div>
+        <div class="stepper-card">
+          <div class="mini-circle">−</div>
+          <div class="stepper-val-col">
+            <div class="stepper-hdr">{reps_hdr}</div>
+            <div class="stepper-val tnum">10</div>
+          </div>
+          <div class="mini-circle">+</div>
+        </div>
+      </div>
+      <div class="cta-wide">{cta}</div>
+    </div>
+    """
+    return _wrap_wear_html(time_str="17:44", body_html=body, active_dot=1, arc_svg="")
+
+
+WEAR_SLIDES: list[tuple[str, Callable[[str], str], int, int]] = [
+    ("wear/01_active_set.png", w_slide_01_active_set, 454, 454),
+    ("wear/02_rest_timer.png", w_slide_02_rest_timer, 454, 454),
+    ("wear/03_rest_overtime.png", w_slide_03_rest_overtime, 454, 454),
+    ("wear/04_quick_adjust.png", w_slide_04_quick_adjust, 454, 454),
+]
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Generate Routine Manager Play Store & Web Desktop graphics")
     parser.add_argument(
         "--only",
-        choices=["all", "phone", "tablet", "desktop"],
+        choices=["all", "phone", "tablet", "desktop", "wear"],
         default="all",
         help="Subset of assets to generate (default: all)",
     )
@@ -5019,6 +5556,7 @@ def main() -> None:
                 (1080, 1920): browser.new_page(viewport={"width": 1080, "height": 1920}, device_scale_factor=1),
                 (1024, 500): browser.new_page(viewport={"width": 1024, "height": 500}, device_scale_factor=1),
                 (1920, 1080): browser.new_page(viewport={"width": 1920, "height": 1080}, device_scale_factor=1),
+                (454, 454): browser.new_page(viewport={"width": 454, "height": 454}, device_scale_factor=1),
             }
             for lang in ("es", "en"):
                 lang_dir = OUT_ROOT / lang
@@ -5038,6 +5576,11 @@ def main() -> None:
                     (lang_dir / "desktop").mkdir(parents=True, exist_ok=True)
                     for filename, builder, width, height in DESKTOP_SLIDES:
                         tasks.append((filename, builder(lang, icon_chalk, icon_dark), width, height))
+
+                if args.only in ("all", "wear"):
+                    (lang_dir / "wear").mkdir(parents=True, exist_ok=True)
+                    for filename, builder, width, height in WEAR_SLIDES:
+                        tasks.append((filename, builder(lang), width, height))
 
                 for filename, html_doc, width, height in tasks:
                     page = pages[(width, height)]

@@ -30,8 +30,10 @@ const SCOPE = 'https://www.googleapis.com/auth/androidpublisher';
 
 const FEATURE_GRAPHIC_NAME = 'feature_graphic.png';
 const TABLET_SUBDIR = 'tablet';
+const WEAR_SUBDIR = 'wear';
 const MAX_PHONE_SCREENSHOTS = 8;
 const MAX_TABLET_SCREENSHOTS = 8;
+const MAX_WEAR_SCREENSHOTS = 8;
 
 class ApiError extends Error {
   constructor(stage, status, body) {
@@ -58,6 +60,7 @@ function printUsage() {
     [--include-screenshots true|false] \\
     [--include-tablet-7 true|false] \\
     [--include-tablet-10 true|false] \\
+    [--include-wear true|false] \\
     [--dry-run]`);
 }
 
@@ -77,6 +80,7 @@ function parseArgs(argv) {
     includeScreenshots: true,
     includeTablet7: true,
     includeTablet10: true,
+    includeWear: true,
     dryRun: false,
   };
   for (let i = 0; i < argv.length; i += 1) {
@@ -108,6 +112,9 @@ function parseArgs(argv) {
       case '--include-tablet-10':
         args.includeTablet10 = parseBooleanFlag(argv[++i], '--include-tablet-10');
         break;
+      case '--include-wear':
+        args.includeWear = parseBooleanFlag(argv[++i], '--include-wear');
+        break;
       case '--dry-run':
         args.dryRun = true;
         break;
@@ -120,11 +127,12 @@ function parseArgs(argv) {
     !args.includeFeatureGraphic &&
     !args.includeScreenshots &&
     !args.includeTablet7 &&
-    !args.includeTablet10
+    !args.includeTablet10 &&
+    !args.includeWear
   ) {
     fail(
       'Debes habilitar al menos uno entre --include-feature-graphic, --include-screenshots, ' +
-        '--include-tablet-7 y --include-tablet-10.',
+        '--include-tablet-7, --include-tablet-10 y --include-wear.',
     );
   }
   return args;
@@ -275,7 +283,7 @@ function resolveTargetMappings(languagesArg, storeListings) {
 }
 
 async function readPackAssets(assetsDir, pack, options) {
-  const { includeFeatureGraphic, includeScreenshots, includeTablet7, includeTablet10 } = options;
+  const { includeFeatureGraphic, includeScreenshots, includeTablet7, includeTablet10, includeWear } = options;
   const packDir = join(assetsDir, pack);
   const entries = await readdir(packDir).catch((e) =>
     fail(`No se pudo leer el directorio del pack '${packDir}': ${e.message}`),
@@ -327,7 +335,27 @@ async function readPackAssets(assetsDir, pack, options) {
     }
   }
 
-  return { featureGraphic, screenshots, tabletScreenshots };
+  const wearScreenshots = [];
+  if (includeWear) {
+    const wearDir = join(packDir, WEAR_SUBDIR);
+    const wearEntries = await readdir(wearDir).catch((e) =>
+      fail(`No se pudo leer el directorio wear '${wearDir}': ${e.message}`),
+    );
+    const wearNames = wearEntries.filter((f) => f.toLowerCase().endsWith('.png')).sort();
+    if (wearNames.length === 0) {
+      fail(`No hay capturas Wear OS (*.png) en '${wearDir}'.`);
+    }
+    if (wearNames.length > MAX_WEAR_SCREENSHOTS) {
+      fail(
+        `Hay ${wearNames.length} capturas en '${wearDir}' y Google Play admite maximo ${MAX_WEAR_SCREENSHOTS}.`,
+      );
+    }
+    for (const name of wearNames) {
+      wearScreenshots.push({ name, bytes: await readFile(join(wearDir, name)) });
+    }
+  }
+
+  return { featureGraphic, screenshots, tabletScreenshots, wearScreenshots };
 }
 
 async function replaceScreenshotSeries({
@@ -405,6 +433,7 @@ async function main() {
             includeScreenshots: args.includeScreenshots,
             includeTablet7: args.includeTablet7,
             includeTablet10: args.includeTablet10,
+            includeWear: args.includeWear,
           }),
         );
       }
@@ -413,7 +442,7 @@ async function main() {
     // 3) Reemplazar graficos por cada idioma.
     for (const { playLang, pack } of targets) {
       const langEnc = encodeURIComponent(playLang);
-      const { featureGraphic, screenshots, tabletScreenshots } = assetsByPack.get(pack);
+      const { featureGraphic, screenshots, tabletScreenshots, wearScreenshots } = assetsByPack.get(pack);
       console.log(`\n=== Actualizando ficha '${playLang}' con pack '${pack}/' ===`);
 
       if (args.includeFeatureGraphic && featureGraphic) {
@@ -471,6 +500,18 @@ async function main() {
           langEnc,
           imageType: 'tenInchScreenshots',
           items: tabletScreenshots,
+          token,
+        });
+      }
+
+      if (args.includeWear) {
+        await replaceScreenshotSeries({
+          pkg,
+          editId,
+          playLang,
+          langEnc,
+          imageType: 'wearScreenshots',
+          items: wearScreenshots,
           token,
         });
       }

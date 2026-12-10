@@ -28,6 +28,11 @@ on:
         required: false
         default: true
         type: boolean
+      include_wear:
+        description: 'Replace Wear OS Screenshots (454x454, up to 8)'
+        required: false
+        default: true
+        type: boolean
       upload_to_play:
         description: 'Upload generated graphics directly to Google Play Console'
         required: false
@@ -77,7 +82,18 @@ jobs:
           fi
 
       - name: Generate Play Store graphics (es & en)
-        run: python3 scripts/generate-play-store-assets.py
+        env:
+          INPUT_INCLUDE_FEATURE_GRAPHIC: ${{ inputs.include_feature_graphic }}
+          INPUT_INCLUDE_SCREENSHOTS: ${{ inputs.include_screenshots }}
+          INPUT_INCLUDE_TABLET_7: ${{ inputs.include_tablet_7 }}
+          INPUT_INCLUDE_TABLET_10: ${{ inputs.include_tablet_10 }}
+          INPUT_INCLUDE_WEAR: ${{ inputs.include_wear }}
+        run: |
+          if [ "${INPUT_INCLUDE_WEAR}" = "true" ] && [ "${INPUT_INCLUDE_FEATURE_GRAPHIC}" = "false" ] && [ "${INPUT_INCLUDE_SCREENSHOTS}" = "false" ] && [ "${INPUT_INCLUDE_TABLET_7}" = "false" ] && [ "${INPUT_INCLUDE_TABLET_10}" = "false" ]; then
+            python3 scripts/generate-play-store-assets.py --only wear
+          else
+            python3 scripts/generate-play-store-assets.py
+          fi
 
       - name: Upload generated PNGs as workflow artifact
         uses: actions/upload-artifact@v7
@@ -96,6 +112,7 @@ jobs:
           INPUT_INCLUDE_SCREENSHOTS: ${{ inputs.include_screenshots }}
           INPUT_INCLUDE_TABLET_7: ${{ inputs.include_tablet_7 }}
           INPUT_INCLUDE_TABLET_10: ${{ inputs.include_tablet_10 }}
+          INPUT_INCLUDE_WEAR: ${{ inputs.include_wear }}
           INPUT_DRY_RUN: ${{ inputs.dry_run }}
         run: |
           set -euo pipefail
@@ -115,4 +132,5 @@ jobs:
             --include-screenshots "${INPUT_INCLUDE_SCREENSHOTS}" \
             --include-tablet-7 "${INPUT_INCLUDE_TABLET_7}" \
             --include-tablet-10 "${INPUT_INCLUDE_TABLET_10}" \
+            --include-wear "${INPUT_INCLUDE_WEAR}" \
             ${DRY_FLAG}
