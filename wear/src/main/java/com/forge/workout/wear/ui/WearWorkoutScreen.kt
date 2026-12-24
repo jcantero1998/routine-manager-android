@@ -391,196 +391,193 @@ private fun MainWorkoutWatchPage(
             }
         }
 
+        // Top section: exercise counter + unilateral pill + exercise title (aligned with RestWatchView)
         Column(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(top = 25.dp, bottom = 24.dp),
+                .align(Alignment.TopCenter)
+                .padding(top = 24.dp, start = 34.dp, end = 34.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            // Top section (narrow top chord): exercise counter + unilateral pill + exercise title
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 34.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Text(
-                        text = strings.exerciseCounter(
-                            snapshot.focusedEntryIndex + 1,
-                            snapshot.entryCount.coerceAtLeast(1),
-                        ),
-                        color = p.inkSecondary,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    if (entry.isUnilateral) {
-                        Text(
-                            text = if (entry.useHalfSets && currentSet?.isHalfCompleted == true) {
-                                "UNILAT. · 2º"
-                            } else if (entry.useHalfSets) {
-                                "UNILAT. · 1º"
-                            } else {
-                                "UNILAT."
-                            },
-                            color = p.onAccentTint,
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(p.accentTint)
-                                .padding(horizontal = 5.dp, vertical = 1.dp),
-                        )
-                    }
-                }
-                Spacer(Modifier.height(2.dp))
                 Text(
-                    text = entry.exerciseName,
-                    color = p.inkPrimary,
-                    fontSize = 13.sp,
-                    lineHeight = 15.sp,
+                    text = strings.exerciseCounter(
+                        snapshot.focusedEntryIndex + 1,
+                        snapshot.entryCount.coerceAtLeast(1),
+                    ).uppercase(),
+                    color = p.onAccentTint,
+                    fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
+                    letterSpacing = 0.9.sp,
                 )
+                if (entry.isUnilateral) {
+                    Text(
+                        text = if (entry.useHalfSets && currentSet?.isHalfCompleted == true) {
+                            "UNILAT. · 2º"
+                        } else if (entry.useHalfSets) {
+                            "UNILAT. · 1º"
+                        } else {
+                            "UNILAT."
+                        },
+                        color = p.onAccentTint,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(p.accentTint)
+                            .padding(horizontal = 5.dp, vertical = 1.dp),
+                    )
+                }
             }
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = entry.exerciseName,
+                color = p.inkPrimary,
+                fontSize = 13.sp,
+                lineHeight = 15.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+            )
+        }
 
-            // Equator section (true vertical center, widest part of circle): [◀]  center metrics  [▶]
+        // Center section: [◀] center metrics [▶] (aligned with RestWatchView)
+        Row(
+            modifier = Modifier
+                .align(Alignment.Center)
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CircleNavButton(
+                enabled = hasPrev,
+                isNext = false,
+                onClick = {
+                    haptics.tap()
+                    onSendCommand(WearCommand(type = WearCommand.Type.PREV_EXERCISE))
+                },
+            )
+
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .fillMaxWidth(),
+                    .padding(horizontal = 4.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    CircleNavButton(
-                        enabled = hasPrev,
-                        isNext = false,
-                        onClick = {
-                            haptics.tap()
-                            onSendCommand(WearCommand(type = WearCommand.Type.PREV_EXERCISE))
-                        },
+                if (currentSet == null) {
+                    Text(
+                        text = strings.exerciseDone,
+                        color = p.success,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        textAlign = TextAlign.Center,
                     )
+                } else {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        val weightText = currentSet.weightFormatted
+                            ?: if (entry.usesBodyweight) strings.bodyweight else null
+                        val modeTag = resolveWeightModeLabel(entry, currentSet.weightDisplayValue, strings)
 
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(horizontal = 4.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        if (currentSet == null) {
+                        if (weightText != null) {
                             Text(
-                                text = strings.exerciseDone,
-                                color = p.success,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.SemiBold,
+                                text = weightText,
+                                color = p.inkPrimary,
+                                fontSize = 26.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                style = TextStyle(fontFeatureSettings = "tnum"),
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            if (modeTag != null) {
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    text = modeTag,
+                                    color = p.onAccentTint,
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .background(p.accentTint)
+                                        .padding(horizontal = 6.dp, vertical = 1.dp),
+                                )
+                            }
+                            val targetParts = buildList {
+                                currentSet.repsFormatted?.let { add("$it ${strings.repsUnit}") }
+                                currentSet.durationFormatted?.let { add(it) }
+                                currentSet.distanceFormatted?.let { add(it) }
+                                add(strings.setLabel(currentSet.position + 1, entry.totalSets))
+                            }
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = targetParts.joinToString(" · "),
+                                color = p.inkSecondary,
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                style = TextStyle(fontFeatureSettings = "tnum"),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                                 textAlign = TextAlign.Center,
                             )
                         } else {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                val weightText = currentSet.weightFormatted
-                                    ?: if (entry.usesBodyweight) strings.bodyweight else null
-                                val modeTag = resolveWeightModeLabel(entry, currentSet.weightDisplayValue, strings)
-
-                                if (weightText != null) {
-                                    Text(
-                                        text = weightText,
-                                        color = p.inkPrimary,
-                                        fontSize = 20.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        style = TextStyle(fontFeatureSettings = "tnum"),
-                                        maxLines = 1,
-                                    )
-                                    if (modeTag != null) {
-                                        Spacer(Modifier.height(2.dp))
-                                        Text(
-                                            text = modeTag,
-                                            color = p.onAccentTint,
-                                            fontSize = 9.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(6.dp))
-                                                .background(p.accentTint)
-                                                .padding(horizontal = 6.dp, vertical = 1.dp),
-                                        )
-                                    }
-                                    val targetParts = buildList {
-                                        currentSet.repsFormatted?.let { add("$it ${strings.repsUnit}") }
-                                        currentSet.durationFormatted?.let { add(it) }
-                                        currentSet.distanceFormatted?.let { add(it) }
-                                        add(strings.setLabel(currentSet.position + 1, entry.totalSets))
-                                    }
-                                    Spacer(Modifier.height(2.dp))
-                                    Text(
-                                        text = targetParts.joinToString(" · "),
-                                        color = p.inkSecondary,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        style = TextStyle(fontFeatureSettings = "tnum"),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        textAlign = TextAlign.Center,
-                                    )
-                                } else {
-                                    val primaryTarget = buildList {
-                                        currentSet.repsFormatted?.let { add("$it ${strings.repsUnit}") }
-                                        currentSet.durationFormatted?.let { add(it) }
-                                        currentSet.distanceFormatted?.let { add(it) }
-                                    }.joinToString(" · ")
-                                    if (primaryTarget.isNotEmpty()) {
-                                        Text(
-                                            text = primaryTarget,
-                                            color = p.inkPrimary,
-                                            fontSize = 18.sp,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            style = TextStyle(fontFeatureSettings = "tnum"),
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            textAlign = TextAlign.Center,
-                                        )
-                                        Spacer(Modifier.height(4.dp))
-                                    }
-                                    Text(
-                                        text = strings.setLabel(currentSet.position + 1, entry.totalSets),
-                                        color = p.inkSecondary,
-                                        fontSize = 10.5.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        style = TextStyle(fontFeatureSettings = "tnum"),
-                                        maxLines = 1,
-                                        modifier = Modifier
-                                            .clip(CircleShape)
-                                            .background(p.surfaceElevated)
-                                            .border(1.dp, p.border, CircleShape)
-                                            .padding(horizontal = 8.dp, vertical = 2.dp),
-                                    )
-                                }
+                            val primaryTarget = buildList {
+                                currentSet.repsFormatted?.let { add("$it ${strings.repsUnit}") }
+                                currentSet.durationFormatted?.let { add(it) }
+                                currentSet.distanceFormatted?.let { add(it) }
+                            }.joinToString(" · ")
+                            if (primaryTarget.isNotEmpty()) {
+                                Text(
+                                    text = primaryTarget,
+                                    color = p.inkPrimary,
+                                    fontSize = 24.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    style = TextStyle(fontFeatureSettings = "tnum"),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    textAlign = TextAlign.Center,
+                                )
+                                Spacer(Modifier.height(4.dp))
                             }
+                            Text(
+                                text = strings.setLabel(currentSet.position + 1, entry.totalSets),
+                                color = p.inkSecondary,
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                style = TextStyle(fontFeatureSettings = "tnum"),
+                                maxLines = 1,
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(p.surfaceElevated)
+                                    .border(1.dp, p.border, CircleShape)
+                                    .padding(horizontal = 8.dp, vertical = 2.dp),
+                            )
                         }
                     }
-
-                    CircleNavButton(
-                        enabled = hasNext,
-                        isNext = true,
-                        onClick = {
-                            haptics.tap()
-                            onSendCommand(WearCommand(type = WearCommand.Type.NEXT_EXERCISE))
-                        },
-                    )
                 }
             }
 
-            // Bottom section (narrow bottom chord): Complete Set pill + round Manual Rest button
+            CircleNavButton(
+                enabled = hasNext,
+                isNext = true,
+                onClick = {
+                    haptics.tap()
+                    onSendCommand(WearCommand(type = WearCommand.Type.NEXT_EXERCISE))
+                },
+            )
+        }
+
+        // Bottom controls: Complete Set pill + round Manual Rest button (aligned with RestWatchView)
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 22.dp),
+            contentAlignment = Alignment.Center,
+        ) {
             if (completeLabel != null && currentSet != null) {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -588,8 +585,8 @@ private fun MainWorkoutWatchPage(
                 ) {
                     Box(
                         modifier = Modifier
-                            .width(88.dp)
-                            .height(34.dp)
+                            .width(92.dp)
+                            .height(38.dp)
                             .clip(CircleShape)
                             .background(p.accent)
                             .clickable {
@@ -615,7 +612,7 @@ private fun MainWorkoutWatchPage(
 
                     Box(
                         modifier = Modifier
-                            .size(34.dp)
+                            .size(38.dp)
                             .clip(CircleShape)
                             .background(p.surfaceElevated)
                             .border(1.dp, p.border, CircleShape)
@@ -629,14 +626,14 @@ private fun MainWorkoutWatchPage(
                             imageVector = Icons.Rounded.Timer,
                             contentDescription = strings.startRestBtn,
                             tint = p.inkPrimary,
-                            modifier = Modifier.size(17.dp),
+                            modifier = Modifier.size(18.dp),
                         )
                     }
                 }
             } else {
                 Row(
                     modifier = Modifier
-                        .height(34.dp)
+                        .height(38.dp)
                         .clip(CircleShape)
                         .background(p.surfaceElevated)
                         .border(1.dp, p.border, CircleShape)
@@ -725,138 +722,159 @@ private fun RestWatchView(
             }
         }
 
-        Text(
-            text = when {
-                expired -> strings.restOverLabel
-                rest.isPaused -> strings.restPausedLabel
-                isTransitioning -> strings.nextExerciseLabel
-                else -> strings.restLabel
-            },
-            color = if (expired) p.success else p.onAccentTint,
-            fontSize = 9.5.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 0.9.sp,
+        // Top section: rest state label + upcoming/current exercise name
+        Column(
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .padding(top = 26.dp, start = 36.dp, end = 36.dp),
-        )
-
-        // Exact geometric center (50%, 50%): symmetric -15s / +15s controls + dead-center countdown
-        Box(
-            modifier = Modifier
-                .align(Alignment.Center)
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp),
+                .padding(top = 24.dp, start = 34.dp, end = 34.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            val minusEnabled = !expired
-            Box(
-                modifier = Modifier
-                    .align(Alignment.CenterStart)
-                    .size(width = 36.dp, height = 30.dp)
-                    .clip(CircleShape)
-                    .background(if (minusEnabled) p.surfaceElevated else p.surface)
-                    .border(
-                        1.dp,
-                        if (minusEnabled) p.border else p.border.copy(alpha = 0.45f),
-                        CircleShape,
-                    )
-                    .then(
-                        if (minusEnabled) {
-                            Modifier.clickable {
-                                haptics.tap()
-                                onSendCommand(
-                                    WearCommand(
-                                        type = WearCommand.Type.EXTEND_REST_15,
-                                        deltaInt = -15,
-                                    ),
-                                )
-                            }
-                        } else {
-                            Modifier
-                        },
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = "-15s",
-                    color = if (minusEnabled) p.inkPrimary else p.inkSecondary.copy(alpha = 0.45f),
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
-
             Text(
-                text = formatSecondsClock(displaySec),
-                color = if (expired) p.success else p.inkPrimary,
-                fontSize = if (displaySec < 0) 27.sp else 30.sp,
-                fontWeight = FontWeight.ExtraBold,
-                style = TextStyle(fontFeatureSettings = "tnum"),
-                modifier = Modifier.align(Alignment.Center),
+                text = when {
+                    expired -> strings.restOverLabel
+                    rest.isPaused -> strings.restPausedLabel
+                    isTransitioning -> strings.nextExerciseLabel
+                    else -> strings.restLabel
+                },
+                color = if (expired) p.success else p.onAccentTint,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.9.sp,
             )
-
-            Box(
-                modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .size(width = 36.dp, height = 30.dp)
-                    .clip(CircleShape)
-                    .background(p.surfaceElevated)
-                    .border(1.dp, p.border, CircleShape)
-                    .clickable {
-                        haptics.tap()
-                        onSendCommand(
-                            WearCommand(
-                                type = WearCommand.Type.EXTEND_REST_15,
-                                deltaInt = 15,
-                            ),
-                        )
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
+            if (entry != null) {
+                Spacer(Modifier.height(2.dp))
                 Text(
-                    text = "+15s",
+                    text = entry.exerciseName,
                     color = p.inkPrimary,
-                    fontSize = 10.sp,
+                    fontSize = 13.sp,
+                    lineHeight = 15.sp,
                     fontWeight = FontWeight.Bold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
                 )
             }
         }
 
-        // Lower cluster: optional upcoming prep chip + Done (overtime) or Pause/Stop (active)
+        // Center cluster: -15s / +15s controls + larger countdown + bare set summary (nudges timer slightly up for optical centering)
         Column(
             modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = 20.dp),
+                .align(Alignment.Center)
+                .fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp),
+            ) {
+                val minusEnabled = !expired
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .size(width = 32.dp, height = 28.dp)
+                        .clip(CircleShape)
+                        .background(if (minusEnabled) p.surfaceElevated else p.surface)
+                        .border(
+                            1.dp,
+                            if (minusEnabled) p.border else p.border.copy(alpha = 0.45f),
+                            CircleShape,
+                        )
+                        .then(
+                            if (minusEnabled) {
+                                Modifier.clickable {
+                                    haptics.tap()
+                                    onSendCommand(
+                                        WearCommand(
+                                            type = WearCommand.Type.EXTEND_REST_15,
+                                            deltaInt = -15,
+                                        ),
+                                    )
+                                }
+                            } else {
+                                Modifier
+                            },
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "-15s",
+                        color = if (minusEnabled) p.inkPrimary else p.inkSecondary.copy(alpha = 0.45f),
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+
+                Text(
+                    text = formatSecondsClock(displaySec),
+                    color = if (expired) p.success else p.inkPrimary,
+                    fontSize = if (displaySec < 0) 32.sp else 38.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1,
+                    softWrap = false,
+                    style = TextStyle(fontFeatureSettings = "tnum"),
+                    modifier = Modifier.align(Alignment.Center),
+                )
+
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .size(width = 32.dp, height = 28.dp)
+                        .clip(CircleShape)
+                        .background(p.surfaceElevated)
+                        .border(1.dp, p.border, CircleShape)
+                        .clickable {
+                            haptics.tap()
+                            onSendCommand(
+                                WearCommand(
+                                    type = WearCommand.Type.EXTEND_REST_15,
+                                    deltaInt = 15,
+                                ),
+                            )
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "+15s",
+                        color = p.inkPrimary,
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+
             if (entry != null && entry.currentSet != null) {
                 val s = entry.currentSet!!
                 val modeTag = resolveWeightModeLabel(entry, s.weightDisplayValue, strings)
                 val summary = buildList {
-                    if (isTransitioning) add(entry.exerciseName)
                     s.weightFormatted?.let { w ->
                         add(if (modeTag != null) "$w ($modeTag)" else w)
                     }
                     s.repsFormatted?.let { add("$it ${strings.repsUnit}") }
                     add(strings.setLabel(s.position + 1, entry.totalSets))
                 }.joinToString(" · ")
+                Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "${strings.upNextPrefix} $summary",
+                    text = summary,
                     color = p.inkSecondary,
-                    fontSize = 10.sp,
-                    lineHeight = 12.sp,
-                    maxLines = 2,
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    style = TextStyle(fontFeatureSettings = "tnum"),
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .padding(horizontal = 26.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(p.surface)
-                        .border(1.dp, p.border, RoundedCornerShape(12.dp))
-                        .padding(horizontal = 9.dp, vertical = 3.dp),
+                    modifier = Modifier.padding(horizontal = 30.dp),
                 )
-                Spacer(Modifier.height(6.dp))
             }
+        }
 
+        // Bottom controls: Done (overtime) or Pause/Stop (active)
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 22.dp),
+            contentAlignment = Alignment.Center,
+        ) {
             if (expired) {
                 Box(
                     modifier = Modifier
