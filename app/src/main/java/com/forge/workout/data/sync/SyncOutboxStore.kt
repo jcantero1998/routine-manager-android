@@ -114,10 +114,19 @@ class SyncOutboxStore(
         key: String,
         error: String?,
         fatal: Boolean,
+        expectedUpdatedAt: Long? = null,
+        expectedOp: String? = null,
     ) {
         mutex.withLock {
             backend.inTransaction {
                 val current = backend.getByKey(key) ?: return@inTransaction
+                if (expectedUpdatedAt != null && current.updatedAt != expectedUpdatedAt) {
+                    // A newer local edit replaced this outbox item while the old push was in flight.
+                    return@inTransaction
+                }
+                if (expectedOp != null && current.op != expectedOp) {
+                    return@inTransaction
+                }
                 backend.upsert(
                     current.copy(
                         attempts = current.attempts + 1,

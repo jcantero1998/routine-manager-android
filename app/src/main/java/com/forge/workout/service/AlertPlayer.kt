@@ -7,10 +7,12 @@ import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioTrack
 import android.os.Build
+import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import android.util.Log
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -18,6 +20,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 class AlertPlayer(
     private val context: Context,
@@ -79,28 +82,19 @@ class AlertPlayer(
         vibrate(longArrayOf(0, 22))
     }
 
-    private suspend fun playPcm(pcm: ShortArray) {
-        if (pcm.isEmpty()) return
+    private suspend fun playPcm(pcm: ShortArray) = withContext(Dispatchers.IO) {
+        if (pcm.isEmpty()) return@withContext
         playMutex.withLock {
-            runCatching {
+            try {
                 val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
                 var focusRequest: AudioFocusRequest? = null
                 if (audioManager != null) {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                        val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
-                            .setAudioAttributes(mediaAttributes)
-                            .setAcceptsDelayedFocusGain(false)
-                            .build()
-                        focusRequest = req
-                        audioManager.requestAudioFocus(req)
-                    } else {
-                        @Suppress("DEPRECATION")
-                        audioManager.requestAudioFocus(
-                            null,
-                            AudioManager.STREAM_MUSIC,
-                            AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK,
-                        )
-                    }
+                    val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+                        .setAudioAttributes(mediaAttributes)
+                        .setAcceptsDelayedFocusGain(false)
+                        .build()
+                    focusRequest = req
+                    audioManager.requestAudioFocus(req)
                 }
 
                 try {
@@ -129,9 +123,9 @@ class AlertPlayer(
                         .build()
 
                     if (track.state != AudioTrack.STATE_INITIALIZED) {
-                        Log.w("AlertPlayer", "AudioTrack failed to initialize (state=${track.state})")
-                        runCatching { track.release() }
-                        return@runCatching
+                        Log.w(TAG, "AudioTrack failed to initialize (state=${track.state})")
+                        safeRelease(track)
+                        return@withLock
                     }
 
                     try {
@@ -145,37 +139,58 @@ class AlertPlayer(
                                 AudioTrack.WRITE_BLOCKING,
                             )
                             if (written <= 0) {
-                                Log.w("AlertPlayer", "AudioTrack.write returned $written")
+                                Log.w(TAG, "AudioTrack.write returned $written")
                                 break
                             }
                             offset += written
                         }
 
                         val durationMs = (pcm.size * 1000L) / ToneSynthesizer.SAMPLE_RATE
-                        val deadlineMs = System.currentTimeMillis() + durationMs + 400L
-                        while (System.currentTimeMillis() < deadlineMs) {
-                            val playedFrames = runCatching { track.playbackHeadPosition }.getOrDefault(pcm.size)
+                        val deadlineMs = SystemClock.elapsedRealtime() + durationMs + 400L
+                        while (SystemClock.elapsedRealtime() < deadlineMs) {
+                            val playedFrames = try {
+                                track.playbackHeadPosition
+                            } catch (_: Exception) {
+                                pcm.size
+                            }
                             if (playedFrames >= pcm.size) break
                             delay(25L)
                         }
                         delay(80L)
                     } finally {
-                        runCatching { track.stop() }
-                        runCatching { track.release() }
+                        safeStop(track)
+                        safeRelease(track)
                     }
                 } finally {
-                    if (audioManager != null) {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                            focusRequest?.let { runCatching { audioManager.abandonAudioFocusRequest(it) } }
-                        } else {
-                            @Suppress("DEPRECATION")
-                            runCatching { audioManager.abandonAudioFocus(null) }
+                    if (audioManager != null && focusRequest != null) {
+                        try {
+                            audioManager.abandonAudioFocusRequest(focusRequest)
+                        } catch (_: Exception) {
+                            // Ignore focus release errors during teardown.
                         }
                     }
                 }
-            }.onFailure { err ->
-                Log.w("AlertPlayer", "Failed to play alert tone", err)
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (err: Exception) {
+                Log.w(TAG, "Failed to play alert tone", err)
             }
+        }
+    }
+
+    private fun safeStop(track: AudioTrack) {
+        try {
+            track.stop()
+        } catch (_: Exception) {
+            // Ignore stop errors if track never started.
+        }
+    }
+
+    private fun safeRelease(track: AudioTrack) {
+        try {
+            track.release()
+        } catch (_: Exception) {
+            // Ignore release errors.
         }
     }
 
@@ -183,7 +198,7 @@ class AlertPlayer(
         if (!shouldVibrate(vibrationEnabled = true, isAppInForeground = isAppInForeground(), allowBackgroundVibration = allowBackgroundVibration())) {
             return
         }
-        runCatching {
+        try {
             val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 val vm = context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
                 vm?.defaultVibrator
@@ -192,19 +207,18 @@ class AlertPlayer(
                 context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
             } ?: return
             if (!vibrator.hasVibrator()) return
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                val amplitudes = IntArray(pattern.size) { idx ->
-                    if (idx % 2 == 0) 0 else VibrationEffect.DEFAULT_AMPLITUDE
-                }
-                vibrator.vibrate(VibrationEffect.createWaveform(pattern, amplitudes, -1))
-            } else {
-                @Suppress("DEPRECATION")
-                vibrator.vibrate(pattern, -1)
+            val amplitudes = IntArray(pattern.size) { idx ->
+                if (idx % 2 == 0) 0 else VibrationEffect.DEFAULT_AMPLITUDE
             }
+            vibrator.vibrate(VibrationEffect.createWaveform(pattern, amplitudes, -1))
+        } catch (_: Exception) {
+            // Ignore vibration failures on devices without usable actuator.
         }
     }
 
     companion object {
+        private const val TAG = "AlertPlayer"
+
         fun shouldVibrate(
             vibrationEnabled: Boolean,
             isAppInForeground: Boolean,

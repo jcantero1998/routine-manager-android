@@ -400,4 +400,65 @@ class SyncEngineTest {
         assertEquals("Front Squat (Paused)", updated.name)
         assertEquals(localEx.imagePaths, updated.imagePaths)
     }
+
+    @Test
+    fun outboxMarkFailed_ignoresStalePushFailureWhenNewerLocalEditExists() = runTest {
+        val backend = FakeOutboxBackend()
+        val store = SyncOutboxStore(backend)
+        val key = outboxKey(SyncTable.EXERCISES, "ex-race")
+
+        val ex = Exercise(id = "ex-race", name = "Row", updatedAt = 100L)
+        store.enqueue(SyncTable.EXERCISES, "ex-race", SyncOutboxStore.OP_UPSERT, PwaSyncCodec.encodeExercise(ex).toString(), 100L)
+        // Newer local edit lands before older push returns CONFLICT_REMOTE_NEWER.
+        val newer = ex.copy(name = "Seal Row", updatedAt = 200L)
+        store.enqueue(SyncTable.EXERCISES, "ex-race", SyncOutboxStore.OP_UPSERT, PwaSyncCodec.encodeExercise(newer).toString(), 200L)
+
+        store.markFailed(
+            key = key,
+            error = CONFLICT_REMOTE_NEWER,
+            fatal = true,
+            expectedUpdatedAt = 100L,
+            expectedOp = SyncOutboxStore.OP_UPSERT,
+        )
+
+        val current = store.getByKey(key)!!
+        assertEquals(200L, current.updatedAt)
+        assertEquals(false, current.fatal)
+        assertNull(current.lastError)
+        assertEquals(0, current.attempts)
+    }
+
+    @Test
+    fun orchestrator_stopAndAwaitCancelsInFlightSync() = runTest {
+        val outboxBackend = FakeOutboxBackend()
+        val store = SyncOutboxStore(outboxBackend)
+        val applier = SyncApplier(FakeApplierBackend(outboxBackend))
+        val cursors = FakeCursorStorage()
+        val pullStarted = kotlinx.coroutines.CompletableDeferred<Unit>()
+        var pullCompleted = false
+
+        val transport = object : SyncTransport {
+            override suspend fun push(entries: List<SyncOutboxItem>): List<PushResult> = emptyList()
+            override suspend fun pull(table: SyncTable, since: Long): PullResult {
+                pullStarted.complete(Unit)
+                kotlinx.coroutines.delay(5_000L)
+                pullCompleted = true
+                return PullResult(emptyList(), cursor = since, hasMore = false)
+            }
+        }
+
+        val orchestrator = SyncOrchestrator(
+            outbox = store,
+            cursors = cursors,
+            transport = transport,
+            applier = applier,
+            scope = backgroundScope,
+        )
+        orchestrator.start(triggerInitialSync = true)
+        pullStarted.await()
+        orchestrator.stopAndAwait()
+
+        assertEquals(SyncStatus.DISABLED, orchestrator.state.value.status)
+        assertEquals(false, pullCompleted)
+    }
 }

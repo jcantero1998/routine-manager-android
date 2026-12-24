@@ -4,7 +4,6 @@ import com.forge.workout.domain.model.Equipment
 import com.forge.workout.domain.model.WeightUnit
 import java.text.Normalizer
 import java.time.Instant
-import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.util.Locale

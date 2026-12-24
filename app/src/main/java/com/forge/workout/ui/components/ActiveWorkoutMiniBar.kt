@@ -103,7 +103,7 @@ private fun ActiveRestCountdownPill(
 
 /**
  * Unified Home spotlight card for the currently active workout session.
- * Shares the same border, live rest pill, and Cobalt accent CTA language as [ActiveWorkoutMiniBar]
+ * Shares the same border, live rest pill, and theme accent CTA language as [ActiveWorkoutMiniBar]
  * so the transition when scrolling or leaving Home feels anchored.
  */
 @Composable

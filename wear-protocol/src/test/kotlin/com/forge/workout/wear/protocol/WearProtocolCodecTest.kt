@@ -126,5 +126,14 @@ class WearProtocolCodecTest {
         )
         assertTrue(pausedOvertime.isExpired(nowEpochMs = 1_000L))
         assertEquals(7_000L, pausedOvertime.overtimeMs(nowEpochMs = 1_000L))
+
+        val uninitialized = WearRestSnapshot(
+            isActive = true,
+            isPaused = false,
+            targetEndsAtEpochMs = 0L,
+        )
+        assertFalse(uninitialized.isRunning(nowEpochMs = 1_700_000_000_000L))
+        assertFalse(uninitialized.isExpired(nowEpochMs = 1_700_000_000_000L))
+        assertEquals(0L, uninitialized.overtimeMs(nowEpochMs = 1_700_000_000_000L))
     }
 }

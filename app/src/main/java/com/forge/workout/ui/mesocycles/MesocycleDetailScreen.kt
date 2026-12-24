@@ -348,7 +348,8 @@ fun MesocycleDetailScreen(
                                 Text(
                                     text = buildString {
                                         append(baseWeekTitle)
-                                        if (!override?.label.isNullOrBlank()) append(" · ${override!!.label}")
+                                        val overrideLabel = override?.label
+                                        if (!overrideLabel.isNullOrBlank()) append(" · $overrideLabel")
                                     },
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.SemiBold,
@@ -398,7 +399,7 @@ fun MesocycleDetailScreen(
                                             .background(if (rName != null) c.canvas else c.surfaceSubtle)
                                             .then(
                                                 if (isClickableDay) {
-                                                    Modifier.clickable { launchBlockWorkout(block, wkIdx, dayIdx, rId!!) }
+                                                    Modifier.clickable { launchBlockWorkout(block, wkIdx, dayIdx, rId) }
                                                 } else Modifier,
                                             )
                                             .padding(horizontal = 9.dp, vertical = 6.dp),

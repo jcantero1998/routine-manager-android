@@ -77,18 +77,23 @@ import com.forge.workout.domain.workout.RestTimerCompletionClaimer
 import com.forge.workout.domain.workout.RestTimerController
 import com.forge.workout.domain.workout.WorkoutEngine
 import com.forge.workout.domain.workout.WorkoutModalityRunnerController
+import com.forge.workout.service.ActiveWorkoutActionController
 import com.forge.workout.service.ActiveWorkoutNotificationCoordinator
 import com.forge.workout.service.AlertPlayer
 import com.forge.workout.service.AndroidModalityNotificationBridge
 import com.forge.workout.service.AndroidRestServiceBridge
 import com.forge.workout.service.RestTimerForegroundService
 import com.forge.workout.service.VoiceCuePlayer
+import com.forge.workout.service.WearWorkoutCommandProcessor
 import com.forge.workout.service.WearWorkoutSyncBridge
 import com.forge.workout.ui.i18n.ForgeLocale
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
@@ -116,6 +121,17 @@ class AppContainer(context: Context) {
         ForgeLocale.localizedContext(appContext, language)
 
     val database: ForgeDatabase by lazy { ForgeDatabase.create(appContext) }
+
+    /** Lightweight COUNT(*)-backed emptiness check for first-run onboarding gating. */
+    val isLibraryEmptyFlow: Flow<Boolean> by lazy {
+        combine(
+            database.exerciseDao().observeCount(),
+            database.routineDao().observeCount(),
+            database.workoutDao().observeCompletedCount(),
+        ) { exCount, rtCount, sessCount ->
+            exCount == 0 && rtCount == 0 && sessCount == 0
+        }.distinctUntilChanged()
+    }
     val imageStorageManager: ImageStorageManager by lazy { ImageStorageManager(appContext) }
 
     private val exerciseLocaleSyncMutex = Mutex()
@@ -269,7 +285,6 @@ class AppContainer(context: Context) {
             authManager = authManager,
             applier = syncApplier,
             applierBackend = syncApplierBackend,
-            cursors = syncCursorStorage,
             pullExercisesFirst = { syncOrchestrator.pullTable(SyncTable.EXERCISES) },
             pullTableFallback = { table -> syncOrchestrator.pullTable(table) },
             scope = appScope,
@@ -426,6 +441,30 @@ class AppContainer(context: Context) {
             settingsRepository = settingsRepository,
             focusStore = activeWorkoutFocusStore,
             scope = appScope,
+        )
+    }
+
+    val activeWorkoutActionController: ActiveWorkoutActionController by lazy {
+        ActiveWorkoutActionController(
+            context = appContext,
+            workoutRepository = workoutRepository,
+            workoutEngine = workoutEngine,
+            settingsRepository = settingsRepository,
+            activeWorkoutFocusStore = activeWorkoutFocusStore,
+            restTimerController = restTimerController,
+            alertPlayer = alertPlayer,
+        )
+    }
+
+    val wearWorkoutCommandProcessor: WearWorkoutCommandProcessor by lazy {
+        WearWorkoutCommandProcessor(
+            actionController = activeWorkoutActionController,
+            scope = appScope,
+            onRequestSync = { wearWorkoutSyncBridge.pushCurrentSnapshotNow() },
+            onMutated = {
+                activeWorkoutNotificationCoordinator.requestSync()
+                wearWorkoutSyncBridge.pushCurrentSnapshotNow()
+            },
         )
     }
 

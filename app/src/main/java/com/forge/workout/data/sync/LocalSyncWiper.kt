@@ -19,7 +19,7 @@ class LocalSyncWiper(
     suspend fun wipeAll() {
         networkMonitor.stop()
         realtimeClient.stop()
-        orchestrator.stop()
+        orchestrator.stopAndAwait()
         runCatching { restTimerController.skip() }
         clearLocalDatabase()
         metadataStorage.setLastSyncedUserId(null)

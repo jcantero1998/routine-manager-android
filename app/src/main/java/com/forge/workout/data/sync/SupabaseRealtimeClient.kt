@@ -10,6 +10,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -43,7 +45,6 @@ class SupabaseRealtimeClient(
     private val authManager: AuthManager,
     private val applier: SyncApplier,
     private val applierBackend: SyncApplierBackend,
-    private val cursors: SyncCursorStorage,
     private val pullExercisesFirst: suspend () -> Unit,
     private val pullTableFallback: suspend (SyncTable) -> Unit,
     private val scope: CoroutineScope,
@@ -58,6 +59,7 @@ class SupabaseRealtimeClient(
     val state: StateFlow<RealtimeUiState> = _state.asStateFlow()
 
     private val refCounter = AtomicInteger(1)
+    private val messageMutex = Mutex()
 
     @Volatile
     private var activeUserId: String? = null
@@ -134,7 +136,10 @@ class SupabaseRealtimeClient(
         override fun onMessage(webSocket: WebSocket, text: String) {
             if (activeUserId != ownerUserId || activeSocket !== webSocket) return
             scope.launch {
-                handleIncomingMessage(text)
+                messageMutex.withLock {
+                    if (activeUserId != ownerUserId || activeSocket !== webSocket) return@withLock
+                    handleIncomingMessage(text)
+                }
             }
         }
 
@@ -285,7 +290,7 @@ class SupabaseRealtimeClient(
             }
         }
 
-        val outcome = applier.applyRow(
+        applier.applyRow(
             table = table,
             row = RemoteRow(
                 id = id,
@@ -294,12 +299,8 @@ class SupabaseRealtimeClient(
                 deletedAt = deletedAt,
             ),
         )
-        if (outcome == SyncApplyOutcome.APPLIED) {
-            val existingCursor = cursors.getCursor(table)
-            if (updatedAt > existingCursor) {
-                cursors.setCursor(table, updatedAt)
-            }
-        }
+        // Do not advance the pull cursor from live Realtime events: doing so could leapfrog
+        // over missed offline rows with lower updated_at timestamps before the next ordered pull.
         _state.update { it.copy(lastEventAt = nowMs()) }
     }
 

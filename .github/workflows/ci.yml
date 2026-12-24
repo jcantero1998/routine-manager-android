@@ -12,7 +12,7 @@ concurrency:
 
 jobs:
   build-and-test:
-    name: Unit Tests, Lint & Debug APK
+    name: Unit Tests, Lint & Debug APKs
     runs-on: ubuntu-latest
     timeout-minutes: 25
 
@@ -29,31 +29,38 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
 
-      - name: Run unit tests, lint, and debug build
-        run: ./gradlew testDebugUnitTest lintDebug assembleDebug --stacktrace --console=plain
+      - name: Run unit tests, lint, and debug builds across all modules
+        run: ./gradlew verifyAll --stacktrace --console=plain
 
       - name: Upload unit test reports on failure
         if: failure()
         uses: actions/upload-artifact@v7
         with:
           name: test-reports
-          path: app/build/reports/tests/testDebugUnitTest/
+          path: |
+            app/build/reports/tests/testDebugUnitTest/
+            wear/build/reports/tests/testDebugUnitTest/
+            wear-protocol/build/reports/tests/test/
           if-no-files-found: ignore
           retention-days: 7
 
-      - name: Upload lint report on failure
+      - name: Upload lint reports on failure
         if: failure()
         uses: actions/upload-artifact@v7
         with:
           name: lint-reports
-          path: app/build/reports/lint-results-debug.*
+          path: |
+            app/build/reports/lint-results-debug.*
+            wear/build/reports/lint-results-debug.*
           if-no-files-found: ignore
           retention-days: 7
 
-      - name: Upload debug APK
+      - name: Upload debug APKs
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@v7
         with:
-          name: routine-manager-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: routine-manager-debug-apks
+          path: |
+            app/build/outputs/apk/debug/app-debug.apk
+            wear/build/outputs/apk/debug/wear-debug.apk
           retention-days: 14

@@ -1,6 +1,6 @@
 # Routine Manager — Hands-On Testing Guide
 
-Welcome! **Routine Manager** (`applicationId`: `com.routinemanager.app`, Kotlin `namespace`: `com.forge.workout`) is a native Android strength-training application built with Kotlin and Jetpack Compose in this standalone repository, designed around the **Warm Monolith** editorial minimalism design system (Light: *Warm Paper & Ink*, Dark: *Matte Charcoal & Chalk*, Default Accent: *Kinetic / Luminous Cobalt*).
+Welcome! **Routine Manager** (`applicationId`: `com.routinemanager.app`, debug: `com.routinemanager.app.debug`, Kotlin `namespace`: `com.forge.workout`) is a native Android strength-training application (with Wear OS companion `:wear` and shared `:wear-protocol`) built with Kotlin and Jetpack Compose in this standalone repository, designed around the **Warm Monolith** editorial minimalism design system (Light: *Warm Paper & Ink*, Dark: *Matte Charcoal & Chalk*, Default Accent: *Vibrant Orange* / `ThemeColor.VIBRANT`).
 
 This guide walks you through launching Routine Manager on the Android emulator, installing it on a physical Android phone, and testing every implemented feature yourself.
 
@@ -28,8 +28,8 @@ This guide walks you through launching Routine Manager on the Android emulator, 
    $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
 
    Set-Location "C:\routine-manager-android"
-   .\gradlew.bat installDebug --console=plain
-   & $adb shell am start -n com.routinemanager.app/com.forge.workout.MainActivity
+   .\gradlew.bat :app:installDebug --console=plain
+   & $adb shell am start -n com.routinemanager.app.debug/com.forge.workout.MainActivity
    ```
 
 ### Option B — Using Android Studio (GUI)
@@ -67,7 +67,7 @@ app\build\outputs\apk\debug\app-debug.apk
 
    ```powershell
    & "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" install -r "app\build\outputs\apk\debug\app-debug.apk"
-   & "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" shell am start -n com.routinemanager.app/com.forge.workout.MainActivity
+   & "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe" shell am start -n com.routinemanager.app.debug/com.forge.workout.MainActivity
    ```
 
 ---
@@ -96,7 +96,7 @@ Forge uses 4 primary bottom navigation tabs (hidden inside full-screen editors a
 1. Open **Exercises**.
 2. Type in **Search exercises...**, or tap the filter icon (`Tune`) to open the **Sort & Filter** sheet and filter by exercise type, muscle group, equipment, archived status, and sort order.
 3. Tap **`+`** to create a custom exercise:
-   - Choose **Exercise Type** (`Wt + Reps`, `Wt + Time`, `Hybrid`, `Time`, `Distance`, `BW + Reps`, `BW + Time`) and observe how only relevant target fields appear.
+   - Choose **Exercise Type** (14 `ExerciseKind` options including `Wt + Reps`, `Wt + Time`, `Hybrid`, `Time`, `Distance`, `BW + Reps`, `BW + Time`, `Assisted`, `Tabata`, `EMOM`, `AMRAP`, `Isometric Hold`, `Rest-Pause`, `Tempo`) and observe how only relevant target fields appear.
    - Expand **Advanced Options** (collapsed by default) to configure unilateral tracking, per-side vs total weight, barbell inclusion / custom bar weight, RIR, per-set targets, alternative exercises, notes, and photos.
    - Tap **Create Exercise** (or **Save Changes** when editing).
 4. Tap any exercise to view **Exercise Detail**, use the pencil icon to edit, or `⋮` to archive/delete.
@@ -130,7 +130,7 @@ Forge uses 4 primary bottom navigation tabs (hidden inside full-screen editors a
 
 ### E. Crash / Process Termination Recovery
 1. Start a workout and log 1–2 sets.
-2. Force-close Forge completely (`adb shell am force-stop com.forge.workout` or swipe away from Android Recents).
+2. Force-close Forge completely (`adb shell am force-stop com.routinemanager.app.debug` or swipe away from Android Recents).
 3. Relaunch Forge and confirm **Unfinished Workout Found** appears with **Resume Workout** and **Discard**, restoring all logged weights, reps, and elapsed time cleanly.
 
 ### F. Templates, Smart Routine Generator, Mesocycles & `#share=` (**Routines**)
@@ -146,28 +146,35 @@ Forge uses 4 primary bottom navigation tabs (hidden inside full-screen editors a
 3. **Body segment**: test **Log Weight** (with weigh-in delta) and **Body Measurements → Log** (`Neck`, `Chest`, `Waist`, `Hips`, arms, thighs, calves), including delete confirmation dialogs.
 
 ### H. Offline Operation, Backups, Exports & Maintenance
-1. Enable **Airplane Mode** (`adb shell cmd connectivity airplane-mode enable` — remember to turn it back off afterward) and confirm exercise/routine CRUD, templates, generator, mesocycles, and full workout logging persist locally in Room (`version = 5`) + DataStore with zero network reliance.
+1. Enable **Airplane Mode** (`adb shell cmd connectivity airplane-mode enable` — remember to turn it back off afterward) and confirm exercise/routine CRUD, templates, generator, mesocycles, and full workout logging persist locally in Room (`version = 7`) + DataStore with zero network reliance.
 2. In **Settings → Data & Backup**, test:
    - **Export Forge Backup**, **Restore Forge Backup** (`Merge Missing` vs `Replace All`), and **Import SetCounter Backup (.json)** (imports exercises, routines, mesocycles, completed history including tombstoned item snapshots, body metrics, and v2 settings; note that SetCounter `.json` files exclude IndexedDB exercise photos, and personal backup imports require your manual confirmation),
    - **Export Sessions CSV** (`.csv`), **Export Routines Report** (`.txt`), and **Export Schedule Calendar** (`.ics`, guarded cleanly when no active scheduled routines exist),
    - **Clean Up Unused Photos** and two-step **Reset All Local Data**.
 
+### I. Home-Screen Widget & Wear OS Companion
+1. Add the **Routine Manager** home-screen widget and verify idle routine switching, **Start Workout**, **Free Workout**, live active workout chronometer, set completion, exercise switching, and manual rest (buttons dispatch via non-exported `ActiveWorkoutWidgetActionReceiver`).
+2. Pair a Wear OS emulator/watch with `:wear` installed (`:wear:installDebug`), start an active workout on the phone, and test **Show on watch**, set completion (including unilateral 1st/2nd side), quick weight/rep adjust via rotary crown, outline navigation, rest overtime alerts (including watch in vibrate mode), and Ongoing Activity chip timer.
+
 ---
 
 ## 5. Automated Verification Scope & Commands
 
-Run the complete local verification suite on a booted `Pixel_8_Pro_API_34` emulator:
+Run the complete local verification suite across all 3 modules:
 
 ```powershell
 $env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
 $env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
 Set-Location "C:\routine-manager-android"
-.\gradlew.bat testDebugUnitTest assembleDebug --console=plain
+.\gradlew.bat verifyAll --console=plain
 # With an emulator/device connected:
 .\gradlew.bat connectedDebugAndroidTest --console=plain
 ```
 
-- **JVM Unit Tests (`app/src/test/`)**: 30 test suites covering domain engines (`PlateCalculatorTest`, `RoutineGeneratorEngineTest`, `MesocycleEngineTest`, `WorkoutEngineTest`, `StatsEngineTest`, `SupersetLayoutTest`, `RestTimerTest`, `StandaloneTimersControllerTest`, `UnitConverterTest`, `RoutinePrescriptionTest`, `ToneSynthesizerTest`), export/share/backup (`ForgeExportersTest`, `RoutineShareCodecTest`, `WorkoutShareReportTest`, `BackupMergeAndV2Test`, `SetCounterImporterTest`, `MaintenanceSchedulerTest`), localization/polish (`LocalizationTest`, `PolishParityTest`), sync/auth (`AuthManagerTest`, `PwaSyncCodecTest`, `SyncEngineTest`), coaching (`AppModeManagerTest`, `CoachingApiTest`, `CoachingRealtimeClientTest`, `InviteTokenParserTest`, `ShareScopeTest`), and AI assistant (`AiAssistantControllerTest`, `AiToolsTest`, `GeminiClientTest`).
+- **JVM Unit Tests (`testAll` — 41 suites across `:app`, `:wear`, `:wear-protocol`)**:
+  - `:app` (**37 suites**): domain engines, export/share/backup, `LocalizationTest` (EN/ES XML key parity across `:app` and `:wear`), `PolishParityTest`, sync/auth, coaching, AI assistant, `ActiveWorkoutActionControllerTest`, `WearWorkoutCommandProcessorTest`, `WearWorkoutSnapshotMapperTest`, `LockScreenWorkoutNotificationTest`, `ExerciseCatalogTest`, `ExerciseAiAutofillTest`, `LegacyMigrationTest`.
+  - `:wear` (**3 suites**): `WearFormattersTest`, `WearClockAnchorTest`, `WearStringsTest`.
+  - `:wear-protocol` (**1 suite**): `WearProtocolCodecTest`.
 - **Android Instrumented Tests (`app/src/androidTest/`)**: 9 test suites (`DatabaseMigrationTest`, `ForgeAcceptanceScenariosTest`, `ForgeRealWorldQaTest`, `AccountSyncUiTest`, `AssistantUiTest`, `CoachingUiTest`, `LocalizationUiTest`, `PolishParityUiTest`, `VisualAuditCaptureTest`).
 - **Cloud & AI Capabilities**: Multi-device Supabase sync (`8` PWA JSONB tables), Trainer/Client Coaching portal, and Gemini AI Assistant are implemented and documented in [BACKEND_INTEGRATION.md](./BACKEND_INTEGRATION.md).
 - **Android 13+ Notifications**: Background rest alerts require granting `POST_NOTIFICATIONS` permission when requested by Android or under System App Info → Notifications.

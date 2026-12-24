@@ -6,8 +6,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * Shared focused exercise index for the active workout session, kept in sync between
- * [ActiveWorkoutViewModel] and [com.forge.workout.service.RestTimerForegroundService].
+ * Shared focused exercise index for the active workout session, synchronized across the UI
+ * (`ActiveWorkoutViewModel`), foreground notification service, home-screen widget, Wear OS bridge
+ * and command processor, and `ActiveWorkoutNotificationCoordinator`.
  */
 class ActiveWorkoutFocusStore {
     private val lock = Any()

@@ -933,4 +933,22 @@ class WorkoutEngineTest {
         engine.startFromRoutine(rt.id, nowEpochMs = 7_000L)
         assertNull(setRepo.repeatedActiveSessionIdFlow.first())
     }
+
+    @Test
+    fun repeatSession_missingSourcePreservesActiveSession() = runTest {
+        val exRepo = FakeExerciseRepository()
+        val rtRepo = FakeRoutineRepository(exRepo)
+        val wkRepo = FakeWorkoutRepository()
+        val setRepo = FakeSettingsRepository()
+        val engine = WorkoutEngine(wkRepo, rtRepo, exRepo, setRepo)
+
+        val active = engine.startFreeWorkout(nowEpochMs = 1_000L)
+        val result = engine.repeatSession(
+            sourceSessionId = "does-not-exist",
+            replaceActive = true,
+            nowEpochMs = 2_000L,
+        )
+        assertNull(result)
+        assertEquals(active.session.id, wkRepo.getActiveSession()?.session?.id)
+    }
 }

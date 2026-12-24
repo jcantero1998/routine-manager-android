@@ -103,6 +103,10 @@
                 android:resource="@xml/active_workout_widget_info" />
         </receiver>
 
+        <receiver
+            android:name=".widget.ActiveWorkoutWidgetActionReceiver"
+            android:exported="false" />
+
         <service
             android:name=".service.WearWorkoutCommandListenerService"
             android:exported="true">

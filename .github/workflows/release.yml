@@ -125,7 +125,7 @@ jobs:
           fi
 
       - name: Run unit tests
-        run: ./gradlew :wear-protocol:test :app:testDebugUnitTest --stacktrace --console=plain
+        run: ./gradlew testAll --stacktrace --console=plain
 
       - name: Build release AAB and APK
         run: |

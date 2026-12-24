@@ -137,7 +137,6 @@ class WorkoutModalityRunnerController(
 
     private var modalityTickerJob: Job? = null
     private var modalityPhaseEndMs: Long = 0L
-    private var modalityStartedAtMs: Long = 0L
     private var modalityLastTickSec: Int = -1
     private var modalityTargetSetId: String? = null
     private var modalityHalfwaySpoken: Boolean = false
@@ -446,7 +445,6 @@ class WorkoutModalityRunnerController(
         if (prepSec > 0) {
             val prepMs = prepSec * 1000L
             modalityPhaseEndMs = now + prepMs
-            modalityStartedAtMs = now
             _modalityRunnerState.value = WorkoutModalityRunnerState(
                 entryId = entry.entry.id,
                 entryName = modalityEntryName,
@@ -465,7 +463,6 @@ class WorkoutModalityRunnerController(
         } else {
             val intervalMs = intervalSec * 1000L
             modalityPhaseEndMs = now + intervalMs
-            modalityStartedAtMs = now
             _modalityRunnerState.value = WorkoutModalityRunnerState(
                 entryId = entry.entry.id,
                 entryName = modalityEntryName,
@@ -519,7 +516,6 @@ class WorkoutModalityRunnerController(
         if (prepSec > 0) {
             val prepMs = prepSec * 1000L
             modalityPhaseEndMs = now + prepMs
-            modalityStartedAtMs = now
             _modalityRunnerState.value = WorkoutModalityRunnerState(
                 entryId = entry.entry.id,
                 entryName = modalityEntryName,
@@ -538,7 +534,6 @@ class WorkoutModalityRunnerController(
         } else {
             val durMs = durSec * 1000L
             modalityPhaseEndMs = now + durMs
-            modalityStartedAtMs = now
             _modalityRunnerState.value = WorkoutModalityRunnerState(
                 entryId = entry.entry.id,
                 entryName = modalityEntryName,
@@ -621,7 +616,6 @@ class WorkoutModalityRunnerController(
         if (prepSec > 0) {
             val prepMs = prepSec * 1000L
             modalityPhaseEndMs = now + prepMs
-            modalityStartedAtMs = now
             _modalityRunnerState.value = WorkoutModalityRunnerState(
                 entryId = entry.entry.id,
                 entryName = modalityEntryName,
@@ -637,7 +631,6 @@ class WorkoutModalityRunnerController(
         } else {
             val holdMs = targetSec * 1000L
             modalityPhaseEndMs = now + holdMs
-            modalityStartedAtMs = now
             _modalityRunnerState.value = WorkoutModalityRunnerState(
                 entryId = entry.entry.id,
                 entryName = modalityEntryName,
@@ -702,7 +695,6 @@ class WorkoutModalityRunnerController(
 
         val restMs = miniRestSec * 1000L
         modalityPhaseEndMs = now + restMs
-        modalityStartedAtMs = now
         _modalityRunnerState.value = WorkoutModalityRunnerState(
             entryId = entry.entry.id,
             entryName = modalityEntryName,
@@ -796,7 +788,6 @@ class WorkoutModalityRunnerController(
         modalityConfigSnapshot = config
         modalityEntryName = entry.entry.exerciseNameSnapshot
         modalityPhaseEndMs = now + phaseMs
-        modalityStartedAtMs = now
 
         _modalityRunnerState.value = WorkoutModalityRunnerState(
             entryId = entry.entry.id,
@@ -861,7 +852,6 @@ class WorkoutModalityRunnerController(
         if (prepSec > 0) {
             val prepMs = prepSec * 1000L
             modalityPhaseEndMs = now + prepMs
-            modalityStartedAtMs = now
             _modalityRunnerState.value = WorkoutModalityRunnerState(
                 entryId = entry.entry.id,
                 entryName = modalityEntryName,
@@ -875,7 +865,6 @@ class WorkoutModalityRunnerController(
         } else {
             val workMs = cleanWork * 1000L
             modalityPhaseEndMs = now + workMs
-            modalityStartedAtMs = now
             _modalityRunnerState.value = WorkoutModalityRunnerState(
                 entryId = entry.entry.id,
                 entryName = modalityEntryName,

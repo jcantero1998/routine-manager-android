@@ -2,6 +2,7 @@ package com.forge.workout.data.sync
 
 import com.forge.workout.data.auth.AuthManager
 import java.io.IOException
+import java.net.URLEncoder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -157,7 +158,7 @@ class SupabaseSyncTransport(
 
             var retryUnauthorized = false
             val outcome: UpsertHttpOutcome? = response.use { resp ->
-                val rawBody = resp.body?.string().orEmpty()
+                val rawBody = resp.body.string()
                 when {
                     resp.isSuccessful -> UpsertHttpOutcome.Success
                     resp.code == 401 && attempt == 0 -> {
@@ -186,12 +187,40 @@ class SupabaseSyncTransport(
     override suspend fun pull(table: SyncTable, since: Long): PullResult {
         val userId = authManager.currentUser.value?.id
             ?: throw TransportException(retryable = false, message = "Not authenticated", statusCode = 401)
+        val initialFilter = if (since > 0L) "&updated_at=gt.$since" else ""
+        val primaryUrl = "$baseUrl/rest/v1/${table.wireName}" +
+            "?select=id,data,updated_at,deleted_at&user_id=eq.$userId$initialFilter&order=updated_at.asc,id.asc&limit=$PULL_LIMIT"
+
+        val primaryRows = fetchPullPage(primaryUrl)
+        val allRows = primaryRows.toMutableList()
+        var boundaryTs = primaryRows.maxOfOrNull { it.updatedAt } ?: since
+
+        // If a page fills up, drain any remaining rows sharing the boundary updated_at timestamp
+        // using id keyset pagination so the next `updated_at=gt.$boundaryTs` pull never skips them.
+        if (primaryRows.size >= PULL_LIMIT && primaryRows.isNotEmpty()) {
+            var lastId = primaryRows.last().id
+            while (true) {
+                val encodedId = URLEncoder.encode(lastId, "UTF-8")
+                val tieBreakerUrl = "$baseUrl/rest/v1/${table.wireName}" +
+                    "?select=id,data,updated_at,deleted_at&user_id=eq.$userId" +
+                    "&updated_at=eq.$boundaryTs&id=gt.$encodedId&order=id.asc&limit=$PULL_LIMIT"
+                val extra = fetchPullPage(tieBreakerUrl)
+                if (extra.isEmpty()) break
+                allRows += extra
+                val nextLastId = extra.last().id
+                if (extra.size < PULL_LIMIT || nextLastId == lastId) break
+                lastId = nextLastId
+            }
+        }
+
+        val nextCursor = maxOf(since, boundaryTs)
+        val hasMore = primaryRows.size >= PULL_LIMIT && nextCursor > since
+        return PullResult(rows = allRows, cursor = nextCursor, hasMore = hasMore)
+    }
+
+    private suspend fun fetchPullPage(url: String): List<RemoteRow> {
         var activeToken = authManager.getValidAccessToken()
             ?: throw TransportException(retryable = false, message = "Not authenticated", statusCode = 401)
-
-        val filter = if (since > 0L) "&updated_at=gt.$since" else ""
-        val url = "$baseUrl/rest/v1/${table.wireName}" +
-            "?select=id,data,updated_at,deleted_at&user_id=eq.$userId$filter&order=updated_at.asc,id.asc&limit=$PULL_LIMIT"
 
         for (attempt in 0..1) {
             val request = Request.Builder()
@@ -211,14 +240,10 @@ class SupabaseSyncTransport(
             }
 
             var retryUnauthorized = false
-            val pullResult: PullResult? = response.use { resp ->
-                val rawBody = resp.body?.string().orEmpty()
+            val pageRows: List<RemoteRow>? = response.use { resp ->
+                val rawBody = resp.body.string()
                 if (resp.isSuccessful) {
-                    val rows = parsePullRows(rawBody)
-                    val maxUpdatedAt = rows.maxOfOrNull { it.updatedAt } ?: since
-                    val nextCursor = maxOf(since, maxUpdatedAt)
-                    val hasMore = rows.size >= PULL_LIMIT && nextCursor > since
-                    PullResult(rows = rows, cursor = nextCursor, hasMore = hasMore)
+                    parsePullRows(rawBody)
                 } else if (resp.code == 401 && attempt == 0) {
                     retryUnauthorized = true
                     null
@@ -232,7 +257,7 @@ class SupabaseSyncTransport(
                 }
             }
 
-            if (pullResult != null) return pullResult
+            if (pageRows != null) return pageRows
             if (retryUnauthorized) {
                 val refreshed = authManager.getValidAccessToken(forceRefresh = true)
                 if (refreshed.isNullOrBlank()) {

@@ -6,7 +6,9 @@ import com.forge.workout.domain.model.AppLanguage
 import com.forge.workout.domain.model.AppSettings
 import com.forge.workout.domain.util.SpeechScripts
 import com.forge.workout.ui.i18n.ForgeLocale
+import java.io.File
 import java.util.Locale
+import javax.xml.parsers.DocumentBuilderFactory
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
@@ -146,5 +148,46 @@ class LocalizationTest {
         assertEquals("Round 3 of 8. Work", SpeechScripts.tabataRoundWork(es = false, round = 3, totalRounds = 8))
         assertEquals("Rest", SpeechScripts.tabataRest(es = false))
         assertEquals("Tabata complete", SpeechScripts.tabataComplete(es = false))
+    }
+
+    @Test
+    fun `EN and ES strings xml files have matching translatable keys across app and wear`() {
+        val repoRoot = when {
+            File("app/src/main/res/values/strings.xml").exists() -> File(".")
+            File("src/main/res/values/strings.xml").exists() -> File("..")
+            else -> error("Unable to locate repository root from user.dir=${System.getProperty("user.dir")}")
+        }
+
+        for (module in listOf("app", "wear")) {
+            val enFile = File(repoRoot, "$module/src/main/res/values/strings.xml")
+            val esFile = File(repoRoot, "$module/src/main/res/values-es/strings.xml")
+            val enKeys = parseTranslatableStringKeys(enFile)
+            val esKeys = parseTranslatableStringKeys(esFile)
+
+            val missingInEs = (enKeys - esKeys).sorted()
+            val extraInEs = (esKeys - enKeys).sorted()
+            assertTrue(
+                "[$module] Strings missing in values-es/strings.xml: $missingInEs",
+                missingInEs.isEmpty(),
+            )
+            assertTrue(
+                "[$module] Orphan strings in values-es/strings.xml not present in values/strings.xml: $extraInEs",
+                extraInEs.isEmpty(),
+            )
+        }
+    }
+
+    private fun parseTranslatableStringKeys(file: File): Set<String> {
+        val doc = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file)
+        val nodes = doc.getElementsByTagName("string")
+        val keys = linkedSetOf<String>()
+        for (i in 0 until nodes.length) {
+            val attrs = nodes.item(i).attributes ?: continue
+            val translatable = attrs.getNamedItem("translatable")?.nodeValue
+            if (translatable == "false") continue
+            val name = attrs.getNamedItem("name")?.nodeValue ?: continue
+            keys.add(name)
+        }
+        return keys
     }
 }

@@ -7,7 +7,6 @@ import com.forge.workout.domain.model.LoggedSet
 import com.forge.workout.domain.model.MuscleGroup
 import com.forge.workout.domain.model.SessionEntryWithSets
 import com.forge.workout.domain.model.SessionStatus
-import com.forge.workout.domain.model.SetType
 import com.forge.workout.domain.model.Side
 import com.forge.workout.domain.model.WeightCountMode
 import com.forge.workout.domain.model.WorkoutSessionWithDetails

@@ -95,12 +95,15 @@ data class WearRestSnapshot(
     fun overtimeMs(nowEpochMs: Long = System.currentTimeMillis()): Long {
         if (!isActive) return 0L
         if (isPaused) return overtimeMsWhenPaused.coerceAtLeast(0L)
+        if (targetEndsAtEpochMs <= 0L) return 0L
         return (nowEpochMs - targetEndsAtEpochMs).coerceAtLeast(0L)
     }
 
     fun isExpired(nowEpochMs: Long = System.currentTimeMillis()): Boolean {
         if (!isActive) return false
-        return if (isPaused) remainingMsWhenPaused <= 0L else nowEpochMs >= targetEndsAtEpochMs
+        if (isPaused) return remainingMsWhenPaused <= 0L
+        if (targetEndsAtEpochMs <= 0L) return false
+        return nowEpochMs >= targetEndsAtEpochMs
     }
 
     fun isRunning(nowEpochMs: Long = System.currentTimeMillis()): Boolean =

@@ -4,8 +4,6 @@ import com.forge.workout.data.auth.AuthManager
 import com.forge.workout.data.auth.TrainerProfile
 import com.forge.workout.data.auth.UserProfile
 import com.forge.workout.data.sync.PwaSyncCodec
-import com.forge.workout.domain.model.BodyMeasurementEntry
-import com.forge.workout.domain.model.BodyweightEntry
 import com.forge.workout.domain.model.Exercise
 import com.forge.workout.domain.model.Mesocycle
 import com.forge.workout.domain.model.RoutineExerciseDetail
@@ -720,7 +718,7 @@ class SupabaseCoachingApi(
 
             var shouldRetry401 = false
             val bodyOrNull: String? = response.use { resp ->
-                val rawBody = resp.body?.string().orEmpty()
+                val rawBody = resp.body.string()
                 when {
                     resp.isSuccessful -> rawBody
                     resp.code == 401 && attempt == 0 -> {

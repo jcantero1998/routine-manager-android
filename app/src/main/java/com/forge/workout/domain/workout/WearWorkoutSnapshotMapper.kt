@@ -67,7 +67,9 @@ object WearWorkoutSnapshotMapper {
 
                 val repsVal = s.reps ?: s.targetReps
                 val repsFormatted = if (kind.tracksRepsOrRounds) {
-                    if (s.targetReps != null && s.targetRepsMax != null && s.targetRepsMax > s.targetReps) {
+                    if (s.reps != null && s.reps != s.targetReps) {
+                        s.reps.toString()
+                    } else if (s.targetReps != null && s.targetRepsMax != null && s.targetRepsMax > s.targetReps) {
                         formatRange(s.targetReps, s.targetRepsMax)
                     } else {
                         repsVal?.toString()

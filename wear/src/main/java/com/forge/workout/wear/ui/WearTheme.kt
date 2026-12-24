@@ -3,6 +3,7 @@ package com.forge.workout.wear.ui
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.wear.compose.material3.ColorScheme
@@ -21,6 +22,7 @@ data class WearPalette(
     val accentTint: Color,
     val onAccentTint: Color,
     val success: Color = Color(0xFF34D399),
+    val onSuccess: Color = Color(0xFF042419),
     val successTint: Color = Color(0xFF0D2E23),
 )
 
@@ -64,20 +66,22 @@ fun ForgeWearTheme(
     themeColorName: String,
     content: @Composable () -> Unit,
 ) {
-    val palette = wearPaletteFor(themeColorName)
-    val colorScheme = ColorScheme(
-        primary = palette.accent,
-        onPrimary = palette.onAccent,
-        primaryContainer = palette.accentTint,
-        onPrimaryContainer = palette.onAccentTint,
-        secondary = palette.surfaceElevated,
-        onSecondary = palette.inkPrimary,
-        background = palette.background,
-        onBackground = palette.inkPrimary,
-        surfaceContainer = palette.surface,
-        onSurface = palette.inkPrimary,
-        onSurfaceVariant = palette.inkSecondary,
-    )
+    val palette = remember(themeColorName) { wearPaletteFor(themeColorName) }
+    val colorScheme = remember(palette) {
+        ColorScheme(
+            primary = palette.accent,
+            onPrimary = palette.onAccent,
+            primaryContainer = palette.accentTint,
+            onPrimaryContainer = palette.onAccentTint,
+            secondary = palette.surfaceElevated,
+            onSecondary = palette.inkPrimary,
+            background = palette.background,
+            onBackground = palette.inkPrimary,
+            surfaceContainer = palette.surface,
+            onSurface = palette.inkPrimary,
+            onSurfaceVariant = palette.inkSecondary,
+        )
+    }
     CompositionLocalProvider(LocalWearPalette provides palette) {
         MaterialTheme(
             colorScheme = colorScheme,

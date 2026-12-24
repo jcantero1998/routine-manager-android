@@ -16,7 +16,6 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import okhttp3.MediaType.Companion.toMediaType
@@ -113,7 +112,7 @@ class OkHttpGeminiClient(
         return try {
             withContext(Dispatchers.IO) {
                 httpClient.newCall(request).execute().use { resp ->
-                    val rawBody = resp.body?.string().orEmpty()
+                    val rawBody = resp.body.string()
                     if (!resp.isSuccessful) {
                         throw classifyHttpError(resp.code, rawBody)
                     }

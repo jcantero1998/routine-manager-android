@@ -10,7 +10,6 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import okhttp3.MediaType.Companion.toMediaType
@@ -200,7 +199,7 @@ class OkHttpSupabaseAuthApi(
             throw AuthException(AuthErrorCode.NETWORK, e.message ?: "Network error", e)
         }
         response.use { res ->
-            val raw = res.body?.string().orEmpty()
+            val raw = res.body.string()
             if (!res.isSuccessful) {
                 throw mapError(res.code, raw, isRefresh = isRefresh)
             }

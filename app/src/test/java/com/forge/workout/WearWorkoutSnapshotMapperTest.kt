@@ -227,4 +227,52 @@ class WearWorkoutSnapshotMapperTest {
         assertEquals(0L, snap.rest.remainingMs(now))
         assertEquals(12_000L, snap.rest.overtimeMs(now))
     }
+
+    @Test
+    fun `edited reps on a rep-range set overrides the range label in repsFormatted`() {
+        val ex = SessionEntryWithSets(
+            entry = SessionEntry(
+                id = "e1",
+                sessionId = "s1",
+                exerciseId = "ex1",
+                position = 0,
+                exerciseNameSnapshot = "Curl",
+                exerciseKindSnapshot = ExerciseKind.WEIGHT_REPS,
+            ),
+            sets = listOf(
+                LoggedSet(
+                    id = "set1",
+                    sessionEntryId = "e1",
+                    position = 0,
+                    weightKg = 12.0,
+                    reps = 14,
+                    targetWeightKg = 12.0,
+                    targetReps = 10,
+                    targetRepsMax = 12,
+                ),
+            ),
+        )
+        val session = WorkoutSessionWithDetails(
+            session = WorkoutSession(
+                id = "s1",
+                routineNameSnapshot = "Arms",
+                status = SessionStatus.IN_PROGRESS,
+                startedAt = 1_000L,
+            ),
+            entries = listOf(ex),
+        )
+
+        val snap = WearWorkoutSnapshotMapper.build(
+            session = session,
+            focusedEntryIndex = 0,
+            restState = ActiveRestTimerState(),
+            settings = AppSettings(),
+            isSpanish = false,
+            nowEpochMs = 5_000L,
+        )
+
+        val set = snap.currentEntry!!.currentSet!!
+        assertEquals(14, set.reps)
+        assertEquals("14", set.repsFormatted)
+    }
 }

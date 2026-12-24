@@ -58,6 +58,7 @@ class SyncOrchestrator(
     private var debounceJob: Job? = null
     private var retryJob: Job? = null
     private var observerJob: Job? = null
+    private var activeSyncJob: Job? = null
 
     fun start(triggerInitialSync: Boolean = true) {
         if (started) return
@@ -65,9 +66,7 @@ class SyncOrchestrator(
         _state.update { it.copy(status = SyncStatus.IDLE, lastError = null) }
         ensureObservingOutbox()
         if (triggerInitialSync) {
-            scope.launch {
-                runCatching { syncNow() }
-            }
+            launchBackgroundSync()
         }
     }
 
@@ -79,7 +78,22 @@ class SyncOrchestrator(
         retryJob = null
         observerJob?.cancel()
         observerJob = null
+        activeSyncJob?.cancel()
+        activeSyncJob = null
         _state.value = SyncUiState(status = SyncStatus.DISABLED)
+    }
+
+    /**
+     * Stops scheduling, cancels any running background sync job, and waits for any in-flight
+     * pull/push holding [syncMutex] to finish so a subsequent database wipe cannot race with it.
+     */
+    suspend fun stopAndAwait() {
+        val jobToJoin = activeSyncJob
+        stop()
+        jobToJoin?.join()
+        syncMutex.withLock {
+            _state.value = SyncUiState(status = SyncStatus.DISABLED)
+        }
     }
 
     fun notifyLocalChange() {
@@ -96,8 +110,19 @@ class SyncOrchestrator(
         if (!started) return
         retryJob?.cancel()
         retryJob = null
-        scope.launch {
-            runCatching { syncNow() }
+        launchBackgroundSync()
+    }
+
+    private fun launchBackgroundSync() {
+        activeSyncJob?.cancel()
+        activeSyncJob = scope.launch {
+            try {
+                syncNow()
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Throwable) {
+                // Error state is already recorded by syncNow().
+            }
         }
     }
 
@@ -217,13 +242,25 @@ class SyncOrchestrator(
                         if (res.error == CONFLICT_REMOTE_NEWER) {
                             sawConflict = true
                         }
-                        outbox.markFailed(item.outboxKey, res.error, fatal = true)
+                        outbox.markFailed(
+                            key = item.outboxKey,
+                            error = res.error,
+                            fatal = true,
+                            expectedUpdatedAt = item.updatedAt,
+                            expectedOp = item.op,
+                        )
                     }
                     PushStatus.RETRY, null -> {
                         anyRetry = true
                         val err = res?.error ?: "Retry requested"
                         if (firstRetryErr == null) firstRetryErr = err
-                        outbox.markFailed(item.outboxKey, err, fatal = false)
+                        outbox.markFailed(
+                            key = item.outboxKey,
+                            error = err,
+                            fatal = false,
+                            expectedUpdatedAt = item.updatedAt,
+                            expectedOp = item.op,
+                        )
                     }
                 }
             }

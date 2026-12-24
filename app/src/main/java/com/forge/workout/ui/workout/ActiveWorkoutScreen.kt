@@ -76,10 +76,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -130,6 +130,7 @@ import com.forge.workout.domain.model.Side
 import com.forge.workout.domain.model.SupersetLayout
 import com.forge.workout.domain.model.WeightCountMode
 import com.forge.workout.domain.model.WeightUnit
+import com.forge.workout.domain.model.WorkoutSession
 import com.forge.workout.domain.model.formatRange
 import com.forge.workout.domain.timer.TabataPhase
 import com.forge.workout.domain.util.UnitConverter
@@ -319,7 +320,6 @@ fun ActiveWorkoutScreen(
         }
     }
 
-    val netElapsedMs = session.netDurationMs(state.nowEpochMs)
     val isPaused = session.status == SessionStatus.PAUSED
     val unit = state.settings.weightUnit
 
@@ -384,11 +384,9 @@ fun ActiveWorkoutScreen(
                     )
                     Spacer(Modifier.width(4.dp))
                 }
-                Text(
-                    text = UnitConverter.formatDurationMs(netElapsedMs),
-                    style = ForgeNumericStyles.metricMedium,
-                    color = if (isPaused) c.accent else c.inkSecondary,
-                    maxLines = 1,
+                WorkoutElapsedClock(
+                    session = session,
+                    isPaused = isPaused,
                 )
             }
 
@@ -595,13 +593,13 @@ fun ActiveWorkoutScreen(
             }
         } else {
             val entry = currentEntryWithSets.entry
-            var totalDragX by remember { mutableFloatStateOf(0f) }
 
             BoxWithConstraints(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
                     .pointerInput(state.currentEntryIndex, entries.size) {
+                        var totalDragX = 0f
                         detectHorizontalDragGestures(
                             onDragStart = { totalDragX = 0f },
                             onHorizontalDrag = { _, dragAmount -> totalDragX += dragAmount },
@@ -872,7 +870,17 @@ fun ActiveWorkoutScreen(
 
                         // Center stage: FocusedSetZone vertically centered in remaining canvas
                         if (displaySet != null) {
-                            val meta = vm.setMetaFor(currentEntryWithSets, displaySet, displayIdx)
+                            val meta = remember(
+                                currentEntryWithSets,
+                                displaySet,
+                                displayIdx,
+                                state.completedSessions,
+                                state.catalogExercisesById,
+                                state.settings,
+                                state.latestBodyweightKg,
+                            ) {
+                                vm.setMetaFor(currentEntryWithSets, displaySet, displayIdx)
+                            }
                             val effKind = entry.effectiveKind
                             val showPlateCalc = effKind.allowsOptionalWeight &&
                                 !effKind.usesBodyweight &&
@@ -1102,7 +1110,6 @@ fun ActiveWorkoutScreen(
             if (state.restState.isActive) {
                 DockedRestTimerPanel(
                     restState = state.restState,
-                    nowEpochMs = state.nowEpochMs,
                     isCollapsed = state.isRestCollapsed,
                     imeVisible = imeVisible,
                     vibrationEnabled = state.settings.vibrationEnabled,
@@ -3452,4 +3459,32 @@ private fun StepperButton(
             Icon(icon, contentDescription = null, tint = c.inkPrimary, modifier = Modifier.size(22.dp))
         }
     }
+}
+
+@Composable
+private fun WorkoutElapsedClock(
+    session: WorkoutSession,
+    isPaused: Boolean,
+) {
+    val c = ForgeThemeTokens.colors
+    // Isolated 1 Hz ticker so the workout screen root never recomposes every second.
+    val nowMs by produceState(
+        initialValue = System.currentTimeMillis(),
+        session.id,
+        isPaused,
+        session.pausedAt,
+        session.totalPausedMs,
+    ) {
+        while (!isPaused) {
+            value = System.currentTimeMillis()
+            kotlinx.coroutines.delay(1_000L)
+        }
+        value = System.currentTimeMillis()
+    }
+    Text(
+        text = UnitConverter.formatDurationMs(session.netDurationMs(nowMs)),
+        style = ForgeNumericStyles.metricMedium,
+        color = if (isPaused) c.accent else c.inkSecondary,
+        maxLines = 1,
+    )
 }

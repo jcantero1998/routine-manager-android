@@ -1,11 +1,13 @@
 package com.forge.workout.wear
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.getValue
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -13,6 +15,16 @@ import com.forge.workout.wear.data.WearOngoingActivityHelper
 import com.forge.workout.wear.ui.WearWorkoutScreen
 
 class WearMainActivity : ComponentActivity() {
+
+    // WearMainActivity extends ComponentActivity (not FragmentActivity), so the transitive
+    // androidx.fragment:1.1.0 pulled by play-services-basement does not affect this launcher.
+    @SuppressLint("InvalidFragmentVersionForActivityResult")
+    private val requestNotificationsLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted) {
+                (application as WearApplication).repository.requestSync(force = true)
+            }
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -24,49 +36,37 @@ class WearMainActivity : ComponentActivity() {
                 Manifest.permission.POST_NOTIFICATIONS,
             ) == PackageManager.PERMISSION_GRANTED
             if (!granted) {
-                requestPermissions(
-                    arrayOf(Manifest.permission.POST_NOTIFICATIONS),
-                    REQ_POST_NOTIFICATIONS,
-                )
+                requestNotificationsLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
         }
 
         setContent {
             val snapshot by app.repository.snapshot.collectAsStateWithLifecycle()
+            val clockAnchor by app.repository.clockAnchor.collectAsStateWithLifecycle()
             val connectionState by app.repository.connectionState.collectAsStateWithLifecycle()
 
             WearWorkoutScreen(
                 snapshot = snapshot,
+                clockAnchor = clockAnchor,
                 connectionState = connectionState,
                 haptics = app.haptics,
                 alertPlayer = app.alertPlayer,
                 onSendCommand = app.repository::sendCommand,
-                onRequestSync = app.repository::requestSync,
+                onRequestSync = { app.repository.requestSync(force = true) },
             )
         }
     }
 
     override fun onResume() {
         super.onResume()
+        val app = application as WearApplication
+        app.isActivityResumed.set(true)
         WearOngoingActivityHelper.cancelOpenPrompt(this)
-        (application as WearApplication).repository.requestSync()
+        app.repository.requestSync()
     }
 
-    @Suppress("DEPRECATION")
-    override fun onRequestPermissionsResult(
-        requestCode: Int,
-        permissions: Array<String>,
-        grantResults: IntArray,
-    ) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == REQ_POST_NOTIFICATIONS &&
-            grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED
-        ) {
-            (application as WearApplication).repository.requestSync()
-        }
-    }
-
-    private companion object {
-        const val REQ_POST_NOTIFICATIONS = 1001
+    override fun onPause() {
+        (application as WearApplication).isActivityResumed.set(false)
+        super.onPause()
     }
 }

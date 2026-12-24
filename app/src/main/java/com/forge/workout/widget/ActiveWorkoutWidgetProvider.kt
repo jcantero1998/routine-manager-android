@@ -19,6 +19,8 @@ import com.forge.workout.domain.workout.LockScreenNotificationStrings
 import com.forge.workout.domain.workout.LockScreenWorkoutAction
 import com.forge.workout.domain.workout.LockScreenWorkoutNotificationFormatter
 import com.forge.workout.service.RestTimerForegroundService
+import com.forge.workout.service.buildLockScreenNotificationStrings
+import com.forge.workout.service.remoteThemeStyleFor
 import com.forge.workout.ui.i18n.ForgeLocale
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -43,7 +45,9 @@ class ActiveWorkoutWidgetProvider : AppWidgetProvider() {
         if (appWidgetIds.isEmpty()) return
         val pendingResult = goAsync()
         val appCtx = context.applicationContext
-        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+        val appScope = (appCtx as? ForgeApplication)?.container?.appScope
+            ?: CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        appScope.launch {
             try {
                 updateWidgets(appCtx, appWidgetManager, appWidgetIds)
             } finally {
@@ -51,157 +55,6 @@ class ActiveWorkoutWidgetProvider : AppWidgetProvider() {
             }
         }
     }
-
-    override fun onReceive(context: Context, intent: Intent) {
-        super.onReceive(context, intent)
-        val action = intent.action ?: return
-        if (action !in WIDGET_ACTIONS) return
-
-        val app = context.applicationContext as? ForgeApplication ?: return
-        val container = app.container
-        val pendingResult = goAsync()
-
-        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-            try {
-                when (action) {
-                    ACTION_IDLE_PREV_ROUTINE -> {
-                        val ordered = loadOrderedActiveRoutines(app)
-                        if (ordered.isNotEmpty()) {
-                            val current = getSavedRoutineIndex(app, ordered.size)
-                            val next = (current - 1 + ordered.size) % ordered.size
-                            saveRoutineIndex(app, next)
-                        }
-                    }
-
-                    ACTION_IDLE_NEXT_ROUTINE -> {
-                        val ordered = loadOrderedActiveRoutines(app)
-                        if (ordered.isNotEmpty()) {
-                            val current = getSavedRoutineIndex(app, ordered.size)
-                            val next = (current + 1) % ordered.size
-                            saveRoutineIndex(app, next)
-                        }
-                    }
-
-                    ACTION_START_SELECTED_ROUTINE -> {
-                        val ordered = loadOrderedActiveRoutines(app)
-                        val idx = getSavedRoutineIndex(app, ordered.size)
-                        val chosen = ordered.getOrNull(idx)
-                        if (chosen != null) {
-                            container.workoutEngine.startFromRoutine(chosen.routine.id)
-                        } else {
-                            launchApp(app, openRoutines = true)
-                        }
-                    }
-
-                    ACTION_START_FREE_WORKOUT -> {
-                        container.workoutEngine.startFreeWorkout()
-                        launchApp(app, openWorkout = true)
-                    }
-
-                    ACTION_COMPLETE_SET -> {
-                        val active = container.workoutRepository.getActiveSession() ?: return@launch
-                        val curIdx = container.activeWorkoutFocusStore.syncForSession(active)
-                        val entryWithSets = active.entries.getOrNull(curIdx) ?: return@launch
-                        val targetSet = entryWithSets.sets.firstOrNull { !it.isCompleted } ?: return@launch
-                        val hadActiveRest = container.settingsRepository.getRestTimerState().isActive
-                        val outcome = container.workoutEngine.toggleSetCompletion(
-                            sessionId = active.session.id,
-                            entryId = entryWithSets.entry.id,
-                            setId = targetSet.id,
-                            forceCompleteOnly = true,
-                        ) ?: return@launch
-
-                        val settings = container.settingsRepository.getSettings()
-                        if (outcome.updatedSet.isCompleted) {
-                            val nextIdx = LockScreenWorkoutNotificationFormatter.resolveNextEntryAfterSetCompletion(
-                                entries = active.entries,
-                                currentIndex = curIdx,
-                                completedEntryId = entryWithSets.entry.id,
-                                completedSetId = targetSet.id,
-                                supersetNextEntryIndex = outcome.nextEntryIndex,
-                            )
-                            container.activeWorkoutFocusStore.setIndex(nextIdx, active.entries.size)
-                        }
-
-                        val restSec = outcome.startRestSeconds
-                        if (restSec != null && restSec > 0) {
-                            val lCtx = ForgeLocale.localizedContext(app, settings.language)
-                            val completedLabel = if (entryWithSets.entry.effectiveKind.isTimedBlock) {
-                                lCtx.getString(R.string.workout_block_pill_desc, targetSet.position + 1)
-                            } else {
-                                lCtx.getString(R.string.workout_set_completed_label, targetSet.position + 1)
-                            }
-                            container.restTimerController.start(
-                                durationSeconds = restSec,
-                                exerciseName = entryWithSets.entry.exerciseNameSnapshot,
-                                setLabel = completedLabel,
-                            )
-                        } else if (hadActiveRest) {
-                            container.restTimerController.skip()
-                        }
-                    }
-
-                    ACTION_PREV_EXERCISE -> {
-                        val active = container.workoutRepository.getActiveSession()
-                        if (active != null) {
-                            container.activeWorkoutFocusStore.syncForSession(active)
-                            container.activeWorkoutFocusStore.step(-1, active.entries.size)
-                        }
-                    }
-
-                    ACTION_NEXT_EXERCISE -> {
-                        val active = container.workoutRepository.getActiveSession()
-                        if (active != null) {
-                            container.activeWorkoutFocusStore.syncForSession(active)
-                            container.activeWorkoutFocusStore.step(1, active.entries.size)
-                        }
-                    }
-
-                    ACTION_START_MANUAL_REST -> {
-                        val active = container.workoutRepository.getActiveSession()
-                        val settings = container.settingsRepository.getSettings()
-                        val curIdx = container.activeWorkoutFocusStore.syncForSession(active)
-                        val entryWithSets = active?.entries?.getOrNull(curIdx)
-                        val durationSec = (entryWithSets?.entry?.defaultRestSecondsSnapshot ?: settings.defaultRestSeconds)
-                            .takeIf { it > 0 } ?: 60
-                        val lCtx = ForgeLocale.localizedContext(app, settings.language)
-                        container.restTimerController.start(
-                            durationSeconds = durationSec,
-                            exerciseName = entryWithSets?.entry?.exerciseNameSnapshot ?: lCtx.getString(R.string.common_rest),
-                            setLabel = lCtx.getString(R.string.workout_manual_timer_label),
-                        )
-                    }
-
-                    ACTION_EXTEND_15 -> {
-                        container.restTimerController.adjustBy(15)
-                    }
-
-                    ACTION_PAUSE_REST -> {
-                        container.restTimerController.pause()
-                    }
-
-                    ACTION_RESUME_REST -> {
-                        container.restTimerController.resume()
-                    }
-
-                    ACTION_SKIP_REST -> {
-                        container.restTimerController.skip()
-                    }
-                }
-                updateAll(app)
-                container.activeWorkoutNotificationCoordinator.requestSync()
-                container.wearWorkoutSyncBridge.pushCurrentSnapshotNow()
-            } finally {
-                pendingResult.finish()
-            }
-        }
-    }
-
-    private data class WidgetThemeStyle(
-        val accentColorRes: Int,
-        val chronoBgRes: Int,
-        val chronoFgColorRes: Int,
-    )
 
     companion object {
         const val EXTRA_OPEN_ROUTINES = "com.forge.workout.EXTRA_OPEN_ROUTINES"
@@ -223,7 +76,7 @@ class ActiveWorkoutWidgetProvider : AppWidgetProvider() {
         private const val PREFS_NAME = "forge_widget_prefs"
         private const val KEY_SELECTED_ROUTINE_INDEX = "selected_routine_index"
 
-        private val WIDGET_ACTIONS = setOf(
+        internal val WIDGET_ACTIONS = setOf(
             ACTION_IDLE_PREV_ROUTINE,
             ACTION_IDLE_NEXT_ROUTINE,
             ACTION_START_SELECTED_ROUTINE,
@@ -246,7 +99,7 @@ class ActiveWorkoutWidgetProvider : AppWidgetProvider() {
             updateWidgets(context.applicationContext, manager, ids)
         }
 
-        private suspend fun loadOrderedActiveRoutines(app: ForgeApplication): List<RoutineWithExercises> {
+        internal suspend fun loadOrderedActiveRoutines(app: ForgeApplication): List<RoutineWithExercises> {
             val all = app.container.routineRepository.getAllWithExercises()
                 .filterNot { it.routine.isArchived }
             if (all.isEmpty()) return emptyList()
@@ -256,21 +109,21 @@ class ActiveWorkoutWidgetProvider : AppWidgetProvider() {
             return scheduledToday + rest
         }
 
-        private fun getSavedRoutineIndex(context: Context, size: Int): Int {
+        internal fun getSavedRoutineIndex(context: Context, size: Int): Int {
             if (size <= 0) return 0
             val saved = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                 .getInt(KEY_SELECTED_ROUTINE_INDEX, 0)
             return saved.coerceIn(0, size - 1)
         }
 
-        private fun saveRoutineIndex(context: Context, index: Int) {
+        internal fun saveRoutineIndex(context: Context, index: Int) {
             context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                 .edit()
                 .putInt(KEY_SELECTED_ROUTINE_INDEX, index.coerceAtLeast(0))
                 .apply()
         }
 
-        private fun launchApp(
+        internal fun launchApp(
             context: Context,
             openWorkout: Boolean = false,
             openRoutines: Boolean = false,
@@ -298,7 +151,7 @@ class ActiveWorkoutWidgetProvider : AppWidgetProvider() {
             val focusedIdx = container.activeWorkoutFocusStore.syncForSession(session)
 
             val lCtx = ForgeLocale.localizedContext(context, settings.language)
-            val themeStyle = themeStyleFor(settings.themeColor)
+            val themeStyle = remoteThemeStyleFor(settings.themeColor)
             val accentColor = ContextCompat.getColor(context, themeStyle.accentColorRes)
             val openAppIntent = openAppPendingIntent(context)
             val openRoutinesIntent = openRoutinesPendingIntent(context)
@@ -380,7 +233,7 @@ class ActiveWorkoutWidgetProvider : AppWidgetProvider() {
                 rv.setViewVisibility(R.id.widget_idle_container, View.GONE)
                 rv.setViewVisibility(R.id.widget_active_container, View.VISIBLE)
 
-                val strings = buildNotificationStrings(lCtx)
+                val strings = buildLockScreenNotificationStrings(lCtx)
                 val content = LockScreenWorkoutNotificationFormatter.build(
                     session = session,
                     focusedEntryIndex = focusedIdx,
@@ -411,7 +264,7 @@ class ActiveWorkoutWidgetProvider : AppWidgetProvider() {
                 }
 
                 if (content.chronometerTargetEndsAtMs != null) {
-                    val deltaMs = content.chronometerTargetEndsAtMs - System.currentTimeMillis()
+                    val deltaMs = (content.chronometerTargetEndsAtMs - System.currentTimeMillis()).coerceAtLeast(0L)
                     val base = SystemClock.elapsedRealtime() + deltaMs
                     rv.setViewVisibility(R.id.widget_chronometer, View.VISIBLE)
                     rv.setInt(R.id.widget_chronometer, "setBackgroundResource", themeStyle.chronoBgRes)
@@ -567,7 +420,7 @@ class ActiveWorkoutWidgetProvider : AppWidgetProvider() {
         }
 
         private fun broadcastAction(context: Context, action: String, requestCode: Int): PendingIntent {
-            val intent = Intent(context, ActiveWorkoutWidgetProvider::class.java).apply {
+            val intent = Intent(context, ActiveWorkoutWidgetActionReceiver::class.java).apply {
                 this.action = action
             }
             return PendingIntent.getBroadcast(
@@ -603,90 +456,5 @@ class ActiveWorkoutWidgetProvider : AppWidgetProvider() {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
         }
-
-        private fun themeStyleFor(themeColor: ThemeColor): WidgetThemeStyle = when (themeColor) {
-            ThemeColor.COBALT -> WidgetThemeStyle(
-                accentColorRes = R.color.notif_accent_cobalt,
-                chronoBgRes = R.drawable.bg_notif_chrono_cobalt,
-                chronoFgColorRes = R.color.notif_chrono_fg_cobalt,
-            )
-            ThemeColor.VIBRANT -> WidgetThemeStyle(
-                accentColorRes = R.color.notif_accent_vibrant,
-                chronoBgRes = R.drawable.bg_notif_chrono_vibrant,
-                chronoFgColorRes = R.color.notif_chrono_fg_vibrant,
-            )
-            ThemeColor.CYAN -> WidgetThemeStyle(
-                accentColorRes = R.color.notif_accent_cyan,
-                chronoBgRes = R.drawable.bg_notif_chrono_cyan,
-                chronoFgColorRes = R.color.notif_chrono_fg_cyan,
-            )
-            ThemeColor.VIOLET -> WidgetThemeStyle(
-                accentColorRes = R.color.notif_accent_violet,
-                chronoBgRes = R.drawable.bg_notif_chrono_violet,
-                chronoFgColorRes = R.color.notif_chrono_fg_violet,
-            )
-            ThemeColor.ROSE -> WidgetThemeStyle(
-                accentColorRes = R.color.notif_accent_rose,
-                chronoBgRes = R.drawable.bg_notif_chrono_rose,
-                chronoFgColorRes = R.color.notif_chrono_fg_rose,
-            )
-        }
-
-        private fun buildNotificationStrings(lCtx: Context): LockScreenNotificationStrings =
-            LockScreenNotificationStrings(
-                defaultWorkoutName = lCtx.getString(R.string.notif_workout_default_name),
-                emptyWorkoutBody = lCtx.getString(R.string.notif_workout_empty_body),
-                exerciseCounter = { i, t -> lCtx.getString(R.string.notif_workout_ex_counter, i, t) },
-                setCounter = { i, t -> lCtx.getString(R.string.notif_workout_set_counter, i, t) },
-                weightPerSide = { w -> lCtx.getString(R.string.notif_workout_weight_per_side, w) },
-                weightTotal = { w -> lCtx.getString(R.string.notif_workout_weight_total, w) },
-                plusBar = { b -> lCtx.getString(R.string.notif_workout_plus_bar, b) },
-                bodyweightLabel = lCtx.getString(R.string.notif_workout_bodyweight),
-                assistedWeight = { w -> lCtx.getString(R.string.notif_workout_assisted_weight, w) },
-                repsLabel = { r -> lCtx.getString(R.string.notif_workout_reps, r) },
-                unilateralTag = lCtx.getString(R.string.notif_workout_unilateral),
-                firstSideTag = lCtx.getString(R.string.notif_workout_first_side),
-                secondSideTag = lCtx.getString(R.string.notif_workout_second_side),
-                warmupTag = lCtx.getString(R.string.notif_workout_set_warmup),
-                dropsetTag = lCtx.getString(R.string.notif_workout_set_dropset),
-                failureTag = lCtx.getString(R.string.notif_workout_set_failure),
-                nextExerciseHint = { n -> lCtx.getString(R.string.notif_workout_next_ex_hint, n) },
-                restTitleExercise = { n -> lCtx.getString(R.string.notif_rest_title_exercise, n) },
-                restTitleNextExercise = lCtx.getString(R.string.notif_workout_rest_next_ex_title),
-                restPausedLine = { t -> lCtx.getString(R.string.notif_workout_rest_paused, t) },
-                upcomingPrefix = { s -> lCtx.getString(R.string.notif_workout_upcoming_prefix, s) },
-                allSetsDoneTitle = { name ->
-                    if (!name.isNullOrBlank()) {
-                        lCtx.getString(R.string.notif_workout_all_done_named_title, name)
-                    } else {
-                        lCtx.getString(R.string.notif_workout_all_done_title)
-                    }
-                },
-                allSetsDoneBody = { done, total -> lCtx.getString(R.string.notif_workout_all_done_body, done, total) },
-                exerciseDoneBody = { done, total -> lCtx.getString(R.string.notif_workout_ex_done, done, total) },
-                actionCompleteFirstSide = lCtx.getString(R.string.notif_workout_action_first_side),
-                actionCompleteSecondSide = lCtx.getString(R.string.notif_workout_action_second_side),
-                actionCompleteSet = { n -> lCtx.getString(R.string.notif_workout_action_complete_set, n) },
-                actionPrev = lCtx.getString(R.string.notif_workout_action_prev),
-                actionNext = lCtx.getString(R.string.notif_workout_action_next),
-                actionExtend15 = lCtx.getString(R.string.notif_rest_action_extend_15),
-                actionSkipRest = lCtx.getString(R.string.notif_rest_action_skip),
-                actionResumeRest = lCtx.getString(R.string.notif_rest_action_resume),
-                actionOpenToFinish = lCtx.getString(R.string.notif_workout_action_open_finish),
-                metricLabelPerSide = lCtx.getString(R.string.notif_workout_metric_per_side),
-                metricLabelPerSideBar = lCtx.getString(R.string.notif_workout_metric_per_side_bar),
-                metricLabelTotal = lCtx.getString(R.string.notif_workout_metric_total),
-                metricLabelTotalBar = lCtx.getString(R.string.notif_workout_metric_total_bar),
-                metricLabelAssisted = lCtx.getString(R.string.notif_workout_metric_assisted),
-                metricLabelAddedWeight = lCtx.getString(R.string.notif_workout_metric_added_weight),
-                metricLabelLoad = lCtx.getString(R.string.notif_workout_metric_load),
-                metricLabelReps = lCtx.getString(R.string.notif_workout_metric_reps),
-                metricLabelTime = lCtx.getString(R.string.notif_workout_metric_time),
-                metricLabelDistance = lCtx.getString(R.string.notif_workout_metric_distance),
-                metricLabelSet = lCtx.getString(R.string.notif_workout_metric_set),
-                restSubtitleSameEx = lCtx.getString(R.string.notif_workout_rest_sub_same_ex),
-                restSubtitleNextEx = lCtx.getString(R.string.notif_workout_rest_sub_next_ex),
-                actionOpenShort = lCtx.getString(R.string.notif_workout_action_open_short),
-            )
     }
 }

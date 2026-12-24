@@ -9,8 +9,8 @@ Routine Manager is designed as a calm, distraction-free professional training to
 
 ### Core Principles
 - **Borderless Surface Hierarchy**: Standard lists (`Home`, `Routines`, `Exercises`, `History`, passive workout sets) sit directly on `canvas` divided by `0.5dp` `ForgeHairline` rules. `ForgeSurface` and `ForgeHeroCard` are **borderless** (`borderColor = null`, `elevation = 0.dp`) and reserved strictly for focal zones (`Home` hero spotlight, `ActiveWorkoutMiniBar`, `Body` latest weigh-in, `Exercise` personal best, slim rest bar, and numeric input wells).
-- **One Clear Default Accent**: **Kinetic Cobalt** (`#2563EB` Light / `#60A5FA` Dark) is the default accent (`ThemeColor.COBALT`), signaling active workout execution, rest progress, active navigation, and today's scheduled indicator. Users can optionally switch between 5 accent palettes (`Cobalt`, `Vibrant`, `Cyan`, `Violet`, `Rose`) in Settings or via SetCounter backup import.
-- **High-Contrast Monochrome CTAs Outside Active Execution**: Everyday actions (`Start Workout`, `Save Routine`, `New Routine`, `New Exercise`) use solid Monochrome Ink (`#161615` / `#FAF9F7` in Light; `#F5F4F0` / `#0E0E0E` in Dark) so Cobalt stays reserved for live training actions (`Complete Set N`, active rest).
+- **One Clear Default Accent**: **Vibrant Orange** (`#C2410C` Light / `#FB923C` Dark) is the default accent (`ThemeColor.VIBRANT`), signaling active workout execution, rest progress, active navigation, and today's scheduled indicator. Users can switch between 5 accent palettes (`Vibrant`, `Cobalt`, `Cyan`, `Violet`, `Rose`) in Settings or via SetCounter backup import.
+- **High-Contrast Monochrome CTAs Outside Active Execution**: Everyday actions (`Start Workout`, `Save Routine`, `New Routine`, `New Exercise`) use solid Monochrome Ink (`#161615` / `#FAF9F7` in Light; `#F5F4F0` / `#0E0E0E` in Dark) so the theme accent stays reserved for live training actions (`Complete Set N`, active rest).
 - **No Unnecessary Chips, Borders, or Duplicate Controls**: Metadata (`Chest, Triceps · Barbell`, `5 exercises · Mon, Thu`) sits as clean single-line typographic subtitles instead of pill boxes, and each action lives in a single predictable place.
 
 ---
@@ -27,9 +27,9 @@ Routine Manager is designed as a calm, distraction-free professional training to
 | `inkSecondary` | `#6E6C66` | Supporting labels, metadata subtitles |
 | `inkMuted` | `#9C9991` | Hints, inactive navigation, quiet context |
 | `hairline` | `#E6E3DC` | `0.5dp` structural dividers |
-| `accent` | `#2563EB` | Kinetic Cobalt (default): active workout CTA, timer, charts, Today |
-| `accentTint` | `#EAF1FF` | Soft cobalt fill for selected filters & active tags |
-| `onAccentTint` | `#1D4ED8` | High-contrast cobalt text on `accentTint` |
+| `accent` | `#C2410C` | Vibrant Orange (default): active workout CTA, timer, charts, Today |
+| `accentTint` | `#FFF1E6` | Soft orange fill for selected filters & active tags |
+| `onAccentTint` | `#9A3412` | High-contrast orange text on `accentTint` |
 | `destructive` | `#DC2626` | Delete / Discard ink |
 | `destructiveTint` | `#FEE2E2` | Soft destructive surface |
 
@@ -43,11 +43,13 @@ Routine Manager is designed as a calm, distraction-free professional training to
 | `inkSecondary` | `#93908A` | Supporting labels, metadata subtitles |
 | `inkMuted` | `#63605B` | Hints, inactive navigation, quiet context |
 | `hairline` | `#262626` | `0.5dp` structural dividers |
-| `accent` | `#60A5FA` | Luminous Cobalt (default): active workout CTA, timer, charts, Today |
-| `accentTint` | `#162338` | Deep midnight-cobalt fill for selected controls |
-| `onAccentTint` | `#93C5FD` | High-contrast cobalt text on `accentTint` |
+| `accent` | `#FB923C` | Vibrant Orange (default): active workout CTA, timer, charts, Today |
+| `accentTint` | `#351D0E` | Deep burnt-orange fill for selected controls |
+| `onAccentTint` | `#FDBA74` | High-contrast orange text on `accentTint` |
 | `destructive` | `#F87171` | Delete / Discard ink |
 | `destructiveTint` | `#3A1719` | Soft dark destructive surface |
+
+> **Wear OS OLED Palette (`wear/.../ui/WearTheme.kt`)**: The companion watch app uses a pure `#000000` background with `#1A1A1A` surfaces, synchronized with all 5 `ThemeColor` accents (`VIBRANT` default) and a dedicated dark `onSuccess` (`#042419`) icon tint on `#34D399` success buttons for WCAG contrast.
 
 ---
 

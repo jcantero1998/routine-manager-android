@@ -18,6 +18,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.tasks.await
 
 enum class WearOpenResult {
@@ -42,6 +44,7 @@ class WearWorkoutSyncBridge(
     private val capabilityClient by lazy { Wearable.getCapabilityClient(context) }
     private val nodeClient by lazy { Wearable.getNodeClient(context) }
 
+    private val pushMutex = Mutex()
     @Volatile
     private var lastPushedComparable: WearWorkoutSnapshot? = null
     private var started = false
@@ -54,16 +57,11 @@ class WearWorkoutSyncBridge(
             restTimerController.stateFlow,
             settingsRepository.settingsFlow,
             focusStore.focusedEntryIndex,
-        ) { session, restState, settings, focusedIdx ->
+        ) { session, restState, settings, _ ->
             val clamped = focusStore.syncForSession(session)
-            val resolvedIdx = if (session != null && session.entries.isNotEmpty()) {
-                focusedIdx.coerceIn(0, session.entries.lastIndex)
-            } else {
-                clamped
-            }
             WearWorkoutSnapshotMapper.build(
                 session = session,
-                focusedEntryIndex = resolvedIdx,
+                focusedEntryIndex = clamped,
                 restState = restState,
                 settings = settings,
                 isSpanish = ForgeLocale.isSpanish(settings.language),
@@ -76,7 +74,7 @@ class WearWorkoutSyncBridge(
     suspend fun pushCurrentSnapshotNow() {
         val session = workoutRepository.getActiveSession()
         val focusedIdx = focusStore.syncForSession(session)
-        val restState = restTimerController.stateFlow.let { settingsRepository.getRestTimerState() }
+        val restState = settingsRepository.getRestTimerState()
         val settings = settingsRepository.getSettings()
         val snapshot = WearWorkoutSnapshotMapper.build(
             session = session,
@@ -123,19 +121,22 @@ class WearWorkoutSyncBridge(
     }
 
     private suspend fun pushSnapshot(snapshot: WearWorkoutSnapshot, force: Boolean) {
-        val comparable = snapshot.withoutTimestamp()
-        if (!force && lastPushedComparable == comparable) return
-        lastPushedComparable = comparable
+        pushMutex.withLock {
+            val comparable = snapshot.withoutTimestamp()
+            if (!force && lastPushedComparable == comparable) return@withLock
 
-        runCatching {
-            val bytes = WearProtocolCodec.encodeSnapshot(snapshot)
-            val request = PutDataMapRequest.create(WearProtocolPaths.WORKOUT_STATE_DATA_PATH).apply {
-                dataMap.putByteArray(WearProtocolPaths.KEY_STATE_JSON, bytes)
-                dataMap.putLong(WearProtocolPaths.KEY_UPDATED_AT, snapshot.updatedAtEpochMs)
-            }.asPutDataRequest().setUrgent()
-            dataClient.putDataItem(request).await()
-        }.onFailure { err ->
-            Log.d("WearWorkoutSyncBridge", "Wear DataItem push skipped/failed: ${err.message}")
+            runCatching {
+                val bytes = WearProtocolCodec.encodeSnapshot(snapshot)
+                val request = PutDataMapRequest.create(WearProtocolPaths.WORKOUT_STATE_DATA_PATH).apply {
+                    dataMap.putByteArray(WearProtocolPaths.KEY_STATE_JSON, bytes)
+                    dataMap.putLong(WearProtocolPaths.KEY_UPDATED_AT, snapshot.updatedAtEpochMs)
+                }.asPutDataRequest().setUrgent()
+                dataClient.putDataItem(request).await()
+            }.onSuccess {
+                lastPushedComparable = comparable
+            }.onFailure { err ->
+                Log.d("WearWorkoutSyncBridge", "Wear DataItem push skipped/failed: ${err.message}")
+            }
         }
     }
 }

@@ -165,8 +165,7 @@ fun RoutineDetailScreen(
                                     leadingIcon = { Icon(Icons.Default.Share, null) },
                                     onClick = {
                                         showMenu = false
-                                        val shareDetail = detail ?: return@DropdownMenuItem
-                                        val url = RoutineShareCodec.encodeShareUrl(shareDetail)
+                                        val url = RoutineShareCodec.encodeShareUrl(detail)
                                         val sendIntent = Intent(Intent.ACTION_SEND).apply {
                                             type = "text/plain"
                                             putExtra(Intent.EXTRA_SUBJECT, routine.name)

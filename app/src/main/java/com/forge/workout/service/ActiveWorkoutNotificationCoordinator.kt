@@ -17,8 +17,9 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 
 /**
- * Keeps the persistent lock-screen workout & rest notification synchronized with Room session state,
- * DataStore rest timer state, user settings, and the currently focused exercise index.
+ * Keeps both the persistent lock-screen workout/rest notification and the home-screen widget
+ * (`ActiveWorkoutWidgetProvider.updateAll`) synchronized with Room session state, DataStore rest
+ * timer state, user settings, and the currently focused exercise index.
  */
 class ActiveWorkoutNotificationCoordinator(
     private val context: Context,

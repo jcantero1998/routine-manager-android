@@ -7,11 +7,13 @@ import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioTrack
 import android.os.Build
+import android.os.SystemClock
 import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import android.util.Log
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -19,6 +21,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.exp
@@ -63,7 +66,7 @@ class WearAlertPlayer(context: Context) {
     }
 
     private fun vibrateAlarmPattern() {
-        runCatching {
+        try {
             val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 val vm = appContext.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
                 vm?.defaultVibrator
@@ -86,18 +89,19 @@ class WearAlertPlayer(context: Context) {
                 @Suppress("DEPRECATION")
                 vibrator.vibrate(effect, alarmAudioAttributes)
             }
-        }.onFailure { err ->
-            Log.w("WearAlertPlayer", "Vibration failed", err)
+        } catch (err: Exception) {
+            Log.w(TAG, "Vibration failed", err)
         }
     }
 
-    private suspend fun playPcm(pcm: ShortArray) {
-        if (pcm.isEmpty()) return
+    private suspend fun playPcm(pcm: ShortArray) = withContext(Dispatchers.IO) {
+        if (pcm.isEmpty()) return@withContext
         playMutex.withLock {
-            runCatching {
+            try {
                 val audioManager = appContext.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
-                if (audioManager != null && audioManager.ringerMode != AudioManager.RINGER_MODE_NORMAL) {
-                    return@runCatching
+                // Respect alarm stream volume while allowing USAGE_ALARM on vibrate-mode watches.
+                if (audioManager != null && audioManager.getStreamVolume(AudioManager.STREAM_ALARM) <= 0) {
+                    return@withLock
                 }
 
                 val focusRequest = audioManager?.let {
@@ -133,9 +137,9 @@ class WearAlertPlayer(context: Context) {
                         .build()
 
                     if (track.state != AudioTrack.STATE_INITIALIZED) {
-                        Log.w("WearAlertPlayer", "AudioTrack failed to initialize (state=${track.state})")
-                        runCatching { track.release() }
-                        return@runCatching
+                        Log.w(TAG, "AudioTrack failed to initialize (state=${track.state})")
+                        safeRelease(track)
+                        return@withLock
                     }
 
                     try {
@@ -153,25 +157,51 @@ class WearAlertPlayer(context: Context) {
                         }
 
                         val durationMs = (pcm.size * 1000L) / SAMPLE_RATE
-                        val deadlineMs = System.currentTimeMillis() + durationMs + 400L
-                        while (System.currentTimeMillis() < deadlineMs) {
-                            val playedFrames = runCatching { track.playbackHeadPosition }.getOrDefault(pcm.size)
+                        val deadlineMs = SystemClock.elapsedRealtime() + durationMs + 400L
+                        while (SystemClock.elapsedRealtime() < deadlineMs) {
+                            val playedFrames = try {
+                                track.playbackHeadPosition
+                            } catch (_: Exception) {
+                                pcm.size
+                            }
                             if (playedFrames >= pcm.size) break
                             delay(25L)
                         }
                         delay(80L)
                     } finally {
-                        runCatching { track.stop() }
-                        runCatching { track.release() }
+                        safeStop(track)
+                        safeRelease(track)
                     }
                 } finally {
                     if (audioManager != null && focusRequest != null) {
-                        runCatching { audioManager.abandonAudioFocusRequest(focusRequest) }
+                        try {
+                            audioManager.abandonAudioFocusRequest(focusRequest)
+                        } catch (_: Exception) {
+                            // Ignore focus release errors during teardown.
+                        }
                     }
                 }
-            }.onFailure { err ->
-                Log.w("WearAlertPlayer", "Failed to play alert tone", err)
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (err: Exception) {
+                Log.w(TAG, "Failed to play alert tone", err)
             }
+        }
+    }
+
+    private fun safeStop(track: AudioTrack) {
+        try {
+            track.stop()
+        } catch (_: Exception) {
+            // Ignore stop errors if track never played.
+        }
+    }
+
+    private fun safeRelease(track: AudioTrack) {
+        try {
+            track.release()
+        } catch (_: Exception) {
+            // Ignore release errors.
         }
     }
 
@@ -228,6 +258,7 @@ class WearAlertPlayer(context: Context) {
     }
 
     companion object {
+        private const val TAG = "WearAlertPlayer"
         private const val SAMPLE_RATE = 44_100
     }
 }

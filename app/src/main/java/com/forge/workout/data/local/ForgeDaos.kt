@@ -12,6 +12,9 @@ interface ExerciseDao {
     @Query("SELECT * FROM exercises ORDER BY name COLLATE NOCASE ASC")
     fun observeAll(): Flow<List<ExerciseEntity>>
 
+    @Query("SELECT COUNT(*) FROM exercises")
+    fun observeCount(): Flow<Int>
+
     @Query("SELECT * FROM exercises ORDER BY name COLLATE NOCASE ASC")
     suspend fun getAll(): List<ExerciseEntity>
 
@@ -42,6 +45,9 @@ interface RoutineDao {
     @Transaction
     @Query("SELECT * FROM routines ORDER BY sortOrder ASC, name COLLATE NOCASE ASC")
     fun observeAllWithExercises(): Flow<List<RoutineWithExercisesRow>>
+
+    @Query("SELECT COUNT(*) FROM routines")
+    fun observeCount(): Flow<Int>
 
     @Transaction
     @Query("SELECT * FROM routines ORDER BY sortOrder ASC, name COLLATE NOCASE ASC")
@@ -111,6 +117,9 @@ interface WorkoutDao {
     @Transaction
     @Query("SELECT * FROM workout_sessions WHERE status = :completedStatus ORDER BY startedAt DESC")
     fun observeCompletedSessions(completedStatus: SessionStatus = SessionStatus.COMPLETED): Flow<List<WorkoutSessionWithDetailsRow>>
+
+    @Query("SELECT COUNT(*) FROM workout_sessions WHERE status = :completedStatus")
+    fun observeCompletedCount(completedStatus: SessionStatus = SessionStatus.COMPLETED): Flow<Int>
 
     @Transaction
     @Query("SELECT * FROM workout_sessions WHERE status = :completedStatus ORDER BY startedAt DESC")

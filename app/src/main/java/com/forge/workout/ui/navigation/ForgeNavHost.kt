@@ -62,6 +62,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.flow.flowOf
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -241,12 +242,12 @@ fun ForgeAppShell(
 
     val loadedSettings by container.settingsRepository.settingsFlow
         .collectAsStateWithLifecycle(initialValue = null)
-    val loadedExercises by container.exerciseRepository.observeAll()
-        .collectAsStateWithLifecycle(initialValue = null)
-    val loadedRoutines by container.routineRepository.observeAllWithExercises()
-        .collectAsStateWithLifecycle(initialValue = null)
-    val loadedSessions by container.workoutRepository.observeCompletedSessions()
-        .collectAsStateWithLifecycle(initialValue = null)
+    // Only observe COUNT(*) emptiness while onboarding has not yet been completed so normal
+    // sessions never subscribe to full Room tables at the navigation root.
+    val libraryEmptyFlow = remember(loadedSettings?.onboardingCompleted) {
+        if (loadedSettings?.onboardingCompleted == false) container.isLibraryEmptyFlow else flowOf(false)
+    }
+    val isLibraryEmpty by libraryEmptyFlow.collectAsStateWithLifecycle(initialValue = null)
     var autoPromptedOnboarding by rememberSaveable { mutableStateOf(false) }
     var onboardingAutoOpened by rememberSaveable { mutableStateOf(false) }
     var bootResolved by rememberSaveable { mutableStateOf(false) }
@@ -254,9 +255,7 @@ fun ForgeAppShell(
 
     LaunchedEffect(
         loadedSettings,
-        loadedExercises,
-        loadedRoutines,
-        loadedSessions,
+        isLibraryEmpty,
         activeSession,
         sessionBootChecked,
         legacyMigrationBootChecked,
@@ -268,12 +267,10 @@ fun ForgeAppShell(
         bootResolved,
     ) {
         val s = loadedSettings ?: return@LaunchedEffect
-        val exs = loadedExercises ?: return@LaunchedEffect
-        val rts = loadedRoutines ?: return@LaunchedEffect
-        val sess = loadedSessions ?: return@LaunchedEffect
+        val empty = isLibraryEmpty ?: return@LaunchedEffect
         if (!sessionBootChecked || !legacyMigrationBootChecked) return@LaunchedEffect
 
-        val isEmpty = exs.isEmpty() && rts.isEmpty() && sess.isEmpty() && activeSession == null
+        val isEmpty = empty && activeSession == null
         val needsOnboarding = !s.onboardingCompleted && isEmpty
 
         if (!needsOnboarding) {
@@ -978,6 +975,7 @@ fun ForgeAppShell(
                         val cameFromOnboarding =
                             navController.previousBackStackEntry?.destination?.route == ForgeRoutes.ONBOARDING
                         if (cameFromOnboarding) {
+                            onboardingAutoOpened = false
                             navController.navigate(ForgeRoutes.ROUTINES) {
                                 popUpTo(navController.graph.findStartDestination().id) {
                                     saveState = false

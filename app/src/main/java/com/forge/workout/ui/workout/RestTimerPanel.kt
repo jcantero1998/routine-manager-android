@@ -36,6 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -43,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import kotlinx.coroutines.delay
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -72,7 +74,6 @@ import kotlin.math.ceil
 @Composable
 fun DockedRestTimerPanel(
     restState: ActiveRestTimerState,
-    nowEpochMs: Long,
     isCollapsed: Boolean,
     onToggleCollapsed: (Boolean) -> Unit,
     onPause: () -> Unit,
@@ -86,6 +87,20 @@ fun DockedRestTimerPanel(
     vibrationEnabled: Boolean = true,
 ) {
     if (!restState.isActive) return
+
+    // Isolated 4 Hz ticker so countdown updates only recompose this panel, not the whole workout screen.
+    val nowEpochMs by produceState(
+        initialValue = System.currentTimeMillis(),
+        restState.isActive,
+        restState.isPaused,
+        restState.targetEndsAtEpochMs,
+    ) {
+        while (restState.isActive && !restState.isPaused) {
+            value = System.currentTimeMillis()
+            delay(250L)
+        }
+        value = System.currentTimeMillis()
+    }
 
     val c = ForgeThemeTokens.colors
     val haptics = LocalHapticFeedback.current

@@ -14,8 +14,9 @@ data class ClaimedRestExpiration(
 
 /**
  * Process-wide atomic guard that ensures a given rest timer expiration triggers its completion
- * audio/haptic alert and notification at most once, even when [RestTimerForegroundService],
- * [AndroidRestServiceBridge], and [RestTimerAlarmReceiver] race at [ActiveRestTimerState.targetEndsAtEpochMs].
+ * audio/haptic alert and notification at most once, even when `RestTimerForegroundService`,
+ * `AndroidRestServiceBridge`, and `RestTimerAlarmReceiver` race at
+ * [ActiveRestTimerState.targetEndsAtEpochMs].
  */
 class RestTimerCompletionClaimer(
     private val settingsRepo: SettingsRepository,

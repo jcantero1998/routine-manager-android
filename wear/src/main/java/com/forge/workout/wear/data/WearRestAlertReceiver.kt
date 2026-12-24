@@ -8,19 +8,19 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.content.res.Configuration
 import android.os.Build
 import android.os.PowerManager
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.forge.workout.wear.R
+import com.forge.workout.wear.WearApplication
 import com.forge.workout.wear.WearMainActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
-import java.util.Locale
 
 class WearRestAlertReceiver : BroadcastReceiver() {
 
@@ -28,7 +28,21 @@ class WearRestAlertReceiver : BroadcastReceiver() {
         if (intent.action != ACTION_WEAR_REST_EXPIRED) return
 
         val targetMs = intent.getLongExtra(EXTRA_TARGET_ENDS_AT, 0L)
-        if (targetMs <= 0L || !WearRestAlertTracker.tryMarkAlerted(context, targetMs)) {
+        if (targetMs <= 0L) return
+
+        val appCtx = context.applicationContext
+        val wearApp = appCtx as? WearApplication
+        val currentSnapshot = wearApp?.repository?.snapshot?.value
+        if (currentSnapshot != null && currentSnapshot.updatedAtEpochMs > 0L) {
+            val matchesActiveRest = currentSnapshot.hasActiveSession &&
+                currentSnapshot.rest.isActive &&
+                !currentSnapshot.rest.isPaused &&
+                (currentSnapshot.rest.targetEndsAtEpochMs == 0L ||
+                    currentSnapshot.rest.targetEndsAtEpochMs == targetMs)
+            if (!matchesActiveRest) return
+        }
+
+        if (!WearRestAlertTracker.tryMarkAlerted(context, targetMs)) {
             return
         }
 
@@ -38,24 +52,29 @@ class WearRestAlertReceiver : BroadcastReceiver() {
         val langCode = intent.getStringExtra(EXTRA_LANG_CODE).orEmpty()
 
         val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
-        val wakeLock = pm?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "ForgeWear:RestAlertWakeLock")?.apply {
-            setReferenceCounted(false)
-            runCatching { acquire(6_000L) }
+        val wakeLock = pm?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "ForgeWear:RestAlertWakeLock")
+        try {
+            wakeLock?.setReferenceCounted(false)
+            wakeLock?.acquire(6_000L)
+        } catch (err: Exception) {
+            Log.d(TAG, "WakeLock acquire skipped", err)
         }
 
-        val appCtx = context.applicationContext
+        val player = wearApp?.alertPlayer ?: WearAlertPlayer(appCtx)
         val pendingResult = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
-                WearAlertPlayer(appCtx).playRestCompleteAndWait(
+                player.playRestCompleteAndWait(
                     soundEnabled = soundEnabled,
                     vibrationEnabled = vibrationEnabled,
                 )
                 postCompletionNotification(appCtx, exerciseName, langCode)
             } finally {
-                wakeLock?.let { wl ->
-                    runCatching {
-                        if (wl.isHeld) wl.release()
+                if (wakeLock != null) {
+                    try {
+                        if (wakeLock.isHeld) wakeLock.release()
+                    } catch (err: Exception) {
+                        Log.d(TAG, "WakeLock release skipped", err)
                     }
                 }
                 pendingResult.finish()
@@ -76,7 +95,7 @@ class WearRestAlertReceiver : BroadcastReceiver() {
             if (!granted) return
         }
 
-        val lctx = localizedContext(context, langCode)
+        val lctx = WearLocalization.localizedContext(context, langCode)
         ensureChannel(context, lctx)
 
         val openIntent = PendingIntent.getActivity(
@@ -108,8 +127,10 @@ class WearRestAlertReceiver : BroadcastReceiver() {
             .setContentIntent(openIntent)
             .build()
 
-        runCatching {
+        try {
             NotificationManagerCompat.from(context).notify(COMPLETION_NOTIFICATION_ID, notification)
+        } catch (err: Exception) {
+            Log.d(TAG, "Failed to post completion notification", err)
         }
     }
 
@@ -128,19 +149,8 @@ class WearRestAlertReceiver : BroadcastReceiver() {
         nm.createNotificationChannel(channel)
     }
 
-    private fun localizedContext(context: Context, langCode: String): Context {
-        val tag = when (langCode.lowercase()) {
-            "es" -> "es"
-            "en" -> "en"
-            else -> return context
-        }
-        val config = Configuration(context.resources.configuration).apply {
-            setLocale(Locale.forLanguageTag(tag))
-        }
-        return context.createConfigurationContext(config)
-    }
-
     companion object {
+        private const val TAG = "WearRestAlertReceiver"
         const val ACTION_WEAR_REST_EXPIRED = "com.forge.workout.wear.action.REST_EXPIRED"
         const val EXTRA_TARGET_ENDS_AT = "target_ends_at"
         const val EXTRA_SOUND_ENABLED = "sound_enabled"

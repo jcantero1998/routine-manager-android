@@ -22,6 +22,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
 class VoiceCuePlayer(
@@ -29,10 +30,15 @@ class VoiceCuePlayer(
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val initMutex = Mutex()
+    private val stateLock = Any()
+
+    @Volatile
     private var tts: TextToSpeech? = null
     private var initDeferred: CompletableDeferred<TextToSpeech?>? = null
+    private var initCancelledFlag: AtomicBoolean? = null
     private var speakJob: Job? = null
     private val waiters = ConcurrentHashMap<String, CompletableDeferred<Unit>>()
+
     @Volatile
     private var lastAppliedLocale: Locale? = null
 
@@ -57,64 +63,79 @@ class VoiceCuePlayer(
     }
 
     private suspend fun ensureInitialized(locale: Locale?): TextToSpeech? {
-        val ready = initMutex.withLock {
-            tts?.let { return@withLock null to it }
-            val existing = initDeferred
-            if (existing != null) {
-                existing to null
-            } else {
-                val created = CompletableDeferred<TextToSpeech?>()
-                initDeferred = created
-                val createOnMain = Runnable {
-                    val holderRef = AtomicReference<TextToSpeech?>(null)
-                    val syncStatusRef = AtomicReference<Int?>(null)
-                    val createdRun = runCatching {
-                        val engine = TextToSpeech(context.applicationContext) { status ->
-                            val instance = holderRef.get()
-                            if (instance == null) {
-                                // Callback fired synchronously before constructor returned; handled below.
-                                syncStatusRef.set(status)
-                                return@TextToSpeech
-                            }
-                            finishInit(instance, status, locale, created)
-                        }
-                        holderRef.set(engine)
-                        syncStatusRef.getAndSet(null)?.let { status ->
-                            finishInit(engine, status, locale, created)
-                        }
-                    }
-                    if (createdRun.isFailure) {
-                        Log.w("VoiceCuePlayer", "TTS creation failed", createdRun.exceptionOrNull())
-                        runCatching { holderRef.get()?.shutdown() }
-                        tts = null
-                        initDeferred = null
-                        created.complete(null)
-                    }
-                }
-                if (Looper.myLooper() == Looper.getMainLooper()) {
-                    createOnMain.run()
+        val (deferred, immediateEngine, cancelledFlag) = initMutex.withLock {
+            synchronized(stateLock) {
+                tts?.let { return@withLock Triple(null, it, null) }
+                val existing = initDeferred
+                if (existing != null) {
+                    Triple(existing, null, initCancelledFlag)
                 } else {
-                    Handler(Looper.getMainLooper()).post(createOnMain)
+                    val created = CompletableDeferred<TextToSpeech?>()
+                    val cancelled = AtomicBoolean(false)
+                    initDeferred = created
+                    initCancelledFlag = cancelled
+                    val createOnMain = Runnable {
+                        val holderRef = AtomicReference<TextToSpeech?>(null)
+                        val syncStatusRef = AtomicReference<Int?>(null)
+                        try {
+                            val engine = TextToSpeech(context.applicationContext) { status ->
+                                val instance = holderRef.get()
+                                if (instance == null) {
+                                    syncStatusRef.set(status)
+                                    return@TextToSpeech
+                                }
+                                finishInit(instance, status, locale, created, cancelled)
+                            }
+                            holderRef.set(engine)
+                            if (cancelled.get()) {
+                                safeShutdown(engine)
+                                return@Runnable
+                            }
+                            syncStatusRef.getAndSet(null)?.let { status ->
+                                finishInit(engine, status, locale, created, cancelled)
+                            }
+                        } catch (err: Exception) {
+                            Log.w(TAG, "TTS creation failed", err)
+                            holderRef.get()?.let(::safeShutdown)
+                            synchronized(stateLock) {
+                                if (initDeferred === created) {
+                                    tts = null
+                                    initDeferred = null
+                                    initCancelledFlag = null
+                                }
+                            }
+                            created.complete(null)
+                        }
+                    }
+                    if (Looper.myLooper() == Looper.getMainLooper()) {
+                        createOnMain.run()
+                    } else {
+                        Handler(Looper.getMainLooper()).post(createOnMain)
+                    }
+                    Triple(created, null, cancelled)
                 }
-                created to null
             }
         }
 
-        val (_, immediateEngine) = ready
         if (immediateEngine != null) {
-            locale?.let { runCatching { applyLocale(immediateEngine, it) } }
+            locale?.let { safeApplyLocale(immediateEngine, it) }
             return immediateEngine
         }
-        val deferred = ready.first ?: return null
-        val engine = withTimeoutOrNull(4000L) { deferred.await() }
+        val activeDeferred = deferred ?: return null
+        val engine = withTimeoutOrNull(4_000L) { activeDeferred.await() }
         if (engine == null) {
+            // Mark attempt cancelled so a late-completing TextToSpeech callback shuts it down cleanly.
+            cancelledFlag?.set(true)
             initMutex.withLock {
-                if (initDeferred === deferred) {
-                    initDeferred = null
+                synchronized(stateLock) {
+                    if (initDeferred === activeDeferred) {
+                        initDeferred = null
+                        initCancelledFlag = null
+                    }
                 }
             }
         } else if (locale != null) {
-            runCatching { applyLocale(engine, locale) }
+            safeApplyLocale(engine, locale)
         }
         return engine
     }
@@ -124,10 +145,14 @@ class VoiceCuePlayer(
         status: Int,
         locale: Locale?,
         created: CompletableDeferred<TextToSpeech?>,
+        cancelled: AtomicBoolean,
     ) {
-        if (created.isCompleted) return
+        if (cancelled.get() || created.isCompleted) {
+            safeShutdown(instance)
+            return
+        }
         if (status == TextToSpeech.SUCCESS) {
-            runCatching {
+            try {
                 instance.setAudioAttributes(speechAttributes)
                 applyLocale(instance, locale ?: Locale.getDefault())
                 instance.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
@@ -146,19 +171,50 @@ class VoiceCuePlayer(
                         utteranceId?.let { waiters.remove(it)?.complete(Unit) }
                     }
                 })
+            } catch (err: Exception) {
+                Log.w(TAG, "TTS configuration failed", err)
+                safeShutdown(instance)
+                synchronized(stateLock) {
+                    if (initDeferred === created) {
+                        tts = null
+                        initDeferred = null
+                        initCancelledFlag = null
+                    }
+                }
+                created.complete(null)
+                return
             }
-            tts = instance
-            created.complete(instance)
+            val shouldShutdown = synchronized(stateLock) {
+                if (cancelled.get() || initDeferred !== created) {
+                    true
+                } else {
+                    tts = instance
+                    initDeferred = null
+                    initCancelledFlag = null
+                    false
+                }
+            }
+            if (shouldShutdown) {
+                safeShutdown(instance)
+                created.complete(null)
+            } else {
+                created.complete(instance)
+            }
         } else {
-            Log.w("VoiceCuePlayer", "TTS init returned error status=$status")
-            runCatching { instance.shutdown() }
-            tts = null
-            initDeferred = null
+            Log.w(TAG, "TTS init returned error status=$status")
+            safeShutdown(instance)
+            synchronized(stateLock) {
+                if (initDeferred === created) {
+                    tts = null
+                    initDeferred = null
+                    initCancelledFlag = null
+                }
+            }
             created.complete(null)
         }
     }
 
-    suspend fun speakAndWait(text: String, locale: Locale? = null, timeoutMs: Long = 5000L) {
+    suspend fun speakAndWait(text: String, locale: Locale? = null, timeoutMs: Long = 5_000L) {
         val clean = text.trim()
         if (clean.isEmpty()) return
         val engine = ensureInitialized(locale) ?: return
@@ -166,22 +222,15 @@ class VoiceCuePlayer(
         val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
         var focusRequest: AudioFocusRequest? = null
         if (audioManager != null) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            try {
                 val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
                     .setAudioAttributes(speechAttributes)
                     .setAcceptsDelayedFocusGain(false)
                     .build()
                 focusRequest = req
-                runCatching { audioManager.requestAudioFocus(req) }
-            } else {
-                @Suppress("DEPRECATION")
-                runCatching {
-                    audioManager.requestAudioFocus(
-                        null,
-                        AudioManager.STREAM_MUSIC,
-                        AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK,
-                    )
-                }
+                audioManager.requestAudioFocus(req)
+            } catch (_: Exception) {
+                // Continue speaking best-effort even if focus request fails.
             }
         }
 
@@ -190,9 +239,11 @@ class VoiceCuePlayer(
         waiters[utteranceId] = done
 
         try {
-            val queued = runCatching {
+            val queued = try {
                 engine.speak(clean, TextToSpeech.QUEUE_FLUSH, null, utteranceId) == TextToSpeech.SUCCESS
-            }.getOrDefault(false)
+            } catch (_: Exception) {
+                false
+            }
 
             if (!queued) {
                 waiters.remove(utteranceId)
@@ -204,12 +255,11 @@ class VoiceCuePlayer(
             }
         } finally {
             waiters.remove(utteranceId)
-            if (audioManager != null) {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    focusRequest?.let { runCatching { audioManager.abandonAudioFocusRequest(it) } }
-                } else {
-                    @Suppress("DEPRECATION")
-                    runCatching { audioManager.abandonAudioFocus(null) }
+            if (audioManager != null && focusRequest != null) {
+                try {
+                    audioManager.abandonAudioFocusRequest(focusRequest)
+                } catch (_: Exception) {
+                    // Ignore focus release errors during teardown.
                 }
             }
         }
@@ -229,13 +279,44 @@ class VoiceCuePlayer(
         speakJob = null
         waiters.values.forEach { it.complete(Unit) }
         waiters.clear()
-        runCatching { tts?.stop() }
+        try {
+            tts?.stop()
+        } catch (_: Exception) {
+            // Ignore stop failures.
+        }
     }
 
     fun shutdown() {
         stop()
-        runCatching { tts?.shutdown() }
-        tts = null
-        initDeferred = null
+        val toShutdown: TextToSpeech?
+        synchronized(stateLock) {
+            initCancelledFlag?.set(true)
+            initCancelledFlag = null
+            initDeferred?.complete(null)
+            initDeferred = null
+            toShutdown = tts
+            tts = null
+        }
+        toShutdown?.let(::safeShutdown)
+    }
+
+    private fun safeApplyLocale(engine: TextToSpeech, locale: Locale) {
+        try {
+            applyLocale(engine, locale)
+        } catch (_: Exception) {
+            // Keep existing locale on transient TTS error.
+        }
+    }
+
+    private fun safeShutdown(engine: TextToSpeech) {
+        try {
+            engine.shutdown()
+        } catch (_: Exception) {
+            // Ignore shutdown errors.
+        }
+    }
+
+    private companion object {
+        const val TAG = "VoiceCuePlayer"
     }
 }

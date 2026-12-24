@@ -60,6 +60,7 @@ Declarados en `app/src/main/AndroidManifest.xml` sobre `MainActivity`:
 |---|---|---|
 | Custom scheme | `com.forge.workout://auth` | Callbacks de OAuth PKCE y reset de contraseña |
 | Custom scheme | `com.forge.workout://invite` | Aceptación de invitaciones de coaching |
+| Custom scheme | `com.forge.workout://migrate` | Migración única de datos desde la antigua TWA (`LegacyMigrationHelper`) |
 | HTTPS App Link (`autoVerify="true"`) | `https://gym-setcounter.netlify.app/invite` | Enlaces de invitación compartidos desde web |
 | HTTPS App Link (`autoVerify="true"`) | `https://gym-setcounter.netlify.app/routines` | Enlaces de rutinas compartidas (`#share=`) |
 | HTTPS App Link (`autoVerify="true"`) | `https://gym-setcounter.netlify.app/` | Apertura general de enlaces de la PWA |
@@ -89,7 +90,7 @@ Para respetar las claves foráneas locales en Room, el pull siempre sigue este o
 - **Transporte REST**:
   - Push/upsert: `POST /rest/v1/<table>?on_conflict=user_id,id`
   - Pull incremental: `GET /rest/v1/<table>` filtrado por `updated_at` contra `sync_cursors`.
-- **Formato JSONB (`PwaSyncCodec.kt`)**: codifica/decodifica cada entidad en el sobre JSONB compartido con la PWA (`id`, `updatedAt`, `deletedAt`, `createdAt`, `schemaVersion`, etc.).
+- **Formato JSONB (`PwaSyncCodec.kt`)**: codifica/decodifica cada entidad en el sobre JSONB compartido con la PWA (`id`, `updatedAt`, `deletedAt`, `createdAt`, `schemaVersion`, etc.). Para características Android v6/v7 (nuevos `ExerciseKind`, `ModalityConfig` y sub-músculos granulares), escribe siempre valores base compatibles en `kind` (`toPwaBaseWire()`) y `muscleGroups` (`broadGroup`), y almacena las extensiones en campos aditivos `forge*` (`forgeExerciseKind`, `forgeModalityConfig`, `forgeGranularMuscles`).
 - **Outbox offline-first**: las mutaciones locales se encolan de forma coalescente en `sync_outbox` (`tableName:entityId`) y los borrados se registran en `sync_tombstones`.
 - **Resolución de conflictos**: *Last-Write-Wins* basado en `updatedAt`, marcando conflictos remotos más recientes como `conflict_remote_newer`.
 - **Realtime**: `SupabaseRealtimeClient` abre WebSocket Phoenix hacia `/realtime/v1/websocket?apikey=...&vsn=1.0.0` para recibir cambios en tiempo real.
@@ -111,7 +112,7 @@ Gestionado por `SupabaseCoachingApi`, `CoachingRealtimeClient` y `AppModeManager
 
 ## 6. Asistente IA con Gemini
 
-Implementado en `OkHttpGeminiClient` y `AiAssistantController`:
+Implementado en `OkHttpGeminiClient`, `AiAssistantController` y `ExerciseAiAutofillService`:
 
 ### Modo 1 — Proxy alojado en Netlify (por defecto cuando `apiKey` está vacía)
 

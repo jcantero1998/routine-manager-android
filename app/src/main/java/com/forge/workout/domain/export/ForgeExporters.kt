@@ -11,7 +11,6 @@ import com.forge.workout.domain.model.formatRange
 import com.forge.workout.domain.model.weekdayShortLabel
 import com.forge.workout.domain.util.UnitConverter
 import java.time.Instant
-import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter

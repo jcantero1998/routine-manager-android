@@ -15,21 +15,14 @@ class WearHaptics(context: Context) {
         context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
     }
 
-    fun tap() {
+    fun tap(enabled: Boolean = true) {
+        if (!enabled) return
         val v = vibrator ?: return
         if (!v.hasVibrator()) return
-        runCatching {
+        try {
             v.vibrate(VibrationEffect.createOneShot(28L, VibrationEffect.DEFAULT_AMPLITUDE))
-        }
-    }
-
-    fun restComplete() {
-        val v = vibrator ?: return
-        if (!v.hasVibrator()) return
-        runCatching {
-            val timings = longArrayOf(0L, 140L, 90L, 180L, 90L, 220L)
-            val amplitudes = intArrayOf(0, 220, 0, 255, 0, 255)
-            v.vibrate(VibrationEffect.createWaveform(timings, amplitudes, -1))
+        } catch (_: Exception) {
+            // Ignore haptic failures on devices without usable actuator.
         }
     }
 }

@@ -13,7 +13,6 @@ import com.forge.workout.domain.model.LoggedSet
 import com.forge.workout.domain.model.ModalityConfig
 import com.forge.workout.domain.model.SessionEntryWithSets
 import com.forge.workout.domain.model.SessionStatus
-import com.forge.workout.domain.model.SetType
 import com.forge.workout.domain.model.Side
 import com.forge.workout.domain.model.WorkoutSessionWithDetails
 import com.forge.workout.domain.stats.StatsEngine
@@ -54,13 +53,13 @@ data class ActiveWorkoutUiState(
     val isRestCollapsed: Boolean = true,
     val settings: AppSettings = AppSettings(),
     val catalogExercises: List<Exercise> = emptyList(),
+    val catalogExercisesById: Map<String, Exercise> = emptyMap(),
     val completedSessions: List<WorkoutSessionWithDetails> = emptyList(),
     val isAutomaticRoutine: Boolean = false,
     val isRepeatedSession: Boolean = false,
     val latestBodyweightKg: Double? = null,
     val workoutTabata: WorkoutTabataState = WorkoutTabataState(),
     val modalityRunner: WorkoutModalityRunnerState = WorkoutModalityRunnerState(),
-    val nowEpochMs: Long = System.currentTimeMillis(),
 ) {
     val currentEntry: SessionEntryWithSets?
         get() = sessionDetails?.entries?.getOrNull(currentEntryIndex)
@@ -71,7 +70,6 @@ class ActiveWorkoutViewModel(
 ) : ViewModel() {
 
     private val restCollapsedState = MutableStateFlow(true)
-    private val tickerMsState = MutableStateFlow(System.currentTimeMillis())
 
     private val _autoOpenSetIds = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val autoOpenSetIds: SharedFlow<String> = _autoOpenSetIds.asSharedFlow()
@@ -82,12 +80,6 @@ class ActiveWorkoutViewModel(
     private var lastRestStartedAt: Long = 0L
 
     init {
-        viewModelScope.launch {
-            while (true) {
-                tickerMsState.value = System.currentTimeMillis()
-                delay(250L)
-            }
-        }
         viewModelScope.launch {
             combine(
                 container.restTimerController.stateFlow,
@@ -131,7 +123,6 @@ class ActiveWorkoutViewModel(
         val restCollapsed: Boolean,
         val tabata: WorkoutTabataState,
         val modalityRunner: WorkoutModalityRunnerState,
-        val nowMs: Long,
     )
 
     private val localFlagsFlow = combine(
@@ -139,9 +130,8 @@ class ActiveWorkoutViewModel(
         restCollapsedState,
         container.modalityRunnerController.tabataState,
         container.modalityRunnerController.modalityRunnerState,
-        tickerMsState,
-    ) { idx, collapsed, tabata, modRunner, now ->
-        LocalUiFlags(idx, collapsed, tabata, modRunner, now)
+    ) { idx, collapsed, tabata, modRunner ->
+        LocalUiFlags(idx, collapsed, tabata, modRunner)
     }
 
     val uiState: StateFlow<ActiveWorkoutUiState> = combine(
@@ -193,13 +183,13 @@ class ActiveWorkoutViewModel(
             isRestCollapsed = flags.restCollapsed,
             settings = settings,
             catalogExercises = allExercises,
+            catalogExercisesById = allExercises.associateBy { it.id },
             completedSessions = history,
             isAutomaticRoutine = isAutomatic,
             isRepeatedSession = active != null && repeatedSessionId == active.session.id,
             latestBodyweightKg = bwList.firstOrNull()?.weightKg,
             workoutTabata = flags.tabata,
             modalityRunner = flags.modalityRunner,
-            nowEpochMs = flags.nowMs,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), ActiveWorkoutUiState())
 
@@ -243,10 +233,9 @@ class ActiveWorkoutViewModel(
             settings = state.settings,
             latestBodyweightKg = state.latestBodyweightKg,
         )
-        val exById = state.catalogExercises.associateBy { it.id }
         val norm = StatsEngine.normalizationForEntry(
             entry = entryWithSets,
-            exercisesById = exById,
+            exercisesById = state.catalogExercisesById,
             settings = state.settings,
             latestBodyweightKg = state.latestBodyweightKg,
         )

@@ -116,13 +116,14 @@ class WorkoutEngine(
         replaceActive: Boolean = false,
         nowEpochMs: Long = System.currentTimeMillis(),
     ): WorkoutSessionWithDetails? {
+        val source = workoutRepo.getSessionById(sourceSessionId) ?: return null
         val existing = workoutRepo.getActiveSession()
         if (existing != null) {
             if (!replaceActive) return null
+            if (existing.session.id == sourceSessionId) return null
             workoutRepo.deleteSession(existing.session.id)
         }
 
-        val source = workoutRepo.getSessionById(sourceSessionId) ?: return null
         val newSessionId = UUID.randomUUID().toString()
 
         val newSession = WorkoutSession(
@@ -394,20 +395,24 @@ class WorkoutEngine(
             routineId = details.session.routineId,
             settings = settings,
         )
-        workoutRepo.upsertEntry(entryWithSets.entry)
-        workoutRepo.upsertSets(entryWithSets.sets)
+        workoutRepo.runInTransaction {
+            workoutRepo.upsertEntry(entryWithSets.entry)
+            workoutRepo.upsertSets(entryWithSets.sets)
+        }
         return pos
     }
 
     suspend fun removeEntry(sessionId: String, entryId: String) {
         val details = workoutRepo.getSessionById(sessionId) ?: return
-        workoutRepo.deleteEntry(entryId)
         val filtered = details.entries.filterNot { it.entry.id == entryId }
         val cleanedGroups = SupersetLayout.cleanupSingletonGroups(filtered.map { it.entry.supersetGroup })
         val remaining = filtered.mapIndexed { idx, e ->
             e.entry.copy(position = idx, supersetGroup = cleanedGroups[idx])
         }
-        workoutRepo.upsertEntries(remaining)
+        workoutRepo.runInTransaction {
+            workoutRepo.deleteEntry(entryId)
+            workoutRepo.upsertEntries(remaining)
+        }
     }
 
     suspend fun toggleSupersetWithPrevious(sessionId: String, entryId: String) {
@@ -625,27 +630,29 @@ class WorkoutEngine(
                 item.entry.copy(supersetGroup = nextGroup, modalityConfig = nextCfg)
             } else null
         }
-        if (changed.isNotEmpty()) {
-            workoutRepo.upsertEntries(changed)
-        }
         val targetRounds = rounds?.coerceIn(1, 20)
-        if (targetRounds != null) {
-            for (item in details.entries) {
-                if (item.entry.id !in selectedSet) continue
-                val currentSize = item.sets.size
-                if (currentSize < targetRounds) {
-                    repeat(targetRounds - currentSize) { addSet(item.entry.id) }
-                } else if (currentSize > targetRounds) {
-                    val mutable = item.sets.toMutableList()
-                    while (mutable.size > targetRounds) {
-                        val removableIdx = mutable.indexOfLast { !it.isCompleted && !it.isHalfCompleted }
-                        if (removableIdx < 0) break
-                        mutable.removeAt(removableIdx)
-                    }
-                    if (mutable.size != currentSize) {
-                        val reindexed = mutable.mapIndexed { i, s -> s.copy(position = i) }
-                        val latestEntry = changed.firstOrNull { it.id == item.entry.id } ?: item.entry
-                        workoutRepo.replaceEntryWithSets(latestEntry, reindexed)
+        workoutRepo.runInTransaction {
+            if (changed.isNotEmpty()) {
+                workoutRepo.upsertEntries(changed)
+            }
+            if (targetRounds != null) {
+                for (item in details.entries) {
+                    if (item.entry.id !in selectedSet) continue
+                    val currentSize = item.sets.size
+                    if (currentSize < targetRounds) {
+                        repeat(targetRounds - currentSize) { addSet(item.entry.id) }
+                    } else if (currentSize > targetRounds) {
+                        val mutable = item.sets.toMutableList()
+                        while (mutable.size > targetRounds) {
+                            val removableIdx = mutable.indexOfLast { !it.isCompleted && !it.isHalfCompleted }
+                            if (removableIdx < 0) break
+                            mutable.removeAt(removableIdx)
+                        }
+                        if (mutable.size != currentSize) {
+                            val reindexed = mutable.mapIndexed { i, s -> s.copy(position = i) }
+                            val latestEntry = changed.firstOrNull { it.id == item.entry.id } ?: item.entry
+                            workoutRepo.replaceEntryWithSets(latestEntry, reindexed)
+                        }
                     }
                 }
             }
@@ -989,7 +996,6 @@ class WorkoutEngine(
                 slotIndex = slot,
                 exerciseId = exercise.id,
                 target = slotTarget,
-                defaultRestSeconds = defaultRest,
                 history = baselineHistory,
                 routineId = routineId,
                 preferTargetWeight = effectiveTransform != null && slotTarget.weightKg != null,
@@ -1059,7 +1065,6 @@ class WorkoutEngine(
                 slotIndex = slot,
                 exerciseId = exercise.id,
                 target = slotTarget,
-                defaultRestSeconds = exercise.defaultRestSeconds,
                 history = history,
                 routineId = routineId,
             )
@@ -1095,7 +1100,6 @@ class WorkoutEngine(
         slotIndex: Int,
         exerciseId: String,
         target: SetTarget,
-        defaultRestSeconds: Int?,
         history: List<WorkoutSessionWithDetails>,
         routineId: String?,
         preferTargetWeight: Boolean = false,
