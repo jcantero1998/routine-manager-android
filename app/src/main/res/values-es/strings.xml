@@ -414,6 +414,7 @@
     <string name="settings_warmup_rest">Descanso en calentamiento</string>
     <string name="settings_warmup_rest_same">Igual que trabajo</string>
     <string name="settings_pre_finish_cue">Aviso antes de acabar</string>
+    <string name="settings_final_ticks_label">Pitidos finales de cuenta atrás</string>
     <string name="settings_auto_rest_title">Auto-iniciar descanso</string>
     <string name="settings_auto_rest_sub">Empieza la cuenta atrás automáticamente al marcar una serie</string>
     <string name="settings_auto_close_rest_title">Auto-cerrar descanso</string>
@@ -449,7 +450,7 @@
     <string name="settings_voice_cues_title">Avisos por voz (TTS)</string>
     <string name="settings_voice_cues_sub">Anuncia transiciones de ejercicios y rondas de Tabata</string>
     <string name="settings_countdown_ticks_title">Tics de cuenta atrás</string>
-    <string name="settings_countdown_ticks_sub">Reproduce tics sutiles los últimos 5 segundos en manos libres</string>
+    <string name="settings_countdown_ticks_sub">Reproduce tics sutiles en los últimos segundos en manos libres</string>
     <string name="settings_section_statistics">Estadísticas</string>
     <string name="settings_norm_weight_title">Normalizar peso levantado</string>
     <string name="settings_norm_weight_sub">Convierte cargas por lado, sin barra y unilaterales automáticamente</string>

@@ -85,6 +85,7 @@ class DataStoreSettingsRepository(
         val DEFAULT_REST_SECONDS = intPreferencesKey("default_rest_seconds")
         val WARMUP_REST_SECONDS = intPreferencesKey("warmup_rest_seconds")
         val PRE_WARNING_SECONDS = intPreferencesKey("pre_warning_seconds")
+        val FINAL_COUNTDOWN_TICK_SECONDS = intPreferencesKey("final_countdown_tick_seconds")
         val AUTO_REST_TIMER = booleanPreferencesKey("auto_rest_timer")
         val AUTO_CLOSE_REST = booleanPreferencesKey("auto_close_rest")
         val KEEP_SCREEN_ON = booleanPreferencesKey("keep_screen_on")
@@ -281,6 +282,7 @@ class DataStoreSettingsRepository(
             defaultRestSeconds = prefs[Keys.DEFAULT_REST_SECONDS] ?: defaults.defaultRestSeconds,
             warmupRestSeconds = prefs[Keys.WARMUP_REST_SECONDS] ?: defaults.warmupRestSeconds,
             preWarningSeconds = prefs[Keys.PRE_WARNING_SECONDS] ?: defaults.preWarningSeconds,
+            finalCountdownTickSeconds = prefs[Keys.FINAL_COUNTDOWN_TICK_SECONDS] ?: defaults.finalCountdownTickSeconds,
             autoRestTimer = prefs[Keys.AUTO_REST_TIMER] ?: defaults.autoRestTimer,
             autoCloseRest = prefs[Keys.AUTO_CLOSE_REST] ?: defaults.autoCloseRest,
             keepScreenOn = prefs[Keys.KEEP_SCREEN_ON] ?: defaults.keepScreenOn,
@@ -331,6 +333,7 @@ class DataStoreSettingsRepository(
         prefs[Keys.DEFAULT_REST_SECONDS] = s.defaultRestSeconds
         prefs[Keys.WARMUP_REST_SECONDS] = s.warmupRestSeconds
         prefs[Keys.PRE_WARNING_SECONDS] = s.preWarningSeconds
+        prefs[Keys.FINAL_COUNTDOWN_TICK_SECONDS] = s.finalCountdownTickSeconds
         prefs[Keys.AUTO_REST_TIMER] = s.autoRestTimer
         prefs[Keys.AUTO_CLOSE_REST] = s.autoCloseRest
         prefs[Keys.KEEP_SCREEN_ON] = s.keepScreenOn

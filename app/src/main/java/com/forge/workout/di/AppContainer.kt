@@ -73,6 +73,7 @@ import com.forge.workout.domain.util.StarterCatalog
 import com.forge.workout.domain.util.UnitConverter
 import com.forge.workout.domain.workout.ActiveWorkoutFocusStore
 import com.forge.workout.domain.workout.AutoWorkoutRunner
+import com.forge.workout.domain.workout.RestTimerCompletionClaimer
 import com.forge.workout.domain.workout.RestTimerController
 import com.forge.workout.domain.workout.WorkoutEngine
 import com.forge.workout.domain.workout.WorkoutModalityRunnerController
@@ -381,6 +382,10 @@ class AppContainer(context: Context) {
         ActiveWorkoutFocusStore()
     }
 
+    val restTimerCompletionClaimer: RestTimerCompletionClaimer by lazy {
+        RestTimerCompletionClaimer(settingsRepository)
+    }
+
     val restTimerController: RestTimerController by lazy {
         RestTimerController(
             settingsRepo = settingsRepository,
@@ -388,6 +393,7 @@ class AppContainer(context: Context) {
                 context = appContext,
                 settingsRepo = settingsRepository,
                 alertPlayer = alertPlayer,
+                completionClaimer = restTimerCompletionClaimer,
                 hasActiveWorkoutNotification = {
                     val settings = settingsRepository.getSettings()
                     settings.showActiveWorkoutNotification &&

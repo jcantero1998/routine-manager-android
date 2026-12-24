@@ -414,6 +414,7 @@
     <string name="settings_warmup_rest">Warm-up Set Rest</string>
     <string name="settings_warmup_rest_same">Same as working</string>
     <string name="settings_pre_finish_cue">Pre-finish Cue</string>
+    <string name="settings_final_ticks_label">Final Countdown Ticks</string>
     <string name="settings_auto_rest_title">Auto-start Rest Timer</string>
     <string name="settings_auto_rest_sub">Begin countdown automatically when a set is marked done</string>
     <string name="settings_auto_close_rest_title">Auto-close Rest Panel</string>
@@ -449,7 +450,7 @@
     <string name="settings_voice_cues_title">Voice Cues (TTS)</string>
     <string name="settings_voice_cues_sub">Speak exercise transitions and Tabata rounds</string>
     <string name="settings_countdown_ticks_title">Countdown Ticks</string>
-    <string name="settings_countdown_ticks_sub">Play subtle final 5-second ticks in Hands-Free mode</string>
+    <string name="settings_countdown_ticks_sub">Play subtle final countdown ticks in Hands-Free mode</string>
     <string name="settings_section_statistics">Statistics</string>
     <string name="settings_norm_weight_title">Normalize Lifted Weight</string>
     <string name="settings_norm_weight_sub">Convert per-side, barbell-excluded, and unilateral loads cleanly</string>

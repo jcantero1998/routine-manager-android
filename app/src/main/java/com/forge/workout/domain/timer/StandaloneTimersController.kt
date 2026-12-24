@@ -1015,7 +1015,8 @@ class StandaloneTimersController(
                                 playIntervalCue = true
                             }
                         }
-                        if (sec in 1..5 && sec != cdLastTickSec) {
+                        val finalTickMax = s.finalCountdownTickSeconds.coerceIn(0, 10)
+                        if (finalTickMax > 0 && sec in 1..finalTickMax && sec != cdLastTickSec) {
                             cdLastTickSec = sec
                             playFinalTick = true
                         }

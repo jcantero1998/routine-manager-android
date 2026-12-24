@@ -385,7 +385,8 @@ class AutoWorkoutRunner(
             if (remSec != lastDisplayedSec) {
                 lastDisplayedSec = remSec
                 onTick(remSec)
-                if (playFinalTicks && remSec in 1..5 && remSec != lastTickSec) {
+                val finalTickMax = settings.finalCountdownTickSeconds.coerceIn(0, 10)
+                if (playFinalTicks && finalTickMax > 0 && remSec in 1..finalTickMax && remSec != lastTickSec) {
                     lastTickSec = remSec
                     alertPlayer.playCountdownTick(settings.soundEnabled, settings.vibrationEnabled)
                 }

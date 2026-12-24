@@ -4,12 +4,10 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import com.forge.workout.ForgeApplication
-import com.forge.workout.domain.model.ActiveRestTimerState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
-import kotlin.math.abs
 
 class RestTimerAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -21,35 +19,26 @@ class RestTimerAlarmReceiver : BroadcastReceiver() {
 
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
-                val repo = app.container.settingsRepository
-                val state = repo.getRestTimerState()
-                val settings = repo.getSettings()
-                val now = System.currentTimeMillis()
-                val targetMatches = targetMs == 0L || abs(state.targetEndsAtEpochMs - targetMs) <= 1000L
-                val alreadyAlerted = state.lastAlertedTargetEpochMs == state.targetEndsAtEpochMs
+                val claimed = app.container.restTimerCompletionClaimer.claimIfUnalerted(
+                    expectedTargetEpochMs = targetMs.takeIf { it > 0L },
+                    toleranceMs = 1000L,
+                    earlyAllowanceMs = 1500L,
+                ) ?: return@launch
 
-                if (state.isActive && !state.isPaused && targetMatches &&
-                    now >= state.targetEndsAtEpochMs - 1500L && !alreadyAlerted
-                ) {
-                    if (settings.autoCloseRest) {
-                        repo.saveRestTimerState(ActiveRestTimerState())
-                    } else {
-                        repo.saveRestTimerState(
-                            state.copy(lastAlertedTargetEpochMs = state.targetEndsAtEpochMs),
-                        )
-                    }
-                    app.container.alertPlayer.playRestCompleteAndWait(
-                        soundEnabled = settings.soundEnabled,
-                        vibrationEnabled = settings.vibrationEnabled,
+                val state = claimed.state
+                val settings = claimed.settings
+                app.container.alertPlayer.playRestCompleteAndWait(
+                    soundEnabled = settings.soundEnabled,
+                    vibrationEnabled = settings.vibrationEnabled,
+                )
+                if (settings.notificationsEnabled) {
+                    RestTimerForegroundService.showCompletionNotification(
+                        context = context,
+                        state = state,
+                        language = settings.language,
                     )
-                    if (settings.notificationsEnabled) {
-                        RestTimerForegroundService.showCompletionNotification(
-                            context = context,
-                            state = state,
-                            language = settings.language,
-                        )
-                    }
                 }
+
                 val keepWorkoutNotif = app.container.workoutRepository.getActiveSession() != null &&
                     settings.showActiveWorkoutNotification &&
                     RestTimerForegroundService.hasNotificationPermission(context)

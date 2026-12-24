@@ -37,6 +37,7 @@ import com.forge.workout.domain.workout.LockScreenWorkoutAction
 import com.forge.workout.domain.workout.LockScreenWorkoutNotificationContent
 import com.forge.workout.domain.workout.LockScreenWorkoutNotificationFormatter
 import com.forge.workout.domain.workout.RestServiceBridge
+import com.forge.workout.domain.workout.RestTimerCompletionClaimer
 import com.forge.workout.ui.i18n.ForgeLocale
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -289,13 +290,14 @@ class RestTimerForegroundService : Service() {
                 val app = application as ForgeApplication
                 val settings = app.container.settingsRepository.getSettings()
                 val warnSec = settings.preWarningSeconds.coerceIn(0, 60)
+                val finalTickMax = settings.finalCountdownTickSeconds.coerceIn(0, 10)
                 val warnWindowMs = warnSec * 1000L
 
-                if (warnWindowMs > 0L && remainingMs > warnWindowMs) {
+                if (warnSec > 0 && remainingMs > warnWindowMs) {
                     delay(remainingMs - warnWindowMs)
                 }
 
-                if (warnSec > 5 && state.targetEndsAtEpochMs - System.currentTimeMillis() > 5000L) {
+                if (warnSec > finalTickMax && state.targetEndsAtEpochMs - System.currentTimeMillis() > finalTickMax * 1000L) {
                     val live = app.container.settingsRepository.getSettings()
                     app.container.alertPlayer.playWarningCue(
                         soundEnabled = live.soundEnabled,
@@ -303,22 +305,30 @@ class RestTimerForegroundService : Service() {
                     )
                 }
 
-                // Final pre-warning ticks in last up to 5 seconds
+                // Final countdown ticks in the last configured seconds (default 3)
                 var currentLeft = state.targetEndsAtEpochMs - System.currentTimeMillis()
-                var lastSec = -1
-                val finalTickMax = warnSec.coerceAtMost(5)
-                while (currentLeft > 0L) {
-                    val sec = ceil(currentLeft / 1000.0).toInt()
-                    if (sec in 1..finalTickMax && sec != lastSec) {
-                        lastSec = sec
-                        val liveSettings = app.container.settingsRepository.getSettings()
-                        app.container.alertPlayer.playCountdownTick(
-                            soundEnabled = liveSettings.soundEnabled,
-                            vibrationEnabled = liveSettings.vibrationEnabled,
-                        )
+                if (finalTickMax > 0) {
+                    val tickWindowMs = finalTickMax * 1000L
+                    if (currentLeft > tickWindowMs) {
+                        delay(currentLeft - tickWindowMs)
+                        currentLeft = state.targetEndsAtEpochMs - System.currentTimeMillis()
                     }
-                    delay(minOf(250L, currentLeft))
-                    currentLeft = state.targetEndsAtEpochMs - System.currentTimeMillis()
+                    var lastSec = -1
+                    while (currentLeft > 0L) {
+                        val sec = ceil(currentLeft / 1000.0).toInt()
+                        if (sec in 1..finalTickMax && sec != lastSec) {
+                            lastSec = sec
+                            val liveSettings = app.container.settingsRepository.getSettings()
+                            app.container.alertPlayer.playCountdownTick(
+                                soundEnabled = liveSettings.soundEnabled,
+                                vibrationEnabled = liveSettings.vibrationEnabled,
+                            )
+                        }
+                        delay(minOf(250L, currentLeft))
+                        currentLeft = state.targetEndsAtEpochMs - System.currentTimeMillis()
+                    }
+                } else if (currentLeft > 0L) {
+                    delay(currentLeft)
                 }
 
                 handleExpired(state)
@@ -330,28 +340,25 @@ class RestTimerForegroundService : Service() {
 
     private suspend fun handleExpired(state: ActiveRestTimerState) {
         val app = application as ForgeApplication
-        val fresh = app.container.settingsRepository.getRestTimerState()
-        if (!fresh.isActive || fresh.isPaused || fresh.lastAlertedTargetEpochMs == fresh.targetEndsAtEpochMs) {
+        val claimed = app.container.restTimerCompletionClaimer.claimIfUnalerted(
+            expectedTargetEpochMs = state.targetEndsAtEpochMs,
+            toleranceMs = 1000L,
+            earlyAllowanceMs = 500L,
+        )
+        if (claimed == null) {
             watchedRestTargetEpochMs = null
             releaseWakeLock()
             actionMutex.withLock { syncStateAndNotification() }
             return
         }
         cancelAlarm(this)
-        val settings = app.container.settingsRepository.getSettings()
-        if (settings.autoCloseRest) {
-            app.container.settingsRepository.clearRestTimerState()
-        } else {
-            app.container.settingsRepository.saveRestTimerState(
-                fresh.copy(lastAlertedTargetEpochMs = fresh.targetEndsAtEpochMs),
-            )
-        }
+        val settings = claimed.settings
         app.container.alertPlayer.playRestCompleteAndWait(
             soundEnabled = settings.soundEnabled,
             vibrationEnabled = settings.vibrationEnabled,
         )
         if (settings.notificationsEnabled) {
-            showCompletionNotification(this, state, settings.language)
+            showCompletionNotification(this, claimed.state, settings.language)
         }
         watchedRestTargetEpochMs = null
         releaseWakeLock()
@@ -1029,6 +1036,7 @@ class AndroidRestServiceBridge(
     private val context: Context,
     private val settingsRepo: SettingsRepository,
     private val alertPlayer: AlertPlayer,
+    private val completionClaimer: RestTimerCompletionClaimer,
     private val hasActiveWorkoutNotification: suspend () -> Boolean,
     private val isAppInForeground: () -> Boolean,
     private val scope: CoroutineScope,
@@ -1123,13 +1131,14 @@ class AndroidRestServiceBridge(
             }
             val initialSettings = settingsRepo.getSettings()
             val warnSec = initialSettings.preWarningSeconds.coerceIn(0, 60)
+            val finalTickMax = initialSettings.finalCountdownTickSeconds.coerceIn(0, 10)
             val warnWindowMs = warnSec * 1000L
 
-            if (warnWindowMs > 0L && remainingMs > warnWindowMs) {
+            if (warnSec > 0 && remainingMs > warnWindowMs) {
                 delay(remainingMs - warnWindowMs)
             }
 
-            if (warnSec > 5 && state.targetEndsAtEpochMs - System.currentTimeMillis() > 5000L) {
+            if (warnSec > finalTickMax && state.targetEndsAtEpochMs - System.currentTimeMillis() > finalTickMax * 1000L) {
                 val live = settingsRepo.getSettings()
                 alertPlayer.playWarningCue(
                     soundEnabled = live.soundEnabled,
@@ -1138,20 +1147,28 @@ class AndroidRestServiceBridge(
             }
 
             var currentLeft = state.targetEndsAtEpochMs - System.currentTimeMillis()
-            var lastSec = -1
-            val finalTickMax = warnSec.coerceAtMost(5)
-            while (currentLeft > 0L) {
-                val sec = ceil(currentLeft / 1000.0).toInt()
-                if (sec in 1..finalTickMax && sec != lastSec) {
-                    lastSec = sec
-                    val liveSettings = settingsRepo.getSettings()
-                    alertPlayer.playCountdownTick(
-                        soundEnabled = liveSettings.soundEnabled,
-                        vibrationEnabled = liveSettings.vibrationEnabled,
-                    )
+            if (finalTickMax > 0) {
+                val tickWindowMs = finalTickMax * 1000L
+                if (currentLeft > tickWindowMs) {
+                    delay(currentLeft - tickWindowMs)
+                    currentLeft = state.targetEndsAtEpochMs - System.currentTimeMillis()
                 }
-                delay(minOf(250L, currentLeft))
-                currentLeft = state.targetEndsAtEpochMs - System.currentTimeMillis()
+                var lastSec = -1
+                while (currentLeft > 0L) {
+                    val sec = ceil(currentLeft / 1000.0).toInt()
+                    if (sec in 1..finalTickMax && sec != lastSec) {
+                        lastSec = sec
+                        val liveSettings = settingsRepo.getSettings()
+                        alertPlayer.playCountdownTick(
+                            soundEnabled = liveSettings.soundEnabled,
+                            vibrationEnabled = liveSettings.vibrationEnabled,
+                        )
+                    }
+                    delay(minOf(250L, currentLeft))
+                    currentLeft = state.targetEndsAtEpochMs - System.currentTimeMillis()
+                }
+            } else if (currentLeft > 0L) {
+                delay(currentLeft)
             }
 
             handleInProcessExpired(state)
@@ -1159,25 +1176,20 @@ class AndroidRestServiceBridge(
     }
 
     private suspend fun handleInProcessExpired(state: ActiveRestTimerState) {
-        val fresh = settingsRepo.getRestTimerState()
-        if (!fresh.isActive || fresh.isPaused) return
-        if (fresh.lastAlertedTargetEpochMs == fresh.targetEndsAtEpochMs) return
+        val claimed = completionClaimer.claimIfUnalerted(
+            expectedTargetEpochMs = state.targetEndsAtEpochMs,
+            toleranceMs = 1000L,
+            earlyAllowanceMs = 500L,
+        ) ?: return
 
         RestTimerForegroundService.cancelAlarm(context)
-        val settings = settingsRepo.getSettings()
-        if (settings.autoCloseRest) {
-            settingsRepo.clearRestTimerState()
-        } else {
-            settingsRepo.saveRestTimerState(
-                fresh.copy(lastAlertedTargetEpochMs = fresh.targetEndsAtEpochMs),
-            )
-        }
+        val settings = claimed.settings
         alertPlayer.playRestCompleteAndWait(
             soundEnabled = settings.soundEnabled,
             vibrationEnabled = settings.vibrationEnabled,
         )
         if (settings.notificationsEnabled) {
-            RestTimerForegroundService.showCompletionNotification(context, state, settings.language)
+            RestTimerForegroundService.showCompletionNotification(context, claimed.state, settings.language)
         }
     }
 }

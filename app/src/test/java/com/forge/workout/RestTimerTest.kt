@@ -1,7 +1,10 @@
 package com.forge.workout
 
 import com.forge.workout.domain.model.AppSettings
+import com.forge.workout.domain.workout.RestTimerCompletionClaimer
 import com.forge.workout.domain.workout.RestTimerController
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -131,5 +134,59 @@ class RestTimerTest {
         // Background: suppressed by default, allowed when user opts in
         assertFalse(com.forge.workout.service.AlertPlayer.shouldVibrate(vibrationEnabled = true, isAppInForeground = false, allowBackgroundVibration = false))
         assertTrue(com.forge.workout.service.AlertPlayer.shouldVibrate(vibrationEnabled = true, isAppInForeground = false, allowBackgroundVibration = true))
+    }
+
+    @Test
+    fun `completion claimer deduplicates concurrent expiration races and allows new timers`() = runTest {
+        val settingsRepo = FakeSettingsRepository(AppSettings(autoCloseRest = false))
+        val controller = RestTimerController(settingsRepo, FakeRestServiceBridge())
+        val claimer = RestTimerCompletionClaimer(settingsRepo)
+
+        // Start a 30s timer ending at t = 31_000ms
+        val started = controller.start(30, "Squat", "Set 1", nowEpochMs = 1_000L)!!
+
+        // Simulate ForegroundService + AlarmReceiver racing at exact expiration
+        val results = listOf(
+            async {
+                claimer.claimIfUnalerted(
+                    expectedTargetEpochMs = started.targetEndsAtEpochMs,
+                    nowEpochMs = 31_000L,
+                    earlyAllowanceMs = 500L,
+                )
+            },
+            async {
+                claimer.claimIfUnalerted(
+                    expectedTargetEpochMs = started.targetEndsAtEpochMs,
+                    nowEpochMs = 31_000L,
+                    earlyAllowanceMs = 1500L,
+                )
+            },
+        ).awaitAll()
+
+        assertEquals(1, results.count { it != null })
+        assertEquals(started.targetEndsAtEpochMs, settingsRepo.getRestTimerState().lastAlertedTargetEpochMs)
+
+        // Extending during overtime creates a new targetEndsAtEpochMs that can be claimed once
+        val extended = controller.adjustBy(15, nowEpochMs = 32_000L)!!
+        val secondRace = listOf(
+            async { claimer.claimIfUnalerted(expectedTargetEpochMs = extended.targetEndsAtEpochMs, nowEpochMs = 47_000L) },
+            async { claimer.claimIfUnalerted(expectedTargetEpochMs = extended.targetEndsAtEpochMs, nowEpochMs = 47_000L) },
+        ).awaitAll()
+        assertEquals(1, secondRace.count { it != null })
+
+        // With autoCloseRest = true, winner clears state and loser still gets null
+        settingsRepo.updateSettings { it.copy(autoCloseRest = true) }
+        val autoTimer = controller.start(20, "Row", "Set 2", nowEpochMs = 50_000L)!!
+        val thirdRace = listOf(
+            async { claimer.claimIfUnalerted(expectedTargetEpochMs = autoTimer.targetEndsAtEpochMs, nowEpochMs = 70_000L) },
+            async { claimer.claimIfUnalerted(expectedTargetEpochMs = autoTimer.targetEndsAtEpochMs, nowEpochMs = 70_000L) },
+        ).awaitAll()
+        assertEquals(1, thirdRace.count { it != null })
+        assertFalse(settingsRepo.getRestTimerState().isActive)
+    }
+
+    @Test
+    fun `final countdown tick seconds defaults to 3`() {
+        assertEquals(3, AppSettings().finalCountdownTickSeconds)
     }
 }

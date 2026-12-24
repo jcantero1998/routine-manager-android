@@ -844,6 +844,41 @@ fun SettingsScreen(
                 )
             }
 
+            Spacer(Modifier.height(14.dp))
+            Text(
+                text = stringResource(R.string.settings_final_ticks_label),
+                style = MaterialTheme.typography.titleSmall,
+                color = c.inkPrimary,
+            )
+            Spacer(Modifier.height(8.dp))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                listOf(
+                    0 to stringResource(R.string.common_off),
+                    3 to stringResource(R.string.common_seconds_short, 3),
+                    5 to stringResource(R.string.common_seconds_short, 5),
+                    10 to stringResource(R.string.common_seconds_short, 10),
+                ).forEach { (sec, label) ->
+                    ForgeTonalChip(
+                        label = label,
+                        selected = settings.finalCountdownTickSeconds == sec,
+                        onClick = { vm.update { it.copy(finalCountdownTickSeconds = sec) } },
+                    )
+                }
+                val isCustomFinalTicks = settings.finalCountdownTickSeconds !in listOf(0, 3, 5, 10)
+                ForgeTonalChip(
+                    label = if (isCustomFinalTicks) {
+                        stringResource(R.string.common_custom_value_param, stringResource(R.string.common_seconds_short, settings.finalCountdownTickSeconds))
+                    } else {
+                        stringResource(R.string.common_custom)
+                    },
+                    selected = isCustomFinalTicks,
+                    onClick = { customNumberTarget = "final_ticks" },
+                )
+            }
+
             Spacer(Modifier.height(12.dp))
             SettingsToggleRow(
                 title = stringResource(R.string.settings_auto_rest_title),
@@ -1556,6 +1591,18 @@ fun SettingsScreen(
                 maxValue = 60.0,
                 onConfirm = { v ->
                     vm.update { it.copy(preWarningSeconds = v.toInt()) }
+                    customNumberTarget = null
+                },
+                onDismiss = { customNumberTarget = null },
+            )
+            "final_ticks" -> ForgeCustomNumberDialog(
+                title = stringResource(R.string.settings_final_ticks_label),
+                initialValue = settings.finalCountdownTickSeconds.toString(),
+                unitSuffix = "s",
+                minValue = 0.0,
+                maxValue = 10.0,
+                onConfirm = { v ->
+                    vm.update { it.copy(finalCountdownTickSeconds = v.toInt().coerceIn(0, 10)) }
                     customNumberTarget = null
                 },
                 onDismiss = { customNumberTarget = null },

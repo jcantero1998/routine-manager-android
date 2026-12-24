@@ -101,6 +101,7 @@ data class AppSettings(
     val defaultRestSeconds: Int = 90,
     val warmupRestSeconds: Int = 0,
     val preWarningSeconds: Int = 10,
+    val finalCountdownTickSeconds: Int = 3,
     val autoRestTimer: Boolean = true,
     val autoCloseRest: Boolean = false,
     val keepScreenOn: Boolean = true,
