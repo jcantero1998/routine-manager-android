@@ -1,6 +1,7 @@
 package com.forge.workout.data.sync
 
 import com.forge.workout.data.auth.AuthManager
+import com.forge.workout.data.security.BoundedIo
 import java.io.IOException
 import java.net.URLEncoder
 import kotlinx.coroutines.Dispatchers
@@ -158,7 +159,7 @@ class SupabaseSyncTransport(
 
             var retryUnauthorized = false
             val outcome: UpsertHttpOutcome? = response.use { resp ->
-                val rawBody = resp.body.string()
+                val rawBody = BoundedIo.readBodyStringBounded(resp.body, BoundedIo.MAX_SYNC_RESPONSE_BYTES)
                 when {
                     resp.isSuccessful -> UpsertHttpOutcome.Success
                     resp.code == 401 && attempt == 0 -> {
@@ -188,8 +189,9 @@ class SupabaseSyncTransport(
         val userId = authManager.currentUser.value?.id
             ?: throw TransportException(retryable = false, message = "Not authenticated", statusCode = 401)
         val initialFilter = if (since > 0L) "&updated_at=gt.$since" else ""
+        val encodedUserId = URLEncoder.encode(userId, "UTF-8")
         val primaryUrl = "$baseUrl/rest/v1/${table.wireName}" +
-            "?select=id,data,updated_at,deleted_at&user_id=eq.$userId$initialFilter&order=updated_at.asc,id.asc&limit=$PULL_LIMIT"
+            "?select=id,data,updated_at,deleted_at&user_id=eq.$encodedUserId$initialFilter&order=updated_at.asc,id.asc&limit=$PULL_LIMIT"
 
         val primaryRows = fetchPullPage(primaryUrl)
         val allRows = primaryRows.toMutableList()
@@ -202,7 +204,7 @@ class SupabaseSyncTransport(
             while (true) {
                 val encodedId = URLEncoder.encode(lastId, "UTF-8")
                 val tieBreakerUrl = "$baseUrl/rest/v1/${table.wireName}" +
-                    "?select=id,data,updated_at,deleted_at&user_id=eq.$userId" +
+                    "?select=id,data,updated_at,deleted_at&user_id=eq.$encodedUserId" +
                     "&updated_at=eq.$boundaryTs&id=gt.$encodedId&order=id.asc&limit=$PULL_LIMIT"
                 val extra = fetchPullPage(tieBreakerUrl)
                 if (extra.isEmpty()) break
@@ -241,7 +243,7 @@ class SupabaseSyncTransport(
 
             var retryUnauthorized = false
             val pageRows: List<RemoteRow>? = response.use { resp ->
-                val rawBody = resp.body.string()
+                val rawBody = BoundedIo.readBodyStringBounded(resp.body, BoundedIo.MAX_SYNC_RESPONSE_BYTES)
                 if (resp.isSuccessful) {
                     parsePullRows(rawBody)
                 } else if (resp.code == 401 && attempt == 0) {

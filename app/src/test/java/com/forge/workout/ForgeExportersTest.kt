@@ -196,4 +196,33 @@ class ForgeExportersTest {
         // No stray CR inside lines (only CRLF line separators)
         assertFalse(ics.replace("\r\n", "").contains("\r"))
     }
+
+    @Test
+    fun `csv neutralizes spreadsheet formulas while preserving negative numbers`() {
+        val ex = Exercise(id = "ex-f", name = "=HYPERLINK(\"https://evil.test\",\"x\")", kind = ExerciseKind.BODYWEIGHT_REPS)
+        val ses = WorkoutSessionWithDetails(
+            session = WorkoutSession("s-f", null, "+SUM(A1:A2)", SessionStatus.COMPLETED, 1_700_000_000_000L, 1_700_001_000_000L),
+            entries = listOf(
+                SessionEntryWithSets(
+                    entry = SessionEntry("e-f", "s-f", ex.id, 0, ex.name, ExerciseKind.BODYWEIGHT_REPS),
+                    sets = listOf(
+                        LoggedSet(
+                            id = "st-f",
+                            sessionEntryId = "e-f",
+                            position = 0,
+                            weightKg = -5.0,
+                            reps = 8,
+                            completedAt = 1_700_000_200_000L,
+                            notes = "@cmd",
+                        ),
+                    ),
+                ),
+            ),
+        )
+        val csv = ForgeExporters.buildSessionsCsv(listOf(ses), mapOf(ex.id to ex))
+        assertTrue(csv.contains("'+SUM(A1:A2)"))
+        assertTrue(csv.contains("\"'=HYPERLINK(\"\"https://evil.test\"\",\"\"x\"\")\""))
+        assertTrue(csv.contains("'@cmd"))
+        assertTrue(csv.contains(",-5,8,"))
+    }
 }

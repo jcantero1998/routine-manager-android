@@ -14,6 +14,7 @@ import com.google.android.gms.wearable.DataEvent
 import com.google.android.gms.wearable.DataEventBuffer
 import com.google.android.gms.wearable.DataMapItem
 import com.google.android.gms.wearable.Wearable
+import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -108,6 +109,17 @@ class WearWorkoutRepository(context: Context) : DataClient.OnDataChangedListener
         WearRestAlertScheduler.sync(appContext, decoded, anchor)
     }
 
+    fun onSnapshotDeleted() {
+        synchronized(snapshotLock) {
+            lastUpdatedAtEpochMs = 0L
+            _snapshot.value = WearWorkoutSnapshot()
+            _clockAnchor.value = null
+        }
+        WearOngoingActivityHelper.cancel(appContext)
+        WearRestAlertScheduler.cancelAlarm(appContext)
+        WearRestAlertScheduler.cancelCompletionNotification(appContext)
+    }
+
     fun requestSync(force: Boolean = false) {
         val nowElapsed = SystemClock.elapsedRealtime()
         if (!force && lastSyncRequestElapsedMs > 0L && nowElapsed - lastSyncRequestElapsedMs < SYNC_DEBOUNCE_MS) {
@@ -120,9 +132,16 @@ class WearWorkoutRepository(context: Context) : DataClient.OnDataChangedListener
     fun sendCommand(command: WearCommand) {
         scope.launch {
             commandMutex.withLock {
-                val payload = WearProtocolCodec.encodeCommand(
-                    command.copy(sentAtEpochMs = System.currentTimeMillis()),
+                val enriched = command.copy(
+                    sentAtEpochMs = System.currentTimeMillis(),
+                    sessionId = command.sessionId ?: if (command.type != WearCommand.Type.REQUEST_SYNC) {
+                        _snapshot.value.sessionId
+                    } else {
+                        null
+                    },
+                    commandId = command.commandId ?: UUID.randomUUID().toString(),
                 )
+                val payload = WearProtocolCodec.encodeCommand(enriched)
                 val sent = sendToPhoneWithRetry(command.type, payload)
                 _connectionState.value = if (sent) {
                     WearConnectionState.CONNECTED
@@ -167,12 +186,14 @@ class WearWorkoutRepository(context: Context) : DataClient.OnDataChangedListener
     override fun onDataChanged(dataEvents: DataEventBuffer) {
         try {
             for (event in dataEvents) {
-                if (event.type == DataEvent.TYPE_CHANGED &&
-                    event.dataItem.uri.path == WearProtocolPaths.WORKOUT_STATE_DATA_PATH
-                ) {
-                    val dataMap = DataMapItem.fromDataItem(event.dataItem).dataMap
-                    val bytes = dataMap.getByteArray(WearProtocolPaths.KEY_STATE_JSON) ?: continue
-                    onSnapshotBytesReceived(bytes, fromLiveEvent = true)
+                if (event.dataItem.uri.path != WearProtocolPaths.WORKOUT_STATE_DATA_PATH) continue
+                when (event.type) {
+                    DataEvent.TYPE_CHANGED -> {
+                        val dataMap = DataMapItem.fromDataItem(event.dataItem).dataMap
+                        val bytes = dataMap.getByteArray(WearProtocolPaths.KEY_STATE_JSON) ?: continue
+                        onSnapshotBytesReceived(bytes, fromLiveEvent = true)
+                    }
+                    DataEvent.TYPE_DELETED -> onSnapshotDeleted()
                 }
             }
         } finally {

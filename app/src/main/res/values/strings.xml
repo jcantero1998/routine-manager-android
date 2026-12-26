@@ -1315,7 +1315,7 @@
     <string name="account_change_pw_title">Update password</string>
     <string name="account_new_pw_label">New password</string>
     <string name="account_confirm_pw_label">Confirm password</string>
-    <string name="account_pw_min_length">Minimum 6 characters</string>
+    <string name="account_pw_min_length">Minimum 8 characters</string>
     <string name="account_pw_mismatch">Passwords do not match</string>
     <string name="account_pw_updated">Password updated successfully</string>
 
@@ -1440,6 +1440,7 @@
     <string name="invite_go_my_trainers">Open My Trainers</string>
     <string name="invite_error_title">Could not accept invitation</string>
     <string name="invite_manual_headline">Enter invitation code</string>
+    <string name="invite_confirm_share_notice">Accepting this invitation links your account to a trainer who may view the data you choose to share. You can adjust or revoke permissions anytime in My Trainers.</string>
 
     <string name="coach_portal_kicker">TRAINER PORTAL</string>
     <string name="coach_clients_empty_title">No clients yet</string>
@@ -1611,6 +1612,8 @@
     <string name="assistant_send_aria">Send message</string>
     <string name="assistant_delete_confirm_title">Delete conversation?</string>
     <string name="assistant_delete_confirm">This will remove the active conversation and all its messages from this device.</string>
+    <string name="assistant_destructive_confirm_title">Confirm destructive action</string>
+    <string name="assistant_destructive_confirm_msg">The assistant wants to run \"%1$s\". This action may permanently modify or delete your data. Do you want to allow it?</string>
 
     <string name="assistant_history_title">Chat History</string>
     <string name="assistant_history_empty_title">No conversations yet</string>

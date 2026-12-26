@@ -11,6 +11,7 @@ import com.forge.workout.data.backup.ForgeBackupPayload
 import com.forge.workout.data.backup.ImportMode
 import com.forge.workout.data.backup.SetCounterBackupImporter
 import com.forge.workout.data.backup.SetCounterImportPreview
+import com.forge.workout.data.security.BoundedIo
 import com.forge.workout.di.AppContainer
 import com.forge.workout.domain.export.ForgeExporters
 import com.forge.workout.domain.model.AppLanguage
@@ -176,8 +177,9 @@ class SettingsViewModel(
         viewModelScope.launch {
             runCatching {
                 val raw = withContext(Dispatchers.IO) {
-                    context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
-                        ?: error(context.getString(R.string.settings_msg_read_file_err))
+                    context.contentResolver.openInputStream(uri)?.use { stream ->
+                        BoundedIo.readTextBounded(stream, BoundedIo.MAX_BACKUP_JSON_BYTES)
+                    } ?: error(context.getString(R.string.settings_msg_read_file_err))
                 }
                 container.backupManager.parseBackup(raw).getOrThrow()
             }.onSuccess { payload ->
@@ -192,8 +194,9 @@ class SettingsViewModel(
         viewModelScope.launch {
             runCatching {
                 val raw = withContext(Dispatchers.IO) {
-                    context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
-                        ?: error(context.getString(R.string.settings_msg_read_file_err))
+                    context.contentResolver.openInputStream(uri)?.use { stream ->
+                        BoundedIo.readTextBounded(stream, BoundedIo.MAX_BACKUP_JSON_BYTES)
+                    } ?: error(context.getString(R.string.settings_msg_read_file_err))
                 }
                 SetCounterBackupImporter.parseSetCounterSnapshot(raw).getOrThrow()
             }.onSuccess { preview ->
@@ -385,7 +388,12 @@ class SettingsViewModel(
                 container.standaloneTimersController.stopAll()
                 container.backupManager.resetAllLocalData()
                 container.imageStorageManager.deleteAllImages()
+                container.localBackupSnapshotStore.clearAll()
                 container.aiAssistantController.clearAll()
+                runCatching {
+                    java.io.File(container.localizedContext().cacheDir, "exports").deleteRecursively()
+                }
+                container.wearWorkoutSyncBridge.clearSnapshot()
             }.onSuccess {
                 _statusMessage.value = UiText.Res(R.string.settings_msg_reset_ok)
             }.onFailure { err ->

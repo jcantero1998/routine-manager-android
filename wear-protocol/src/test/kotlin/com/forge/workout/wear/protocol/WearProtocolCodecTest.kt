@@ -92,6 +92,20 @@ class WearProtocolCodecTest {
     }
 
     @Test
+    fun `oversized payloads are rejected and legacy commands decode with null session and command ids`() {
+        val oversized = ByteArray(WearProtocolCodec.MAX_PAYLOAD_BYTES + 1) { ' '.code.toByte() }
+        assertNull(WearProtocolCodec.decodeSnapshot(oversized))
+        assertNull(WearProtocolCodec.decodeCommand(oversized))
+
+        val legacyJson = """{"type":"NEXT_EXERCISE","sentAtEpochMs":42}"""
+        val decoded = WearProtocolCodec.decodeCommand(legacyJson.encodeToByteArray())
+        assertEquals(WearCommand.Type.NEXT_EXERCISE, decoded?.type)
+        assertEquals(42L, decoded?.sentAtEpochMs)
+        assertNull(decoded?.sessionId)
+        assertNull(decoded?.commandId)
+    }
+
+    @Test
     fun `rest snapshot helpers calculate remainingMs and isRunning for active and paused states`() {
         val running = WearRestSnapshot(
             isActive = true,

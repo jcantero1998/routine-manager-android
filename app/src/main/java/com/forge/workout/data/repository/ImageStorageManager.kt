@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.util.Base64
+import com.forge.workout.data.security.BoundedIo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
@@ -22,22 +23,43 @@ class ImageStorageManager(
             if (!exists()) mkdirs()
         }
 
-    fun fileFor(relativeName: String): File = File(imagesDir, relativeName)
+    fun fileFor(relativeName: String): File {
+        require(isSafeLocalFileName(relativeName)) { "Unsafe image filename" }
+        val baseDir = imagesDir
+        val candidate = File(baseDir, relativeName)
+        require(candidate.canonicalPath.startsWith(baseDir.canonicalPath + File.separator)) {
+            "Image path escapes directory"
+        }
+        return candidate
+    }
+
+    private fun resolveSafeFile(relativeName: String): File? {
+        if (!isSafeLocalFileName(relativeName)) return null
+        return runCatching {
+            val baseDir = imagesDir
+            val candidate = File(baseDir, relativeName)
+            if (candidate.canonicalPath.startsWith(baseDir.canonicalPath + File.separator)) {
+                candidate
+            } else {
+                null
+            }
+        }.getOrNull()
+    }
 
     fun isRemoteUrl(pathOrUrl: String): Boolean =
-        pathOrUrl.startsWith("http://", ignoreCase = true) ||
-            pathOrUrl.startsWith("https://", ignoreCase = true)
+        pathOrUrl.startsWith("https://", ignoreCase = true)
 
     fun resolveModel(pathOrUrl: String): Any? {
         if (pathOrUrl.isBlank()) return null
         if (isRemoteUrl(pathOrUrl)) return pathOrUrl
-        return fileFor(pathOrUrl).takeIf { it.exists() && it.length() > 0L }
+        return resolveSafeFile(pathOrUrl)?.takeIf { it.exists() && it.length() > 0L }
     }
 
     suspend fun importFromUri(uri: Uri): String? = withContext(Dispatchers.IO) {
         runCatching {
-            val rawBytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                ?: return@withContext null
+            val rawBytes = context.contentResolver.openInputStream(uri)?.use { stream ->
+                BoundedIo.readBytesBounded(stream, BoundedIo.MAX_IMAGE_INPUT_BYTES)
+            } ?: return@withContext null
             importFromBytes(rawBytes).getOrNull()
         }.getOrNull()
     }
@@ -48,7 +70,8 @@ class ImageStorageManager(
     ): Result<String> = runCatching {
         require(rawBytes.isNotEmpty()) { "Empty image bytes" }
         val fileName = deterministicName ?: "${UUID.randomUUID()}.jpg"
-        val dest = File(imagesDir, fileName)
+        require(isSafeLocalFileName(fileName)) { "Unsafe image filename" }
+        val dest = fileFor(fileName)
         if (deterministicName != null && dest.exists() && dest.length() > 0L) {
             return@runCatching fileName
         }
@@ -96,7 +119,7 @@ class ImageStorageManager(
 
     fun readAsBase64DataUrl(relativeName: String): String? = runCatching {
         if (isRemoteUrl(relativeName)) return@runCatching relativeName
-        val file = File(imagesDir, relativeName)
+        val file = resolveSafeFile(relativeName) ?: return@runCatching null
         if (!file.exists() || file.length() <= 0L) return@runCatching null
         val bytes = file.readBytes()
         val b64 = Base64.encodeToString(bytes, Base64.NO_WRAP)
@@ -110,7 +133,7 @@ class ImageStorageManager(
         maxEncodedBytes: Int = 180_000,
     ): String? = runCatching {
         if (isRemoteUrl(relativeName)) return@runCatching relativeName
-        val file = File(imagesDir, relativeName)
+        val file = resolveSafeFile(relativeName) ?: return@runCatching null
         if (!file.exists() || file.length() <= 0L) return@runCatching null
         val rawBytes = file.readBytes()
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -158,7 +181,9 @@ class ImageStorageManager(
     suspend fun deleteImages(relativeNames: List<String>) = withContext(Dispatchers.IO) {
         relativeNames.forEach { name ->
             if (!isRemoteUrl(name)) {
-                runCatching { File(imagesDir, name).delete() }
+                resolveSafeFile(name)?.let { file ->
+                    runCatching { file.delete() }
+                }
             }
         }
     }
@@ -166,11 +191,12 @@ class ImageStorageManager(
     suspend fun copyImage(relativeName: String): String? = withContext(Dispatchers.IO) {
         if (isRemoteUrl(relativeName)) return@withContext relativeName
         runCatching {
-            val src = File(imagesDir, relativeName)
+            val src = resolveSafeFile(relativeName) ?: return@withContext null
             if (!src.exists()) return@withContext null
             val ext = src.extension.ifBlank { "jpg" }
             val destName = "${UUID.randomUUID()}.$ext"
-            src.copyTo(File(imagesDir, destName), overwrite = true)
+            val dest = fileFor(destName)
+            src.copyTo(dest, overwrite = true)
             destName
         }.getOrNull()
     }
@@ -202,5 +228,13 @@ class ImageStorageManager(
     companion object {
         private const val MAX_DIMENSION_PX = 1600
         private const val JPEG_QUALITY = 85
+        private val SAFE_LOCAL_NAME_REGEX = Regex("^[A-Za-z0-9._-]+$")
+
+        internal fun isSafeLocalFileName(relativeName: String): Boolean {
+            if (relativeName.isEmpty() || relativeName.length > 128) return false
+            if (relativeName.startsWith(".")) return false
+            if (relativeName.contains("..")) return false
+            return SAFE_LOCAL_NAME_REGEX.matches(relativeName)
+        }
     }
 }

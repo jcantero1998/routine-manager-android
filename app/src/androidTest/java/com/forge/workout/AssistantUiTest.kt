@@ -103,8 +103,8 @@ class AssistantUiTest {
         }
         app.container.setAiChatClientForTest(fakeClient)
 
-        // Open Assistant from Today header icon
-        composeRule.onNode(hasContentDescription(str(R.string.home_assistant_desc))).performClick()
+        // Open Assistant from Today quick action chip
+        composeRule.onNodeWithText(str(R.string.home_assistant_desc)).performClick()
         composeRule.waitUntil(3_000) {
             composeRule.onAllNodesWithText(str(R.string.assistant_title)).fetchSemanticsNodes().isNotEmpty()
         }

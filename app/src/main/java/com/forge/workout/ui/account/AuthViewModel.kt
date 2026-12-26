@@ -86,7 +86,7 @@ class AuthViewModel(
             _form.update { it.copy(errorMessage = UiText.Res(R.string.auth_invalid_email_inline)) }
             return
         }
-        if (current.password.length < 6) {
+        if (current.password.length < 8) {
             _form.update { it.copy(errorMessage = UiText.Res(R.string.account_pw_min_length)) }
             return
         }
@@ -163,7 +163,7 @@ class AuthViewModel(
 
     fun updateRecoveryPassword() {
         val current = _form.value
-        if (current.password.length < 6) {
+        if (current.password.length < 8) {
             _form.update { it.copy(errorMessage = UiText.Res(R.string.account_pw_min_length)) }
             return
         }

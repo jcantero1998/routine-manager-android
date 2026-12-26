@@ -194,12 +194,13 @@ class ForgeBackupManager(
             val exToInsert = payload.exercises
                 .filter { it.id !in existingExIds }
                 .map { ex ->
-                    if (remappedImages.isEmpty() || ex.imagePaths.isEmpty()) {
+                    if (ex.imagePaths.isEmpty()) {
                         ex
                     } else {
                         ex.copy(
-                            imagePaths = ex.imagePaths.map { path ->
-                                remappedImages[path] ?: path
+                            imagePaths = ex.imagePaths.mapNotNull { path ->
+                                remappedImages[path]
+                                    ?: path.takeIf { it.startsWith("https://", ignoreCase = true) }
                             }.distinct(),
                         )
                     }

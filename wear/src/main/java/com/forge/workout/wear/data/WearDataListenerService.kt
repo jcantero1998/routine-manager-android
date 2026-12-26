@@ -19,12 +19,14 @@ class WearDataListenerService : WearableListenerService() {
         try {
             val repo = (application as? WearApplication)?.repository ?: return
             for (event in dataEvents) {
-                if (event.type == DataEvent.TYPE_CHANGED &&
-                    event.dataItem.uri.path == WearProtocolPaths.WORKOUT_STATE_DATA_PATH
-                ) {
-                    val dataMap = DataMapItem.fromDataItem(event.dataItem).dataMap
-                    val bytes = dataMap.getByteArray(WearProtocolPaths.KEY_STATE_JSON) ?: continue
-                    repo.onSnapshotBytesReceived(bytes, fromLiveEvent = true)
+                if (event.dataItem.uri.path != WearProtocolPaths.WORKOUT_STATE_DATA_PATH) continue
+                when (event.type) {
+                    DataEvent.TYPE_CHANGED -> {
+                        val dataMap = DataMapItem.fromDataItem(event.dataItem).dataMap
+                        val bytes = dataMap.getByteArray(WearProtocolPaths.KEY_STATE_JSON) ?: continue
+                        repo.onSnapshotBytesReceived(bytes, fromLiveEvent = true)
+                    }
+                    DataEvent.TYPE_DELETED -> repo.onSnapshotDeleted()
                 }
             }
         } finally {

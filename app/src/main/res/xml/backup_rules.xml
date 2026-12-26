@@ -2,4 +2,12 @@
 <full-backup-content>
     <exclude domain="sharedpref" path="forge_auth_secure.xml" />
     <exclude domain="sharedpref" path="forge_ai_secure.xml" />
+    <exclude domain="sharedpref" path="forge_sync_meta.xml" />
+    <exclude domain="sharedpref" path="forge_app_mode.xml" />
+    <exclude domain="database" path="forge_workout.db" />
+    <exclude domain="database" path="forge_workout.db-wal" />
+    <exclude domain="database" path="forge_workout.db-shm" />
+    <exclude domain="file" path="ai_conversations_v1.json" />
+    <exclude domain="file" path="ai_backups" />
+    <exclude domain="file" path="exercise_images" />
 </full-backup-content>

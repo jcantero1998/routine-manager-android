@@ -14,6 +14,7 @@ import com.forge.workout.data.backup.LegacyTwaDetector
 import com.forge.workout.data.backup.SetCounterBackupImporter
 import com.forge.workout.data.backup.SetCounterImportPreview
 import com.forge.workout.data.coaching.InviteTokenParser
+import com.forge.workout.data.security.BoundedIo
 import com.forge.workout.di.AppContainer
 import com.forge.workout.domain.model.ActiveRestTimerState
 import com.forge.workout.domain.model.AppSettings
@@ -283,8 +284,9 @@ class MainViewModel(
         viewModelScope.launch {
             runCatching {
                 val raw = withContext(Dispatchers.IO) {
-                    context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
-                        ?: error("Unable to read file")
+                    context.contentResolver.openInputStream(uri)?.use { stream ->
+                        BoundedIo.readTextBounded(stream, BoundedIo.MAX_BACKUP_JSON_BYTES)
+                    } ?: error("Unable to read file")
                 }
                 SetCounterBackupImporter.parseSetCounterSnapshot(raw).getOrThrow()
             }.onSuccess { preview ->

@@ -48,7 +48,7 @@ class CoachingRealtimeClientTest {
             assertTrue(rel is CoachingRealtimeEvent.RelationshipsChanged)
 
             val inv = client.parseEvent(
-                """{"event":"postgres_changes","payload":{"data":{"table":"coach_invitations","record":{"id":"i1"}}}}""",
+                """{"event":"postgres_changes","payload":{"data":{"table":"coaching_invitations","record":{"id":"i1"}}}}""",
             )
             assertTrue(inv is CoachingRealtimeEvent.InvitationsChanged)
 

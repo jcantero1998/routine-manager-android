@@ -1315,7 +1315,7 @@
     <string name="account_change_pw_title">Actualizar contraseña</string>
     <string name="account_new_pw_label">Nueva contraseña</string>
     <string name="account_confirm_pw_label">Confirmar contraseña</string>
-    <string name="account_pw_min_length">Mínimo 6 caracteres</string>
+    <string name="account_pw_min_length">Mínimo 8 caracteres</string>
     <string name="account_pw_mismatch">Las contraseñas no coinciden</string>
     <string name="account_pw_updated">Contraseña actualizada correctamente</string>
 
@@ -1440,6 +1440,7 @@
     <string name="invite_go_my_trainers">Ir a Mis entrenadores</string>
     <string name="invite_error_title">No se pudo aceptar la invitación</string>
     <string name="invite_manual_headline">Introduce el código de invitación</string>
+    <string name="invite_confirm_share_notice">Aceptar esta invitación vincula tu cuenta con un entrenador que podrá ver los datos que decidas compartir. Puedes ajustar o revocar permisos en cualquier momento en Mis entrenadores.</string>
 
     <string name="coach_portal_kicker">PORTAL ENTRENADOR</string>
     <string name="coach_clients_empty_title">Aún no tienes clientes</string>
@@ -1611,6 +1612,8 @@
     <string name="assistant_send_aria">Enviar mensaje</string>
     <string name="assistant_delete_confirm_title">¿Eliminar conversación?</string>
     <string name="assistant_delete_confirm">Esto eliminará la conversación activa y todos sus mensajes de este dispositivo.</string>
+    <string name="assistant_destructive_confirm_title">Confirmar acción destructiva</string>
+    <string name="assistant_destructive_confirm_msg">El asistente quiere ejecutar «%1$s». Esta acción puede modificar o eliminar tus datos de forma permanente. ¿Quieres permitirla?</string>
 
     <string name="assistant_history_title">Historial de chats</string>
     <string name="assistant_history_empty_title">Aún no hay conversaciones</string>

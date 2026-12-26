@@ -7,6 +7,7 @@ import com.forge.workout.domain.workout.ActiveWorkoutFocusStore
 import com.forge.workout.domain.workout.RestTimerController
 import com.forge.workout.domain.workout.WorkoutEngine
 import com.forge.workout.wear.protocol.WearCommand
+import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -21,7 +22,11 @@ class WearWorkoutCommandProcessor(
     private val scope: CoroutineScope,
     private val onRequestSync: suspend () -> Unit,
     private val onMutated: suspend () -> Unit,
+    private val nowMs: () -> Long = { System.currentTimeMillis() },
 ) {
+    private val commandIdLock = Any()
+    private val processedCommandIds = LinkedHashSet<String>()
+
     constructor(
         workoutRepository: WorkoutRepository,
         workoutEngine: WorkoutEngine,
@@ -34,6 +39,7 @@ class WearWorkoutCommandProcessor(
         cancelAlertNotification: () -> Unit,
         localizedRestLabel: (language: AppLanguage, isTimedBlock: Boolean, position: Int) -> String,
         localizedManualRestLabels: (language: AppLanguage) -> Pair<String, String>,
+        nowMs: () -> Long = { System.currentTimeMillis() },
     ) : this(
         actionController = ActiveWorkoutActionController(
             workoutRepository = workoutRepository,
@@ -49,6 +55,7 @@ class WearWorkoutCommandProcessor(
         scope = scope,
         onRequestSync = onRequestSync,
         onMutated = onMutated,
+        nowMs = nowMs,
     )
 
     fun enqueue(cmd: WearCommand) {
@@ -60,6 +67,24 @@ class WearWorkoutCommandProcessor(
     suspend fun process(cmd: WearCommand) {
         if (cmd.type == WearCommand.Type.REQUEST_SYNC) {
             onRequestSync()
+            return
+        }
+
+        if (cmd.sentAtEpochMs > 0L && abs(nowMs() - cmd.sentAtEpochMs) > MAX_COMMAND_AGE_MS) {
+            return
+        }
+
+        val cmdSessionId = cmd.sessionId
+        if (cmdSessionId != null) {
+            val activeSessionId = actionController.activeSessionId()
+            if (cmdSessionId != activeSessionId) {
+                onRequestSync()
+                return
+            }
+        }
+
+        val cmdId = cmd.commandId
+        if (cmdId != null && !recordCommandIdIfNew(cmdId)) {
             return
         }
 
@@ -81,5 +106,25 @@ class WearWorkoutCommandProcessor(
         if (mutated) {
             onMutated()
         }
+    }
+
+    private fun recordCommandIdIfNew(commandId: String): Boolean = synchronized(commandIdLock) {
+        if (processedCommandIds.contains(commandId)) {
+            return false
+        }
+        processedCommandIds.add(commandId)
+        if (processedCommandIds.size > MAX_DEDUP_IDS) {
+            val iterator = processedCommandIds.iterator()
+            if (iterator.hasNext()) {
+                iterator.next()
+                iterator.remove()
+            }
+        }
+        true
+    }
+
+    companion object {
+        const val MAX_COMMAND_AGE_MS = 60_000L
+        private const val MAX_DEDUP_IDS = 64
     }
 }

@@ -147,7 +147,7 @@ class CoachingRealtimeClient(
         val changes = buildJsonArray {
             add(pgFilter("coaching_relationships", "trainer_user_id=eq.$userId"))
             add(pgFilter("coaching_relationships", "client_user_id=eq.$userId"))
-            add(pgFilter("coach_invitations", "trainer_user_id=eq.$userId"))
+            add(pgFilter("coaching_invitations", "trainer_user_id=eq.$userId"))
             add(pgFilter("coach_notes", "trainer_user_id=eq.$userId"))
             if (!clientId.isNullOrBlank()) {
                 add(pgFilter("routines", "user_id=eq.$clientId"))
@@ -241,7 +241,7 @@ class CoachingRealtimeClient(
         val record = (data["record"] as? JsonObject) ?: (data["old_record"] as? JsonObject)
         return when (table) {
             "coaching_relationships" -> CoachingRealtimeEvent.RelationshipsChanged
-            "coach_invitations" -> CoachingRealtimeEvent.InvitationsChanged
+            "coaching_invitations", "coach_invitations" -> CoachingRealtimeEvent.InvitationsChanged
             "coach_notes" -> {
                 val clientId = (record?.get("client_user_id") as? JsonPrimitive)?.content
                 CoachingRealtimeEvent.NotesChanged(clientId)

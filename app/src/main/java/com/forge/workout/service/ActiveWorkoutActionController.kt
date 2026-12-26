@@ -160,8 +160,13 @@ class ActiveWorkoutActionController(
         true
     }
 
+    suspend fun activeSessionId(): String? = actionMutex.withLock {
+        workoutRepository.getActiveSession()?.session?.id
+    }
+
     suspend fun adjustRest(deltaSeconds: Int = 15): Boolean = actionMutex.withLock {
-        restTimerController.adjustBy(deltaSeconds)
+        val safeDelta = deltaSeconds.coerceIn(-MAX_REST_DELTA_SECONDS, MAX_REST_DELTA_SECONDS)
+        restTimerController.adjustBy(safeDelta)
         cancelAlertNotification()
         true
     }
@@ -183,6 +188,7 @@ class ActiveWorkoutActionController(
     }
 
     suspend fun adjustSetWeight(setId: String, deltaDisplay: Double): Boolean = actionMutex.withLock {
+        if (!deltaDisplay.isFinite()) return@withLock false
         val active = workoutRepository.getActiveSession() ?: return@withLock false
         val entryWithSets = active.entries.firstOrNull { e -> e.sets.any { it.id == setId } } ?: return@withLock false
         val fresh = workoutRepository.getSetById(setId) ?: return@withLock false
@@ -190,9 +196,14 @@ class ActiveWorkoutActionController(
         val unit = settings.weightUnit
         val baseKg = fresh.weightKg ?: fresh.targetWeightKg ?: 0.0
         val currentDisplay = UnitConverter.kgToDisplay(baseKg, unit)
-        val rawNext = currentDisplay + deltaDisplay
+        val safeDelta = deltaDisplay.coerceIn(-MAX_WEIGHT_DELTA_DISPLAY, MAX_WEIGHT_DELTA_DISPLAY)
+        val rawNext = currentDisplay + safeDelta
         val allowNegative = entryWithSets.entry.effectiveKind.usesBodyweight
-        val clampedDisplay = if (allowNegative) rawNext else rawNext.coerceAtLeast(0.0)
+        val clampedDisplay = if (allowNegative) {
+            rawNext.coerceIn(-MAX_WEIGHT_DELTA_DISPLAY, MAX_WEIGHT_DISPLAY)
+        } else {
+            rawNext.coerceIn(0.0, MAX_WEIGHT_DISPLAY)
+        }
         val roundedDisplay = round(clampedDisplay * 10.0) / 10.0
         val nextKg = UnitConverter.displayToKg(roundedDisplay, unit)
         workoutEngine.updateSet(fresh.copy(weightKg = nextKg))
@@ -200,10 +211,21 @@ class ActiveWorkoutActionController(
     }
 
     suspend fun adjustSetReps(setId: String, deltaInt: Int): Boolean = actionMutex.withLock {
+        val active = workoutRepository.getActiveSession() ?: return@withLock false
+        if (active.entries.none { e -> e.sets.any { it.id == setId } }) return@withLock false
         val fresh = workoutRepository.getSetById(setId) ?: return@withLock false
         val current = fresh.reps ?: fresh.targetReps ?: 0
-        val next = (current + deltaInt).coerceAtLeast(0)
+        val safeDelta = deltaInt.coerceIn(-MAX_REPS_DELTA, MAX_REPS_DELTA)
+        val next = (current + safeDelta).coerceIn(0, MAX_REPS)
         workoutEngine.updateSet(fresh.copy(reps = next))
         true
+    }
+
+    companion object {
+        private const val MAX_REST_DELTA_SECONDS = 600
+        private const val MAX_WEIGHT_DELTA_DISPLAY = 500.0
+        private const val MAX_WEIGHT_DISPLAY = 5_000.0
+        private const val MAX_REPS_DELTA = 100
+        private const val MAX_REPS = 10_000
     }
 }

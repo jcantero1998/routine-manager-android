@@ -7,6 +7,7 @@ import com.forge.workout.data.ai.AiErrorCode
 import com.forge.workout.data.ai.AssistantStatus
 import com.forge.workout.data.ai.ChatMessage
 import com.forge.workout.data.ai.Conversation
+import com.forge.workout.data.ai.PendingToolApproval
 import com.forge.workout.di.AppContainer
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -25,6 +26,7 @@ class AssistantViewModel(
     val error: StateFlow<AiErrorCode?> = controller.error
     val errorDetail: StateFlow<String?> = controller.errorDetail
     val iterationLimitHit: StateFlow<Boolean> = controller.iterationLimitHit
+    val pendingToolApproval: StateFlow<PendingToolApproval?> = controller.pendingToolApproval
     val isOnline: StateFlow<Boolean> = container.networkMonitor.isOnline
 
     fun refreshConnectivity() {
@@ -41,6 +43,7 @@ class AssistantViewModel(
     fun selectConversation(id: String) = controller.selectConversation(id)
     fun deleteConversation(id: String) = controller.deleteConversation(id)
     fun dismissError() = controller.dismissError()
+    fun resolveToolApproval(approved: Boolean) = controller.resolveToolApproval(approved)
 
     companion object {
         fun factory(container: AppContainer): ViewModelProvider.Factory =

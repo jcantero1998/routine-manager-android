@@ -86,6 +86,7 @@ interface SyncApplierBackend {
 class SyncApplier(
     private val backend: SyncApplierBackend,
     private val imageImporter: ((String) -> String?)? = null,
+    private val nowMs: () -> Long = { System.currentTimeMillis() },
 ) {
     suspend fun applyRow(table: SyncTable, row: RemoteRow): SyncApplyOutcome =
         applyBatch(table, listOf(row)).firstOrNull() ?: SyncApplyOutcome.SKIPPED_STALE
@@ -126,6 +127,11 @@ class SyncApplier(
         val envelope = PwaSyncCodec.extractEnvelope(row.dataJson)
         val remoteUpdatedAt = if (row.updatedAt > 0L) row.updatedAt else (envelope?.updatedAt ?: 0L)
         val remoteDeletedAt = row.deletedAt ?: envelope?.deletedAt
+
+        // Reject far-future remote timestamps so a skewed/malicious client cannot poison LWW.
+        if (remoteUpdatedAt > nowMs() + MAX_FUTURE_SKEW_MS) {
+            return SyncApplyOutcome.SKIPPED_STALE
+        }
 
         val key = outboxKey(table, row.id)
         val outbox = backend.getOutboxItem(key)
@@ -196,9 +202,7 @@ class SyncApplier(
                     ?: return false
                 val remoteImages = PwaSyncCodec.extractRemoteImages(row.dataJson)
                 val materializedImages = remoteImages.mapNotNull { item ->
-                    if (item.startsWith("http://", ignoreCase = true) ||
-                        item.startsWith("https://", ignoreCase = true)
-                    ) {
+                    if (item.startsWith("https://", ignoreCase = true)) {
                         item
                     } else {
                         imageImporter?.invoke(item)
@@ -332,5 +336,9 @@ class SyncApplier(
             SyncTable.PROFILES -> backend.clearProfileFields(entityId)
             SyncTable.TRAINER_PROFILES -> backend.clearTrainerProfileFields(entityId)
         }
+    }
+
+    companion object {
+        const val MAX_FUTURE_SKEW_MS = 24L * 60L * 60L * 1000L
     }
 }

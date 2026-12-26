@@ -106,6 +106,7 @@ fun AssistantScreen(
     val error by vm.error.collectAsStateWithLifecycle()
     val errorDetail by vm.errorDetail.collectAsStateWithLifecycle()
     val iterationLimitHit by vm.iterationLimitHit.collectAsStateWithLifecycle()
+    val pendingToolApproval by vm.pendingToolApproval.collectAsStateWithLifecycle()
     val activeConversation by vm.activeConversation.collectAsStateWithLifecycle()
     val isOnline by vm.isOnline.collectAsStateWithLifecycle()
 
@@ -398,6 +399,20 @@ fun AssistantScreen(
                 target?.let { vm.deleteConversation(it.id) }
             },
             onDismiss = { showDeleteConfirm = false },
+        )
+    }
+
+    val approval = pendingToolApproval
+    if (approval != null) {
+        ForgeConfirmDialog(
+            title = stringResource(R.string.assistant_destructive_confirm_title),
+            message = stringResource(R.string.assistant_destructive_confirm_msg, approval.toolName),
+            confirmLabel = stringResource(R.string.common_confirm),
+            dismissLabel = stringResource(R.string.common_cancel),
+            isDestructive = true,
+            dismissible = false,
+            onConfirm = { vm.resolveToolApproval(true) },
+            onDismiss = { vm.resolveToolApproval(false) },
         )
     }
 }

@@ -1,5 +1,6 @@
 package com.forge.workout.data.auth
 
+import com.forge.workout.data.security.BoundedIo
 import java.io.IOException
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
@@ -199,7 +200,7 @@ class OkHttpSupabaseAuthApi(
             throw AuthException(AuthErrorCode.NETWORK, e.message ?: "Network error", e)
         }
         response.use { res ->
-            val raw = res.body.string()
+            val raw = BoundedIo.readBodyStringBounded(res.body, BoundedIo.MAX_AUTH_RESPONSE_BYTES)
             if (!res.isSuccessful) {
                 throw mapError(res.code, raw, isRefresh = isRefresh)
             }

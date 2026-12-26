@@ -25,6 +25,7 @@ import com.forge.workout.data.backup.ForgeBackupManager
 import com.forge.workout.data.backup.MaintenanceScheduler
 import com.forge.workout.data.coaching.AppModeManager
 import com.forge.workout.data.coaching.AppModeStorage
+import com.forge.workout.data.coaching.AppView
 import com.forge.workout.data.coaching.CoachingApi
 import com.forge.workout.data.coaching.CoachingRealtimeClient
 import com.forge.workout.data.coaching.SharedPrefsAppModeStorage
@@ -303,6 +304,15 @@ class AppContainer(context: Context) {
             realtimeClient = realtimeClient,
             networkMonitor = networkMonitor,
             clearLocalDatabase = { backupManager.resetAllLocalData() },
+            clearAuxiliaryUserData = {
+                imageStorageManager.deleteAllImages()
+                localBackupSnapshotStore.clearAll()
+                aiAssistantController.clearAll()
+                aiConfigStorage.clearApiKey()
+                runCatching { java.io.File(appContext.cacheDir, "exports").deleteRecursively() }
+                appModeStorage.setAppView(AppView.CLIENT)
+                wearWorkoutSyncBridge.clearSnapshot()
+            },
         )
     }
 

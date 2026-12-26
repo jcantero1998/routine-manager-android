@@ -272,6 +272,9 @@ class SupabaseRealtimeClient(
         }
 
         val record = dataObj["record"] as? JsonObject ?: return
+        val rowUserId = (record["user_id"] as? JsonPrimitive)?.content
+        val ownerId = activeUserId
+        if (rowUserId != null && ownerId != null && rowUserId != ownerId) return
         val id = (record["id"] as? JsonPrimitive)?.content ?: return
         val rowData = record["data"] as? JsonObject ?: return
         val updatedAt = (record["updated_at"] as? JsonPrimitive)?.longOrNull

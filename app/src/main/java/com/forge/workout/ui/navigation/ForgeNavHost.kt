@@ -167,7 +167,7 @@ object ForgeRoutes {
     const val AUTH_SIGNUP = "auth_signup"
     const val AUTH_RESET = "auth_reset?recovery={recovery}"
     const val MY_TRAINERS = "my_trainers"
-    const val INVITE_ACCEPT = "invite_accept?token={token}"
+    const val INVITE_ACCEPT = "invite_accept?token={token}&autoSubmit={autoSubmit}"
     const val COACH_CLIENTS = "coach_clients"
     const val COACH_INVITATIONS = "coach_invitations"
     const val COACH_CLIENT_DETAIL = "coach_client/{clientId}"
@@ -178,8 +178,12 @@ object ForgeRoutes {
     const val HELP = "help"
 
     fun authReset(recovery: Boolean = false) = "auth_reset?recovery=$recovery"
-    fun inviteAccept(token: String? = null) =
-        if (!token.isNullOrBlank()) "invite_accept?token=${Uri.encode(token)}" else "invite_accept"
+    fun inviteAccept(token: String? = null, autoSubmit: Boolean = false): String =
+        if (!token.isNullOrBlank()) {
+            "invite_accept?token=${Uri.encode(token)}&autoSubmit=$autoSubmit"
+        } else {
+            "invite_accept?autoSubmit=false"
+        }
     fun coachClientDetail(clientId: String) = "coach_client/${Uri.encode(clientId)}"
     fun coachSessionDetail(clientId: String, sessionId: String) =
         "coach_client/${Uri.encode(clientId)}/session/${Uri.encode(sessionId)}"
@@ -379,7 +383,7 @@ fun ForgeAppShell(
     LaunchedEffect(pendingInviteToken) {
         val tok = pendingInviteToken
         if (!tok.isNullOrBlank()) {
-            navController.navigate(ForgeRoutes.inviteAccept(tok)) {
+            navController.navigate(ForgeRoutes.inviteAccept(tok, autoSubmit = false)) {
                 launchSingleTop = true
             }
             onConsumedInviteToken()
@@ -1104,7 +1108,7 @@ fun ForgeAppShell(
                     container = container,
                     onBack = { navController.popBackStack() },
                     onAcceptToken = { token ->
-                        navController.navigate(ForgeRoutes.inviteAccept(token))
+                        navController.navigate(ForgeRoutes.inviteAccept(token, autoSubmit = true))
                     },
                 )
             }
@@ -1117,12 +1121,18 @@ fun ForgeAppShell(
                         nullable = true
                         defaultValue = null
                     },
+                    navArgument("autoSubmit") {
+                        type = NavType.BoolType
+                        defaultValue = false
+                    },
                 ),
             ) { entry ->
                 val tok = entry.arguments?.getString("token")
+                val autoSubmit = entry.arguments?.getBoolean("autoSubmit") ?: false
                 AcceptInvitationScreen(
                     container = container,
                     initialToken = tok,
+                    autoSubmit = autoSubmit,
                     onBack = { navController.popBackStack() },
                     onRequireLogin = { navController.navigate(ForgeRoutes.AUTH_LOGIN) },
                     onOpenMyTrainers = {

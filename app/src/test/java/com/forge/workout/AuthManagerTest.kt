@@ -111,7 +111,11 @@ class AuthManagerTest {
         assertTrue(req.path!!.contains("/auth/v1/token?grant_type=pkce"))
         assertTrue(req.body.readUtf8().contains(storedVerifier))
 
-        // Recovery via URL fragment
+        // Recovery via URL fragment requires a matching initiated sendPasswordReset()
+        server.enqueue(jsonResponse(200, ""))
+        authManager.sendPasswordReset("g@forge.fit")
+        recordedRequests += server.takeRequest()
+
         server.enqueue(jsonResponse(200, """{"id":"u-google","email":"g@forge.fit"}"""))
         val recOutcome = authManager.handleCallbackUri(
             "com.forge.workout://auth/reset#access_token=jwt-rec&refresh_token=ref-rec&expires_in=3600&type=recovery",
@@ -120,6 +124,48 @@ class AuthManagerTest {
         recordedRequests += server.takeRequest()
 
         assertNeverSentPublishableKeyAsBearer()
+    }
+
+    @Test
+    fun unsolicitedImplicitAndExpiredPkceCallbacks_areRejectedWithoutPersistingSession() = runBlocking {
+        // 1. Implicit fragment without type=recovery must be rejected with zero network calls.
+        val reqsBefore = server.requestCount
+        val implicit = authManager.handleCallbackUri(
+            "com.forge.workout://auth#access_token=atk&refresh_token=ref&expires_in=3600",
+        )
+        assertTrue(implicit is AuthCallbackOutcome.Failed)
+        assertEquals(reqsBefore, server.requestCount)
+        assertEquals(null, storage.loadSession())
+
+        // 2. Recovery fragment without prior sendPasswordReset must fail.
+        val uninitiatedRec = authManager.handleCallbackUri(
+            "com.forge.workout://auth/reset#access_token=atk&refresh_token=ref&expires_in=3600&type=recovery",
+        )
+        assertTrue(uninitiatedRec is AuthCallbackOutcome.Failed)
+        assertEquals(reqsBefore, server.requestCount)
+        assertEquals(null, storage.loadSession())
+
+        // 3. Recovery fragment whose /auth/v1/user email doesn't match initiated email must fail.
+        server.enqueue(jsonResponse(200, ""))
+        authManager.sendPasswordReset("victim@forge.fit")
+        recordedRequests += server.takeRequest()
+
+        server.enqueue(jsonResponse(200, """{"id":"u-atk","email":"attacker@forge.fit"}"""))
+        val mismatchedRec = authManager.handleCallbackUri(
+            "com.forge.workout://auth/reset#access_token=atk&refresh_token=ref&expires_in=3600&type=recovery",
+        )
+        assertTrue(mismatchedRec is AuthCallbackOutcome.Failed)
+        recordedRequests += server.takeRequest()
+        assertEquals(null, storage.loadSession())
+
+        // 4. Expired PKCE verifier must fail without hitting token endpoint.
+        authManager.prepareGoogleSignInUrl()
+        fakeClockSec += AuthManager.PKCE_TTL_SEC + 1
+        val reqsBeforePkce = server.requestCount
+        val expiredPkce = authManager.handleCallbackUri("com.forge.workout://auth/callback?code=code-1")
+        assertTrue(expiredPkce is AuthCallbackOutcome.Failed)
+        assertEquals(reqsBeforePkce, server.requestCount)
+        assertEquals(null, storage.loadSession())
     }
 
     @Test
@@ -214,13 +260,23 @@ class AuthManagerTest {
     private class InMemoryTokenStorage : AuthTokenStorage {
         private var session: AuthSession? = null
         private var verifier: String? = null
+        private var pkceExpiresAt: Long? = null
+        private var pendingRecovery: Pair<String, Long>? = null
         override suspend fun loadSession(): AuthSession? = session
         override suspend fun saveSession(session: AuthSession) { this.session = session }
         override suspend fun loadPkceVerifier(): String? = verifier
         override suspend fun savePkceVerifier(verifier: String?) { this.verifier = verifier }
+        override suspend fun savePkceExpiresAt(expiresAtEpochSec: Long?) { this.pkceExpiresAt = expiresAtEpochSec }
+        override suspend fun loadPkceExpiresAt(): Long? = pkceExpiresAt
+        override suspend fun savePendingRecovery(email: String?, expiresAtEpochSec: Long?) {
+            this.pendingRecovery = if (email != null && expiresAtEpochSec != null) email to expiresAtEpochSec else null
+        }
+        override suspend fun loadPendingRecovery(): Pair<String, Long>? = pendingRecovery
         override suspend fun clearSession() {
             this.session = null
             this.verifier = null
+            this.pkceExpiresAt = null
+            this.pendingRecovery = null
         }
     }
 }

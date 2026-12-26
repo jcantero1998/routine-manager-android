@@ -114,6 +114,7 @@ class AuthManager(
     suspend fun prepareGoogleSignInUrl(): String {
         val verifier = PkceUtils.generateCodeVerifier()
         storage.savePkceVerifier(verifier)
+        storage.savePkceExpiresAt(clockSec() + PKCE_TTL_SEC)
         val challenge = PkceUtils.computeCodeChallenge(verifier)
         return api.buildGoogleOAuthUrl(codeChallenge = challenge, redirectTo = pkceRedirectUrl)
     }
@@ -129,6 +130,8 @@ class AuthManager(
         val queryErrorDesc = queryParams["error_description"] ?: fragmentParams["error_description"]
         if (!queryError.isNullOrBlank()) {
             storage.savePkceVerifier(null)
+            storage.savePkceExpiresAt(null)
+            storage.savePendingRecovery(null, null)
             return AuthCallbackOutcome.Failed(
                 AuthErrorCode.UNKNOWN,
                 queryErrorDesc ?: queryError,
@@ -139,12 +142,24 @@ class AuthManager(
         val flowType = queryParams["type"] ?: fragmentParams["type"]
         if (!authCode.isNullOrBlank()) {
             val verifier = storage.loadPkceVerifier()
+            val expiresAt = storage.loadPkceExpiresAt()
             storage.savePkceVerifier(null)
+            storage.savePkceExpiresAt(null)
             if (verifier.isNullOrBlank()) {
                 return AuthCallbackOutcome.Failed(AuthErrorCode.SESSION_EXPIRED, "Missing PKCE verifier")
             }
+            if (expiresAt != null && clockSec() > expiresAt) {
+                return AuthCallbackOutcome.Failed(AuthErrorCode.SESSION_EXPIRED, "PKCE session expired")
+            }
             return try {
                 val session = api.exchangePkceCode(authCode, verifier)
+                val existing = cachedSession
+                if (existing != null && existing.user.id != session.user.id) {
+                    return AuthCallbackOutcome.Failed(
+                        AuthErrorCode.SESSION_EXPIRED,
+                        "Active session belongs to another user",
+                    )
+                }
                 persistSession(session)
                 initialized = true
                 if (flowType == "recovery") {
@@ -160,9 +175,35 @@ class AuthManager(
         val accessToken = fragmentParams["access_token"]
         val refreshToken = fragmentParams["refresh_token"]
         if (!accessToken.isNullOrBlank() && !refreshToken.isNullOrBlank()) {
+            // Reject all unsolicited implicit-flow token injections; only permit password
+            // recovery callbacks matching a locally initiated, unexpired sendPasswordReset().
+            if (flowType != "recovery" || parsed.path != "/reset") {
+                return AuthCallbackOutcome.Failed(
+                    AuthErrorCode.SESSION_EXPIRED,
+                    "Unexpected implicit auth callback",
+                )
+            }
+            val pending = storage.loadPendingRecovery()
+            if (pending == null || clockSec() > pending.second) {
+                storage.savePendingRecovery(null, null)
+                return AuthCallbackOutcome.Failed(
+                    AuthErrorCode.SESSION_EXPIRED,
+                    "Unexpected implicit auth callback",
+                )
+            }
+            storage.savePendingRecovery(null, null)
             val expiresIn = fragmentParams["expires_in"]?.toLongOrNull() ?: 3600L
             return try {
                 val user = api.fetchUser(accessToken)
+                val existing = cachedSession
+                if (!user.email.equals(pending.first, ignoreCase = true) ||
+                    (existing != null && existing.user.id != user.id)
+                ) {
+                    return AuthCallbackOutcome.Failed(
+                        AuthErrorCode.SESSION_EXPIRED,
+                        "Recovery email mismatch",
+                    )
+                }
                 val session = AuthSession(
                     accessToken = accessToken,
                     refreshToken = refreshToken,
@@ -171,11 +212,7 @@ class AuthManager(
                 )
                 persistSession(session)
                 initialized = true
-                if (flowType == "recovery") {
-                    AuthCallbackOutcome.PasswordRecovery(user)
-                } else {
-                    AuthCallbackOutcome.SignedIn(user)
-                }
+                AuthCallbackOutcome.PasswordRecovery(user)
             } catch (e: AuthException) {
                 AuthCallbackOutcome.Failed(e.code, e.message)
             }
@@ -185,7 +222,9 @@ class AuthManager(
     }
 
     suspend fun sendPasswordReset(email: String) {
-        api.sendPasswordReset(email.trim(), resetRedirectUrl)
+        val clean = email.trim()
+        api.sendPasswordReset(clean, resetRedirectUrl)
+        storage.savePendingRecovery(clean.lowercase(), clockSec() + RECOVERY_TTL_SEC)
     }
 
     suspend fun updatePassword(newPassword: String) {
@@ -270,5 +309,7 @@ class AuthManager(
         const val CALLBACK_HOST = "auth"
         const val DEFAULT_REDIRECT_URL = "$CALLBACK_SCHEME://$CALLBACK_HOST/callback"
         private const val REFRESH_MARGIN_SEC = 60L
+        const val PKCE_TTL_SEC = 600L
+        const val RECOVERY_TTL_SEC = 1800L
     }
 }

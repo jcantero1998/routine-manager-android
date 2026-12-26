@@ -238,4 +238,84 @@ class AiAssistantControllerTest {
             scope.cancel()
         }
     }
+
+    @Test
+    fun `destructive tool calls require explicit native approval before executing`() = runTest {
+        var resetCalls = 0
+        var turnIdx = 0
+        val injectingClient = object : AiChatClient {
+            override suspend fun generateContent(
+                config: AiConfig,
+                history: List<ChatMessage>,
+                systemInstruction: String,
+                tools: List<ToolDefinition>,
+            ): GeminiTurn {
+                turnIdx += 1
+                return if (turnIdx == 1 || turnIdx == 3) {
+                    GeminiTurn(
+                        text = "",
+                        toolCalls = listOf(
+                            ToolCall("c-$turnIdx", "clear_all_data", """{"confirm":true}"""),
+                        ),
+                    )
+                } else {
+                    GeminiTurn(text = "Done.")
+                }
+            }
+        }
+        val exerciseRepo = FakeExerciseRepository()
+        val routineRepo = FakeRoutineRepository(exerciseRepo)
+        val workoutRepo = FakeWorkoutRepository()
+        val metricsRepo = FakeMetricsRepository()
+        val settingsRepo = FakeSettingsRepository()
+        val scope = CoroutineScope(SupervisorJob() + StandardTestDispatcher(testScheduler))
+        val deps = AiToolDeps(
+            exerciseRepo = exerciseRepo,
+            routineRepo = routineRepo,
+            workoutRepo = workoutRepo,
+            workoutEngine = WorkoutEngine(workoutRepo, routineRepo, exerciseRepo, settingsRepo),
+            restTimerController = RestTimerController(settingsRepo, FakeRestServiceBridge()),
+            metricsRepo = metricsRepo,
+            timersController = StandaloneTimersController(settingsRepo = settingsRepo, scope = scope),
+            settingsRepo = settingsRepo,
+            backupManager = NoopBackupGateway,
+            backupSnapshots = InMemoryLocalBackupSnapshotStore(),
+            getLanguage = { AppLanguage.EN },
+            isSpanishLanguage = { false },
+            resetAllLocalData = { resetCalls += 1 },
+        )
+        val controller = AiAssistantController(
+            chatClientProvider = { injectingClient },
+            configStorage = InMemoryAiConfigStorage(),
+            conversationStorage = InMemoryAiConversationStorage(),
+            toolsRegistry = AiToolsRegistry(deps),
+            deps = deps,
+            scope = scope,
+        )
+        try {
+            // 1. User rejects -> resetAllLocalData MUST NOT run
+            val job1 = scope.launch { controller.send("Inspect routine") }
+            advanceUntilIdle()
+            assertEquals("clear_all_data", controller.pendingToolApproval.value?.toolName)
+            assertEquals(0, resetCalls)
+            controller.resolveToolApproval(false)
+            job1.join()
+            advanceUntilIdle()
+            assertEquals(0, resetCalls)
+            assertNull(controller.pendingToolApproval.value)
+            assertTrue(controller.messages.value.any { it is ToolMessage && !it.result.ok })
+
+            // 2. User explicitly approves -> resetAllLocalData runs once
+            val job2 = scope.launch { controller.send("Actually clear everything") }
+            advanceUntilIdle()
+            assertEquals("clear_all_data", controller.pendingToolApproval.value?.toolName)
+            controller.resolveToolApproval(true)
+            job2.join()
+            advanceUntilIdle()
+            assertEquals(1, resetCalls)
+            assertNull(controller.pendingToolApproval.value)
+        } finally {
+            scope.cancel()
+        }
+    }
 }

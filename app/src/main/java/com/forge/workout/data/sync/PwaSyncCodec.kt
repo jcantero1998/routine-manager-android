@@ -154,7 +154,6 @@ object PwaSyncCodec {
             (obj[key] as? JsonArray)?.forEach { item ->
                 val raw = item.strSafe()?.trim().orEmpty()
                 if (raw.startsWith("data:image/", ignoreCase = true) ||
-                    raw.startsWith("http://", ignoreCase = true) ||
                     raw.startsWith("https://", ignoreCase = true)
                 ) {
                     candidates += raw
@@ -208,7 +207,7 @@ object PwaSyncCodec {
                 .orEmpty(),
             notes = obj.str("notes") ?: "",
             imagePaths = extractRemoteImages(obj).filter {
-                it.startsWith("http://", ignoreCase = true) || it.startsWith("https://", ignoreCase = true)
+                it.startsWith("https://", ignoreCase = true)
             },
             defaultSets = obj.int("targetSets"),
             defaultWeightKg = obj.dbl("targetWeightKg"),

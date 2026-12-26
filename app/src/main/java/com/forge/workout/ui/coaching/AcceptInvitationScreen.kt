@@ -52,13 +52,14 @@ import com.forge.workout.ui.theme.ForgeThemeTokens
 fun AcceptInvitationScreen(
     container: AppContainer,
     initialToken: String?,
+    autoSubmit: Boolean = false,
     onBack: () -> Unit,
     onRequireLogin: () -> Unit,
     onOpenMyTrainers: () -> Unit,
 ) {
     val vm: AcceptInvitationViewModel = viewModel(
-        key = "accept-invite-${initialToken.orEmpty()}",
-        factory = AcceptInvitationViewModel.factory(container, initialToken),
+        key = "accept-invite-${initialToken.orEmpty()}-$autoSubmit",
+        factory = AcceptInvitationViewModel.factory(container, initialToken, autoSubmit),
     )
     val state by vm.uiState.collectAsStateWithLifecycle()
     val tokenInput by vm.tokenInput.collectAsStateWithLifecycle()
@@ -272,6 +273,19 @@ fun AcceptInvitationScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = c.inkSecondary,
                         )
+                        if (!initialToken.isNullOrBlank()) {
+                            Spacer(Modifier.height(10.dp))
+                            Text(
+                                text = stringResource(R.string.invite_confirm_share_notice),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = c.onAccentTint,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(c.accentTint)
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                            )
+                        }
                         Spacer(Modifier.height(14.dp))
                         OutlinedTextField(
                             value = tokenInput,

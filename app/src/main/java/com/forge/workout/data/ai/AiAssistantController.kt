@@ -5,6 +5,7 @@ import com.forge.workout.data.ai.tools.AiToolsRegistry
 import java.time.LocalDate
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,6 +19,12 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+
+data class PendingToolApproval(
+    val callId: String,
+    val toolName: String,
+    val argsJson: String,
+)
 
 class AiAssistantController(
     private val chatClientProvider: () -> AiChatClient,
@@ -62,6 +69,11 @@ class AiAssistantController(
     private val _iterationLimitHit = MutableStateFlow(false)
     val iterationLimitHit: StateFlow<Boolean> = _iterationLimitHit.asStateFlow()
 
+    private val _pendingToolApproval = MutableStateFlow<PendingToolApproval?>(null)
+    val pendingToolApproval: StateFlow<PendingToolApproval?> = _pendingToolApproval.asStateFlow()
+
+    private var approvalDeferred: CompletableDeferred<Boolean>? = null
+
     private val _navigationEvents = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val navigationEvents: SharedFlow<String> = _navigationEvents.asSharedFlow()
 
@@ -88,7 +100,22 @@ class AiAssistantController(
         _iterationLimitHit.value = false
     }
 
+    fun resolveToolApproval(approved: Boolean) {
+        val deferred = approvalDeferred
+        approvalDeferred = null
+        _pendingToolApproval.value = null
+        deferred?.complete(approved)
+    }
+
+    private fun cancelPendingApproval() {
+        val deferred = approvalDeferred
+        approvalDeferred = null
+        _pendingToolApproval.value = null
+        deferred?.complete(false)
+    }
+
     fun startNewConversation() {
+        cancelPendingApproval()
         scope.launch {
             ensureLoaded()
             _state.value = _state.value.copy(activeId = null)
@@ -98,6 +125,7 @@ class AiAssistantController(
     }
 
     fun selectConversation(id: String) {
+        cancelPendingApproval()
         scope.launch {
             ensureLoaded()
             if (_state.value.conversations.any { it.id == id }) {
@@ -109,6 +137,7 @@ class AiAssistantController(
     }
 
     fun deleteConversation(id: String) {
+        cancelPendingApproval()
         scope.launch {
             ensureLoaded()
             val cur = _state.value
@@ -136,6 +165,7 @@ class AiAssistantController(
     }
 
     suspend fun clearAll() {
+        cancelPendingApproval()
         ensureLoaded()
         _state.value = ConversationsState()
         dismissError()
@@ -196,7 +226,30 @@ class AiAssistantController(
                 _status.value = AssistantStatus.TOOL_RUNNING
                 val toolMsgs = mutableListOf<ToolMessage>()
                 for (call in turn.toolCalls) {
-                    val result = toolsRegistry.execute(call.name, call.argsJson)
+                    val result = if (call.name in AiToolsRegistry.DESTRUCTIVE_TOOL_NAMES) {
+                        val deferred = CompletableDeferred<Boolean>()
+                        approvalDeferred = deferred
+                        _pendingToolApproval.value = PendingToolApproval(
+                            callId = call.id,
+                            toolName = call.name,
+                            argsJson = call.argsJson,
+                        )
+                        val approved = try {
+                            deferred.await()
+                        } finally {
+                            if (approvalDeferred === deferred) {
+                                approvalDeferred = null
+                                _pendingToolApproval.value = null
+                            }
+                        }
+                        if (!approved) {
+                            ToolResult(ok = false, error = "Destructive action was cancelled by the user.")
+                        } else {
+                            toolsRegistry.execute(call.name, call.argsJson)
+                        }
+                    } else {
+                        toolsRegistry.execute(call.name, call.argsJson)
+                    }
                     toolMsgs += ToolMessage(
                         id = UUID.randomUUID().toString(),
                         callId = call.id,
@@ -226,6 +279,8 @@ class AiAssistantController(
             _error.value = AiErrorCode.UNKNOWN
             _errorDetail.value = t.message
             persistCurrentState()
+        } finally {
+            cancelPendingApproval()
         }
     }
 

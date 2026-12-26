@@ -198,11 +198,23 @@ object ForgeExporters {
         return lines.joinToString("\r\n") + "\r\n"
     }
 
+    private val PURE_NUMBER_REGEX = Regex("^-?\\d+(?:\\.\\d+)?$")
+
     private fun escapeCsv(raw: String): String {
-        return if (raw.contains(',') || raw.contains('"') || raw.contains('\n') || raw.contains('\r')) {
-            "\"${raw.replace("\"", "\"\"")}\""
+        val safe = if (raw.isNotEmpty() && !PURE_NUMBER_REGEX.matches(raw)) {
+            val first = raw[0]
+            if (first == '=' || first == '+' || first == '-' || first == '@' || first == '\t' || first == '\r') {
+                "'$raw"
+            } else {
+                raw
+            }
         } else {
             raw
+        }
+        return if (safe.contains(',') || safe.contains('"') || safe.contains('\n') || safe.contains('\r')) {
+            "\"${safe.replace("\"", "\"\"")}\""
+        } else {
+            safe
         }
     }
 

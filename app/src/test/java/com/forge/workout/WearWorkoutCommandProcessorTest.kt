@@ -25,6 +25,7 @@ class WearWorkoutCommandProcessorTest {
 
     private fun buildFixture(
         scope: kotlinx.coroutines.CoroutineScope,
+        nowMs: () -> Long = { 100_000L },
     ): Fixture {
         val exRepo = FakeExerciseRepository()
         val rtRepo = FakeRoutineRepository(exRepo)
@@ -49,6 +50,7 @@ class WearWorkoutCommandProcessorTest {
             cancelAlertNotification = { alertCancelledCount++ },
             localizedRestLabel = { _, _, pos -> "Set ${pos + 1}" },
             localizedManualRestLabels = { "Rest" to "Manual" },
+            nowMs = nowMs,
         )
         return Fixture(
             exRepo = exRepo,
@@ -150,5 +152,63 @@ class WearWorkoutCommandProcessorTest {
         assertEquals(1, f.focusStore.focusedEntryIndex.value)
         f.processor.process(WearCommand(type = WearCommand.Type.REQUEST_SYNC))
         assertEquals(1, f.getSyncRequested())
+    }
+
+    @Test
+    fun `stale timestamps, mismatched sessionId, and duplicate commandId are rejected`() = runTest {
+        val now = 200_000L
+        val f = buildFixture(backgroundScope, nowMs = { now })
+        val session = WorkoutSessionWithDetails(
+            session = WorkoutSession("s1", routineNameSnapshot = "Push", status = SessionStatus.IN_PROGRESS, startedAt = 1_000L),
+            entries = listOf(
+                SessionEntryWithSets(
+                    entry = SessionEntry("e1", "s1", "ex1", 0, "Bench", ExerciseKind.WEIGHT_REPS, defaultRestSecondsSnapshot = 60),
+                    sets = listOf(LoggedSet("set1", "e1", 0, weightKg = 60.0, reps = 8)),
+                ),
+            ),
+        )
+        f.wkRepo.saveFullSession(session)
+
+        // Stale command (> 60s old).
+        f.processor.process(
+            WearCommand(
+                type = WearCommand.Type.ADJUST_REPS,
+                setId = "set1",
+                deltaInt = 1,
+                sentAtEpochMs = now - WearWorkoutCommandProcessor.MAX_COMMAND_AGE_MS - 1L,
+                sessionId = "s1",
+                commandId = "cmd-stale",
+            ),
+        )
+        assertEquals(8, f.wkRepo.getSetById("set1")!!.reps)
+        assertEquals(0, f.getMutated())
+
+        // Mismatched sessionId triggers sync and drops mutation.
+        f.processor.process(
+            WearCommand(
+                type = WearCommand.Type.ADJUST_REPS,
+                setId = "set1",
+                deltaInt = 1,
+                sentAtEpochMs = now,
+                sessionId = "other-session",
+                commandId = "cmd-wrong-session",
+            ),
+        )
+        assertEquals(8, f.wkRepo.getSetById("set1")!!.reps)
+        assertEquals(1, f.getSyncRequested())
+
+        // Valid command executes once; duplicate commandId is dropped.
+        val valid = WearCommand(
+            type = WearCommand.Type.ADJUST_REPS,
+            setId = "set1",
+            deltaInt = 2,
+            sentAtEpochMs = now,
+            sessionId = "s1",
+            commandId = "cmd-unique",
+        )
+        f.processor.process(valid)
+        f.processor.process(valid)
+        assertEquals(10, f.wkRepo.getSetById("set1")!!.reps)
+        assertEquals(1, f.getMutated())
     }
 }

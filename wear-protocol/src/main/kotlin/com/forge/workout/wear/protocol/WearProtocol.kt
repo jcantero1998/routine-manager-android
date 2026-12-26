@@ -128,6 +128,8 @@ data class WearCommand(
     val deltaInt: Int = 0,
     val deltaDouble: Double = 0.0,
     val sentAtEpochMs: Long = 0L,
+    val sessionId: String? = null,
+    val commandId: String? = null,
 ) {
     @Serializable
     enum class Type {
@@ -147,6 +149,8 @@ data class WearCommand(
 }
 
 object WearProtocolCodec {
+    const val MAX_PAYLOAD_BYTES = 64 * 1024
+
     private val json = Json {
         ignoreUnknownKeys = true
         encodeDefaults = true
@@ -155,14 +159,20 @@ object WearProtocolCodec {
     fun encodeSnapshot(snapshot: WearWorkoutSnapshot): ByteArray =
         json.encodeToString(WearWorkoutSnapshot.serializer(), snapshot).encodeToByteArray()
 
-    fun decodeSnapshot(bytes: ByteArray): WearWorkoutSnapshot? = runCatching {
-        json.decodeFromString(WearWorkoutSnapshot.serializer(), bytes.decodeToString())
-    }.getOrNull()
+    fun decodeSnapshot(bytes: ByteArray): WearWorkoutSnapshot? {
+        if (bytes.size > MAX_PAYLOAD_BYTES) return null
+        return runCatching {
+            json.decodeFromString(WearWorkoutSnapshot.serializer(), bytes.decodeToString())
+        }.getOrNull()
+    }
 
     fun encodeCommand(command: WearCommand): ByteArray =
         json.encodeToString(WearCommand.serializer(), command).encodeToByteArray()
 
-    fun decodeCommand(bytes: ByteArray): WearCommand? = runCatching {
-        json.decodeFromString(WearCommand.serializer(), bytes.decodeToString())
-    }.getOrNull()
+    fun decodeCommand(bytes: ByteArray): WearCommand? {
+        if (bytes.size > MAX_PAYLOAD_BYTES) return null
+        return runCatching {
+            json.decodeFromString(WearCommand.serializer(), bytes.decodeToString())
+        }.getOrNull()
+    }
 }

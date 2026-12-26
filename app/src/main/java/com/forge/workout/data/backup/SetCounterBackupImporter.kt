@@ -238,9 +238,7 @@ object SetCounterBackupImporter {
             listOf("forgeImages", "imageUrls", "images").forEach { field ->
                 (obj[field] as? JsonArray)?.forEachIndexed { idx, imgEl ->
                     val rawImg = extractImageString(imgEl) ?: return@forEachIndexed
-                    if (rawImg.startsWith("http://", ignoreCase = true) ||
-                        rawImg.startsWith("https://", ignoreCase = true)
-                    ) {
+                    if (rawImg.startsWith("https://", ignoreCase = true)) {
                         imagePaths += rawImg
                     } else {
                         val key = "pwa_inline_${id}_$idx"

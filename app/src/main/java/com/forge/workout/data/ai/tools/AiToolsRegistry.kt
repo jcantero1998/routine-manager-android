@@ -34,4 +34,18 @@ class AiToolsRegistry(
             ToolResult(ok = false, error = t.message ?: "Unknown error")
         }
     }
+
+    companion object {
+        val DESTRUCTIVE_TOOL_NAMES = setOf(
+            "delete_routine",
+            "delete_exercise",
+            "delete_session",
+            "discard_workout",
+            "reset_settings",
+            "delete_bodyweight_entry",
+            "restore_backup",
+            "delete_backup",
+            "clear_all_data",
+        )
+    }
 }

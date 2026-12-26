@@ -13,6 +13,10 @@ interface AuthTokenStorage {
     suspend fun clearSession()
     suspend fun savePkceVerifier(verifier: String?)
     suspend fun loadPkceVerifier(): String?
+    suspend fun savePkceExpiresAt(expiresAtEpochSec: Long?) {}
+    suspend fun loadPkceExpiresAt(): Long? = null
+    suspend fun savePendingRecovery(email: String?, expiresAtEpochSec: Long?) {}
+    suspend fun loadPendingRecovery(): Pair<String, Long>? = null
 }
 
 interface SyncMetadataStorage {
@@ -52,6 +56,8 @@ class EncryptedAuthTokenStorage(
         prefs.edit()
             .remove(KEY_SESSION_ENC)
             .remove(KEY_PKCE_VERIFIER_ENC)
+            .remove(KEY_PKCE_EXPIRES_ENC)
+            .remove(KEY_RECOVERY_ENC)
             .remove(KEY_PKCE_VERIFIER)
             .apply()
     }
@@ -68,15 +74,56 @@ class EncryptedAuthTokenStorage(
     }
 
     override suspend fun loadPkceVerifier(): String? = withContext(Dispatchers.IO) {
-        val encoded = prefs.getString(KEY_PKCE_VERIFIER_ENC, null)
-        if (encoded != null) {
-            return@withContext runCatching { cipher.decrypt(encoded) }.getOrElse {
-                prefs.edit().remove(KEY_PKCE_VERIFIER_ENC).apply()
-                null
-            }
+        if (prefs.contains(KEY_PKCE_VERIFIER)) {
+            prefs.edit().remove(KEY_PKCE_VERIFIER).apply()
         }
-        // One-time read fallback for any pre-encryption in-flight PKCE verifier.
-        prefs.getString(KEY_PKCE_VERIFIER, null)
+        val encoded = prefs.getString(KEY_PKCE_VERIFIER_ENC, null) ?: return@withContext null
+        runCatching { cipher.decrypt(encoded) }.getOrElse {
+            prefs.edit().remove(KEY_PKCE_VERIFIER_ENC).apply()
+            null
+        }
+    }
+
+    override suspend fun savePkceExpiresAt(expiresAtEpochSec: Long?) = withContext(Dispatchers.IO) {
+        if (expiresAtEpochSec == null) {
+            prefs.edit().remove(KEY_PKCE_EXPIRES_ENC).apply()
+        } else {
+            val encrypted = cipher.encryptWithRecovery(expiresAtEpochSec.toString()) ?: return@withContext
+            prefs.edit().putString(KEY_PKCE_EXPIRES_ENC, encrypted).apply()
+        }
+    }
+
+    override suspend fun loadPkceExpiresAt(): Long? = withContext(Dispatchers.IO) {
+        val encoded = prefs.getString(KEY_PKCE_EXPIRES_ENC, null) ?: return@withContext null
+        runCatching { cipher.decrypt(encoded).toLongOrNull() }.getOrElse {
+            prefs.edit().remove(KEY_PKCE_EXPIRES_ENC).apply()
+            null
+        }
+    }
+
+    override suspend fun savePendingRecovery(email: String?, expiresAtEpochSec: Long?) = withContext(Dispatchers.IO) {
+        if (email.isNullOrBlank() || expiresAtEpochSec == null) {
+            prefs.edit().remove(KEY_RECOVERY_ENC).apply()
+        } else {
+            val raw = "${email.trim().lowercase()}|$expiresAtEpochSec"
+            val encrypted = cipher.encryptWithRecovery(raw) ?: return@withContext
+            prefs.edit().putString(KEY_RECOVERY_ENC, encrypted).apply()
+        }
+    }
+
+    override suspend fun loadPendingRecovery(): Pair<String, Long>? = withContext(Dispatchers.IO) {
+        val encoded = prefs.getString(KEY_RECOVERY_ENC, null) ?: return@withContext null
+        runCatching {
+            val raw = cipher.decrypt(encoded)
+            val sep = raw.lastIndexOf('|')
+            if (sep <= 0) return@runCatching null
+            val email = raw.substring(0, sep)
+            val exp = raw.substring(sep + 1).toLongOrNull() ?: return@runCatching null
+            email to exp
+        }.getOrElse {
+            prefs.edit().remove(KEY_RECOVERY_ENC).apply()
+            null
+        }
     }
 
     companion object {
@@ -85,6 +132,8 @@ class EncryptedAuthTokenStorage(
         private const val KEY_SESSION_ENC = "session_enc"
         private const val KEY_PKCE_VERIFIER = "pkce_verifier"
         private const val KEY_PKCE_VERIFIER_ENC = "pkce_verifier_enc"
+        private const val KEY_PKCE_EXPIRES_ENC = "pkce_expires_enc"
+        private const val KEY_RECOVERY_ENC = "pending_recovery_enc"
         private const val KEY_ALIAS = "forge_auth_session_aes"
     }
 }

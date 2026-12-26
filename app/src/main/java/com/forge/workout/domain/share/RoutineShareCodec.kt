@@ -124,6 +124,7 @@ data class RoutineShareImportPlan(
 object RoutineShareCodec {
 
     private const val SHARE_BASE_URL = "https://setcounter.app/"
+    private const val MAX_SHARE_INPUT_CHARS = 512_000
     private val SHARE_FRAGMENT_REGEX = Regex("""(?:#|&)share=([A-Za-z0-9_-]+)""")
     private val BARE_TOKEN_REGEX = Regex("""^[A-Za-z0-9_-]{12,}$""")
 
@@ -245,9 +246,10 @@ object RoutineShareCodec {
         nowEpochMs: Long = System.currentTimeMillis(),
     ): RoutineShareImportPlan? {
         val trimmed = rawInput.trim()
+        if (trimmed.length > MAX_SHARE_INPUT_CHARS) return null
         val token = SHARE_FRAGMENT_REGEX.find(trimmed)?.groupValues?.getOrNull(1)
             ?: if (BARE_TOKEN_REGEX.matches(trimmed)) trimmed else null
-        if (token == null) return null
+        if (token == null || token.length > MAX_SHARE_INPUT_CHARS) return null
 
         val decodedJson = runCatching {
             val padded = when (token.length % 4) {

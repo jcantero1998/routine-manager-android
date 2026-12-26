@@ -46,6 +46,9 @@ concurrency:
   group: ${{ github.workflow }}
   cancel-in-progress: false
 
+permissions:
+  contents: read
+
 jobs:
   release:
     name: Build Release AAB & APK
@@ -72,24 +75,36 @@ jobs:
 
       - name: Compute version metadata
         id: version
+        env:
+          INPUT_VN: ${{ github.event.inputs.version_name }}
+          INPUT_VC: ${{ github.event.inputs.version_code }}
+          RUN_NUMBER: ${{ github.run_number }}
         run: |
           set -euo pipefail
           TAG_VERSION="${GITHUB_REF_NAME#v}"
-          INPUT_VN="${{ github.event.inputs.version_name }}"
-          INPUT_VC="${{ github.event.inputs.version_code }}"
 
           if [ -n "${INPUT_VN}" ]; then
             VERSION_NAME="${INPUT_VN}"
           elif [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
             VERSION_NAME="${TAG_VERSION}"
           else
-            VERSION_NAME="2.0.${{ github.run_number }}"
+            VERSION_NAME="2.0.${RUN_NUMBER}"
+          fi
+
+          if [[ ! "${VERSION_NAME}" =~ ^[0-9A-Za-z._-]+$ ]]; then
+            echo "::error::Invalid version_name format: '${VERSION_NAME}'"
+            exit 1
           fi
 
           if [ -n "${INPUT_VC}" ]; then
             VERSION_CODE="${INPUT_VC}"
           else
-            VERSION_CODE=$(( 2000 + ${{ github.run_number }} ))
+            VERSION_CODE=$(( 2000 + RUN_NUMBER ))
+          fi
+
+          if [[ ! "${VERSION_CODE}" =~ ^[0-9]+$ ]]; then
+            echo "::error::Invalid version_code (must be numeric): '${VERSION_CODE}'"
+            exit 1
           fi
           WEAR_VERSION_CODE=$(( 100000 + VERSION_CODE ))
 
@@ -128,11 +143,15 @@ jobs:
         run: ./gradlew testAll --stacktrace --console=plain
 
       - name: Build release AAB and APK
+        env:
+          VERSION_NAME: ${{ steps.version.outputs.version_name }}
+          VERSION_CODE: ${{ steps.version.outputs.version_code }}
+          WEAR_VERSION_CODE: ${{ steps.version.outputs.wear_version_code }}
         run: |
           ./gradlew :app:bundleRelease :app:assembleRelease :wear:bundleRelease :wear:assembleRelease \
-            -PversionName="${{ steps.version.outputs.version_name }}" \
-            -PversionCode="${{ steps.version.outputs.version_code }}" \
-            -PwearVersionCode="${{ steps.version.outputs.wear_version_code }}" \
+            -PversionName="${VERSION_NAME}" \
+            -PversionCode="${VERSION_CODE}" \
+            -PwearVersionCode="${WEAR_VERSION_CODE}" \
             --stacktrace --console=plain
 
       - name: Upload release artifacts
@@ -155,6 +174,8 @@ jobs:
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          INPUT_TRACK: ${{ github.event.inputs.track }}
+          INPUT_DRY_RUN: ${{ github.event.inputs.dry_run }}
         run: |
           set -euo pipefail
           if [ -z "${ANDROID_KEYSTORE_BASE64}" ]; then
@@ -165,12 +186,16 @@ jobs:
             echo "::error::Falta el secret PLAY_SERVICE_ACCOUNT_JSON."
             exit 1
           fi
+          DRY_FLAG=""
+          if [ "${INPUT_DRY_RUN:-false}" = "true" ]; then
+            DRY_FLAG="--dry-run"
+          fi
           node scripts/play-publish.mjs \
             --package com.routinemanager.app \
             --aab app/build/outputs/bundle/release/app-release.aab \
-            --track "${{ github.event.inputs.track || 'internal' }}" \
+            --track "${INPUT_TRACK:-internal}" \
             --status completed \
-            ${{ github.event.inputs.dry_run == 'true' && '--dry-run' || '' }}
+            ${DRY_FLAG}
 
       - name: Publish Wear OS AAB to Google Play
         continue-on-error: true
@@ -178,6 +203,8 @@ jobs:
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          INPUT_TRACK: ${{ github.event.inputs.track }}
+          INPUT_DRY_RUN: ${{ github.event.inputs.dry_run }}
         run: |
           set -euo pipefail
           if [ -z "${ANDROID_KEYSTORE_BASE64}" ]; then
@@ -188,13 +215,22 @@ jobs:
             echo "::error::Falta el secret PLAY_SERVICE_ACCOUNT_JSON."
             exit 1
           fi
-          TRACK="${{ github.event.inputs.track || 'internal' }}"
+          TRACK="${INPUT_TRACK:-internal}"
+          DRY_FLAG=""
+          if [ "${INPUT_DRY_RUN:-false}" = "true" ]; then
+            DRY_FLAG="--dry-run"
+          fi
           if ! node scripts/play-publish.mjs \
             --package com.routinemanager.app \
             --aab wear/build/outputs/bundle/release/wear-release.aab \
             --track "wear:${TRACK}" \
             --status completed \
-            ${{ github.event.inputs.dry_run == 'true' && '--dry-run' || '' }}; then
+            ${DRY_FLAG}; then
             echo "::warning::No se pudo publicar el AAB de Wear OS en la pista 'wear:${TRACK}'. Si es la primera vez, activa el factor de forma Wear OS en Google Play Console (Pruebas y lanzamiento -> Configuracion avanzada -> Factores de forma) y sube el artefacto wear-release.aab adjunto en este run."
             exit 1
           fi
+
+      - name: Cleanup release keystore
+        if: always()
+        run: |
+          rm -f "${RUNNER_TEMP}/release.keystore"

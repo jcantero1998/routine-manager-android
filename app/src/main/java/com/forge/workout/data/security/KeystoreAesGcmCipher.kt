@@ -18,6 +18,7 @@ class KeystoreAesGcmCipher(
     private val keyAlias: String,
     private val tag: String,
 ) {
+    @Synchronized
     private fun getOrCreateKey(): SecretKey {
         val ks = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
         val existing = ks.getKey(keyAlias, null) as? SecretKey
@@ -28,6 +29,7 @@ class KeystoreAesGcmCipher(
         )
             .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
             .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+            .setRandomizedEncryptionRequired(true)
             .setKeySize(256)
             .build()
         return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE).apply {
@@ -35,6 +37,7 @@ class KeystoreAesGcmCipher(
         }.generateKey()
     }
 
+    @Synchronized
     fun encryptWithRecovery(plaintext: String): String? = try {
         encrypt(plaintext)
     } catch (err: Exception) {

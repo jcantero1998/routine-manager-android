@@ -150,4 +150,49 @@ class ActiveWorkoutActionControllerTest {
         assertTrue(f.controller.adjustSetReps("set1", -2))
         assertEquals(8, f.wkRepo.getSetById("set1")!!.reps)
     }
+
+    @Test
+    fun `adjustments reject non-active session sets, non-finite weights, and clamp extreme deltas`() = runTest {
+        val f = buildFixture()
+        val bench = Exercise("ex1", "Bench", kind = ExerciseKind.WEIGHT_REPS)
+        f.exRepo.upsert(bench)
+
+        val completedSession = WorkoutSessionWithDetails(
+            session = WorkoutSession("s-old", routineNameSnapshot = "Old", status = SessionStatus.COMPLETED, startedAt = 100L),
+            entries = listOf(
+                SessionEntryWithSets(
+                    entry = SessionEntry("e-old", "s-old", bench.id, 0, bench.name, ExerciseKind.WEIGHT_REPS),
+                    sets = listOf(LoggedSet("set-old", "e-old", 0, weightKg = 50.0, reps = 10)),
+                ),
+            ),
+        )
+        val activeSession = WorkoutSessionWithDetails(
+            session = WorkoutSession("s-active", routineNameSnapshot = "Now", status = SessionStatus.IN_PROGRESS, startedAt = 1_000L),
+            entries = listOf(
+                SessionEntryWithSets(
+                    entry = SessionEntry("e1", "s-active", bench.id, 0, bench.name, ExerciseKind.WEIGHT_REPS),
+                    sets = listOf(LoggedSet("set-active", "e1", 0, weightKg = 40.0, reps = 10)),
+                ),
+            ),
+        )
+        f.wkRepo.saveFullSession(completedSession)
+        f.wkRepo.saveFullSession(activeSession)
+
+        assertFalse(f.controller.adjustSetReps("set-old", 5))
+        assertEquals(10, f.wkRepo.getSetById("set-old")!!.reps)
+
+        assertFalse(f.controller.adjustSetWeight("set-active", Double.NaN))
+        assertFalse(f.controller.adjustSetWeight("set-active", Double.POSITIVE_INFINITY))
+        assertEquals(40.0, f.wkRepo.getSetById("set-active")!!.weightKg!!, 0.01)
+
+        assertTrue(f.controller.adjustSetWeight("set-active", 99_999.0))
+        assertEquals(540.0, f.wkRepo.getSetById("set-active")!!.weightKg!!, 0.01)
+
+        assertTrue(f.controller.adjustSetReps("set-active", 5_000))
+        assertEquals(110, f.wkRepo.getSetById("set-active")!!.reps)
+
+        assertTrue(f.controller.startManualRest())
+        assertTrue(f.controller.adjustRest(99_999))
+        assertEquals(660, f.setRepo.getRestTimerState().totalDurationSeconds)
+    }
 }

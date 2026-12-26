@@ -34,3 +34,9 @@
 -dontwarn org.openjsse.**
 -dontwarn kotlinx.serialization.**
 -dontwarn javax.annotation.**
+
+# Strip verbose and debug logs in release builds
+-assumenosideeffects class android.util.Log {
+    public static int v(...);
+    public static int d(...);
+}

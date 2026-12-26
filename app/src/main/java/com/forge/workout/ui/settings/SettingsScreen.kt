@@ -1,10 +1,14 @@
 package com.forge.workout.ui.settings
 
 import android.Manifest
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Settings
+import android.view.WindowManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalContext
@@ -70,6 +74,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -249,6 +254,29 @@ fun SettingsScreen(
     var showClearAiHistoryConfirm by rememberSaveable { mutableStateOf(false) }
     var aiKeyInput by rememberSaveable(aiApiKey) { mutableStateOf(aiApiKey) }
     var showApiKey by rememberSaveable { mutableStateOf(false) }
+    DisposableEffect(showApiKey) {
+        if (!showApiKey) return@DisposableEffect onDispose {}
+        var currentContext: Context? = context
+        var activity: Activity? = null
+        while (currentContext is ContextWrapper) {
+            if (currentContext is Activity) {
+                activity = currentContext
+                break
+            }
+            currentContext = currentContext.baseContext
+        }
+        val window = activity?.window
+        val hadSecure = window != null &&
+            (window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE) != 0
+        if (window != null && !hadSecure) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
+        onDispose {
+            if (window != null && !hadSecure) {
+                window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            }
+        }
+    }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var presetsText by remember(settings.timerPresetsSeconds) {
         mutableStateOf(settings.timerPresetsSeconds.joinToString(", "))

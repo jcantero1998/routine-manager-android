@@ -258,7 +258,7 @@ class AccountViewModel(
     }
 
     fun updatePassword(newPassword: String, confirm: String, onSuccess: () -> Unit) {
-        if (newPassword.length < 6) {
+        if (newPassword.length < 8) {
             _statusMessage.value = UiText.Res(R.string.account_pw_min_length)
             return
         }
@@ -298,6 +298,7 @@ class AccountViewModel(
             _isBusy.value = true
             try {
                 container.authManager.deleteAccount()
+                runCatching { container.localSyncWiper.wipeAll() }
                 _statusMessage.value = UiText.Res(R.string.account_deleted_msg)
             } catch (e: AuthException) {
                 _statusMessage.value = e.code.toUiText()

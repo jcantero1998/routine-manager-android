@@ -156,7 +156,8 @@ class GeminiClientTest {
         assertEquals("Done checking both.", turn.text)
 
         val req = server.takeRequest()
-        assertEquals("/models/gemini-2.5-pro:generateContent?key=AIzaSecretKey", req.path)
+        assertEquals("/models/gemini-2.5-pro:generateContent", req.path)
+        assertEquals("AIzaSecretKey", req.getHeader("x-goog-api-key"))
         val body = json.parseToJsonElement(req.body.readUtf8()).jsonObject
         val contents = body["contents"]!!.jsonArray
         // user + model + batched user (2 functionResponses) = 3 entries

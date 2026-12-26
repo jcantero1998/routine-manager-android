@@ -1,5 +1,6 @@
 package com.forge.workout.data.ai
 
+import com.forge.workout.data.security.BoundedIo
 import java.io.IOException
 import java.io.InterruptedIOException
 import java.net.SocketTimeoutException
@@ -63,8 +64,7 @@ class OkHttpGeminiClient(
             "$hostedBaseUrl/.netlify/functions/chat"
         } else {
             val encodedModel = URLEncoder.encode(resolvedModel, "UTF-8")
-            val encodedKey = URLEncoder.encode(apiKey, "UTF-8")
-            "$directBaseUrl/models/$encodedModel:generateContent?key=$encodedKey"
+            "$directBaseUrl/models/$encodedModel:generateContent"
         }
 
         var lastError: AiClientException? = null
@@ -73,7 +73,7 @@ class OkHttpGeminiClient(
                 return if (isHosted) {
                     runHostedOnce(url, requestBody.toString())
                 } else {
-                    runDirectOnce(url, requestBody.toString())
+                    runDirectOnce(url, requestBody.toString(), apiKey)
                 }
             } catch (e: AiClientException) {
                 lastError = e
@@ -91,28 +91,31 @@ class OkHttpGeminiClient(
         throw lastError ?: AiClientException(AiErrorCode.UNKNOWN, "Retry loop exhausted")
     }
 
-    private suspend fun runDirectOnce(url: String, payload: String): GeminiTurn {
-        val raw = postJson(url, payload)
+    private suspend fun runDirectOnce(url: String, payload: String, apiKey: String): GeminiTurn {
+        val raw = postJson(url, payload, apiKeyHeader = apiKey)
         return parseDirectResponse(raw)
     }
 
     private suspend fun runHostedOnce(url: String, payload: String): GeminiTurn {
-        val raw = postJson(url, payload)
+        val raw = postJson(url, payload, apiKeyHeader = null)
         return parseHostedResponse(raw)
     }
 
-    private suspend fun postJson(url: String, payload: String): String {
-        val request = Request.Builder()
+    private suspend fun postJson(url: String, payload: String, apiKeyHeader: String?): String {
+        val builder = Request.Builder()
             .url(url)
             .post(payload.toRequestBody(jsonMediaType))
             .header("Content-Type", "application/json; charset=utf-8")
             .header("Accept", "application/json")
-            .build()
+        if (!apiKeyHeader.isNullOrBlank()) {
+            builder.header("x-goog-api-key", apiKeyHeader)
+        }
+        val request = builder.build()
 
         return try {
             withContext(Dispatchers.IO) {
                 httpClient.newCall(request).execute().use { resp ->
-                    val rawBody = resp.body.string()
+                    val rawBody = BoundedIo.readBodyStringBounded(resp.body, BoundedIo.MAX_AI_RESPONSE_BYTES)
                     if (!resp.isSuccessful) {
                         throw classifyHttpError(resp.code, rawBody)
                     }

@@ -157,12 +157,48 @@ private fun toolLogSet(deps: AiToolDeps): ToolDefinition = ToolDefinition(
             ?: return@ToolDefinition errResult("Could not add set.")
 
         val updated = newSet.copy(
-            weightKg = if (args.hasKey("weight_kg")) args.dbl("weight_kg") else newSet.weightKg,
-            reps = if (args.hasKey("reps")) args.int("reps") else newSet.reps,
-            timeSeconds = if (args.hasKey("time_seconds")) args.int("time_seconds") else newSet.timeSeconds,
-            distanceMeters = if (args.hasKey("distance_meters")) args.dbl("distance_meters") else newSet.distanceMeters,
-            rpe = if (args.hasKey("rpe")) args.dbl("rpe") else newSet.rpe,
-            rir = if (args.hasKey("rir")) args.int("rir") else newSet.rir,
+            weightKg = if (args.hasKey("weight_kg")) {
+                val w = args.dbl("weight_kg")
+                if (w != null && (!w.isFinite() || w < -500.0 || w > 5_000.0)) {
+                    return@ToolDefinition errResult("weight_kg must be a finite number between -500 and 5000.")
+                }
+                w
+            } else newSet.weightKg,
+            reps = if (args.hasKey("reps")) {
+                val r = args.int("reps")
+                if (r != null && r !in 0..10_000) {
+                    return@ToolDefinition errResult("reps must be between 0 and 10000.")
+                }
+                r
+            } else newSet.reps,
+            timeSeconds = if (args.hasKey("time_seconds")) {
+                val t = args.int("time_seconds")
+                if (t != null && t !in 0..86_400) {
+                    return@ToolDefinition errResult("time_seconds must be between 0 and 86400.")
+                }
+                t
+            } else newSet.timeSeconds,
+            distanceMeters = if (args.hasKey("distance_meters")) {
+                val d = args.dbl("distance_meters")
+                if (d != null && (!d.isFinite() || d < 0.0 || d > 1_000_000.0)) {
+                    return@ToolDefinition errResult("distance_meters must be between 0 and 1000000.")
+                }
+                d
+            } else newSet.distanceMeters,
+            rpe = if (args.hasKey("rpe")) {
+                val rpe = args.dbl("rpe")
+                if (rpe != null && (!rpe.isFinite() || rpe !in 1.0..10.0)) {
+                    return@ToolDefinition errResult("rpe must be between 1.0 and 10.0.")
+                }
+                rpe
+            } else newSet.rpe,
+            rir = if (args.hasKey("rir")) {
+                val rir = args.int("rir")
+                if (rir != null && rir !in 0..10) {
+                    return@ToolDefinition errResult("rir must be between 0 and 10.")
+                }
+                rir
+            } else newSet.rir,
             setType = parseSetType(args.str("kind")) ?: newSet.setType,
             side = parseSide(args.str("side")) ?: newSet.side,
         )
@@ -198,7 +234,8 @@ private fun toolStartRest(deps: AiToolDeps): ToolDefinition = ToolDefinition(
         val active = deps.workoutRepo.getActiveSession()
             ?: return@ToolDefinition errResult("No active workout.")
         val settings = deps.settingsRepo.getSettings()
-        val duration = args.int("duration_seconds")?.takeIf { it > 0 } ?: settings.defaultRestSeconds
+        val duration = args.int("duration_seconds")?.takeIf { it > 0 }?.coerceIn(1, 36_000)
+            ?: settings.defaultRestSeconds.coerceIn(1, 36_000)
         deps.restTimerController.start(
             durationSeconds = duration,
             exerciseName = active.entries.firstOrNull()?.entry?.exerciseNameSnapshot.orEmpty(),

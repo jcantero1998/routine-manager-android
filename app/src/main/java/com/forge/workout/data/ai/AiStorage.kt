@@ -31,6 +31,7 @@ interface LocalBackupSnapshotStore {
     suspend fun create(jsonPayload: String): LocalBackupEntry
     suspend fun read(key: String): String?
     suspend fun delete(key: String): Boolean
+    suspend fun clearAll() {}
 }
 
 class InMemoryAiConfigStorage(
@@ -78,6 +79,10 @@ class InMemoryLocalBackupSnapshotStore(
     override suspend fun read(key: String): String? = map[key]?.second
 
     override suspend fun delete(key: String): Boolean = map.remove(key) != null
+
+    override suspend fun clearAll() {
+        map.clear()
+    }
 }
 
 class EncryptedAiConfigStorage(
@@ -221,6 +226,15 @@ class FileLocalBackupSnapshotStore(
         if (safeName.isEmpty()) return@withContext false
         val file = File(dir, "$safeName.json")
         file.exists() && file.delete()
+    }
+
+    override suspend fun clearAll() = withContext(Dispatchers.IO) {
+        if (!dir.exists()) return@withContext
+        dir.listFiles()?.forEach { file ->
+            if (file.isFile && file.name.startsWith("backup-") && file.name.endsWith(".json")) {
+                runCatching { file.delete() }
+            }
+        }
     }
 
     private companion object {

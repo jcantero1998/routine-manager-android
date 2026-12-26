@@ -125,7 +125,7 @@ private fun toolStartCountdown(deps: AiToolDeps): ToolDefinition = ToolDefinitio
         ),
     ),
     execute = { args ->
-        val dur = args.int("duration_seconds")?.takeIf { it > 0 }
+        val dur = args.int("duration_seconds")?.takeIf { it > 0 }?.coerceIn(1, 36_000)
         val cur = deps.timersController.uiState.value.countdown
         if (dur == null && cur.phase == CountdownPhase.PAUSED) {
             deps.timersController.resumeCountdown()
@@ -274,8 +274,8 @@ private fun toolLogBodyweight(deps: AiToolDeps): ToolDefinition = ToolDefinition
     ),
     execute = { args ->
         val weight = args.dbl("weight_kg")
-        if (weight == null || weight <= 0.0) {
-            return@ToolDefinition errResult("weight_kg must be a positive number.")
+        if (weight == null || !weight.isFinite() || weight !in 0.1..500.0) {
+            return@ToolDefinition errResult("weight_kg must be between 0.1 and 500.0.")
         }
         val takenAt = args.str("taken_at_iso")?.let { raw ->
             runCatching { Instant.parse(raw).toEpochMilli() }.getOrNull()

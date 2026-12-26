@@ -2,6 +2,7 @@ package com.forge.workout.service
 
 import android.content.Context
 import android.util.Log
+import androidx.core.net.toUri
 import com.forge.workout.data.preferences.SettingsRepository
 import com.forge.workout.data.repository.WorkoutRepository
 import com.forge.workout.domain.workout.ActiveWorkoutFocusStore
@@ -118,6 +119,18 @@ class WearWorkoutSyncBridge(
             if (sent) anySent = true
         }
         return if (anySent) WearOpenResult.OPENED else WearOpenResult.FAILED
+    }
+
+    suspend fun clearSnapshot() {
+        pushMutex.withLock {
+            runCatching {
+                val uri = "wear://*${WearProtocolPaths.WORKOUT_STATE_DATA_PATH}".toUri()
+                dataClient.deleteDataItems(uri).await()
+            }.onFailure { err ->
+                Log.d("WearWorkoutSyncBridge", "Wear DataItem delete skipped/failed: ${err.message}")
+            }
+            lastPushedComparable = null
+        }
     }
 
     private suspend fun pushSnapshot(snapshot: WearWorkoutSnapshot, force: Boolean) {

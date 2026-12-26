@@ -22,12 +22,23 @@ sealed interface AcceptInvitationUiState {
     data class Failed(val message: UiText) : AcceptInvitationUiState
 }
 
-class AcceptInvitationViewModel(
-    private val container: AppContainer,
+class AcceptInvitationViewModel internal constructor(
+    val authState: StateFlow<AuthState>,
+    private val acceptInvitationFn: suspend (String) -> AcceptInvitationResult,
     initialRawToken: String?,
+    private val autoSubmit: Boolean = false,
 ) : ViewModel() {
 
-    val authState: StateFlow<AuthState> = container.authManager.authState
+    constructor(
+        container: AppContainer,
+        initialRawToken: String?,
+        autoSubmit: Boolean = false,
+    ) : this(
+        authState = container.authManager.authState,
+        acceptInvitationFn = { token -> container.coachingApi.acceptInvitation(token) },
+        initialRawToken = initialRawToken,
+        autoSubmit = autoSubmit,
+    )
 
     private val _tokenInput = MutableStateFlow(
         initialRawToken?.let { InviteTokenParser.extractToken(it) ?: it.trim() }.orEmpty(),
@@ -60,7 +71,7 @@ class AcceptInvitationViewModel(
                             _uiState.value = AcceptInvitationUiState.Idle
                         }
                         val token = InviteTokenParser.extractToken(_tokenInput.value)
-                        if (!autoSubmitted && token != null && !initialRawToken.isNullOrBlank()) {
+                        if (!autoSubmitted && autoSubmit && token != null && !initialRawToken.isNullOrBlank()) {
                             autoSubmitted = true
                             redeem(token)
                         }
@@ -99,7 +110,7 @@ class AcceptInvitationViewModel(
         viewModelScope.launch {
             _uiState.value = AcceptInvitationUiState.Loading
             try {
-                val res = container.coachingApi.acceptInvitation(token)
+                val res = acceptInvitationFn(token)
                 _uiState.value = AcceptInvitationUiState.Accepted(res)
             } catch (t: Throwable) {
                 _uiState.value = AcceptInvitationUiState.Failed(t.toCoachingUiText())
@@ -111,11 +122,12 @@ class AcceptInvitationViewModel(
         fun factory(
             container: AppContainer,
             initialRawToken: String?,
+            autoSubmit: Boolean = false,
         ): ViewModelProvider.Factory =
             object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")
                 override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                    return AcceptInvitationViewModel(container, initialRawToken) as T
+                    return AcceptInvitationViewModel(container, initialRawToken, autoSubmit) as T
                 }
             }
     }
