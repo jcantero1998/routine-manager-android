@@ -918,6 +918,7 @@
     <string name="rest_panel_rest_over">Tiempo superado</string>
     <string name="rest_panel_resting">Descansando</string>
     <string name="rest_panel_skip_desc">Saltar descanso</string>
+    <string name="rest_panel_dismiss_done_desc">Cerrar descanso terminado</string>
     <string name="rest_panel_expand_desc">Ampliar descanso</string>
     <string name="rest_panel_complete_badge">DESCANSO COMPLETADO</string>
     <string name="rest_panel_paused_badge">DESCANSO EN PAUSA</string>

@@ -918,6 +918,7 @@
     <string name="rest_panel_rest_over">Rest Over</string>
     <string name="rest_panel_resting">Resting</string>
     <string name="rest_panel_skip_desc">Skip rest</string>
+    <string name="rest_panel_dismiss_done_desc">Dismiss completed rest</string>
     <string name="rest_panel_expand_desc">Expand rest</string>
     <string name="rest_panel_complete_badge">REST COMPLETE</string>
     <string name="rest_panel_paused_badge">REST PAUSED</string>

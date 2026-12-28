@@ -21,15 +21,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -44,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
 import kotlinx.coroutines.delay
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -67,8 +67,9 @@ import kotlin.math.ceil
 
 /**
  * Minimal, borderless rest bar docked directly above the main workout CTA.
- * Collapsed by default to show only progress, label, and countdown; tapping expands it
- * to reveal −15 / Pause / +15 / Skip controls.
+ * Includes a 1-tap circular dismiss button on the header right (close while running, green check
+ * when complete) and a Material 3 drag handle pill at the bottom; tapping anywhere else on the
+ * card expands/collapses the −15 / Pause / +15 / Edit controls.
  */
 @Suppress("UNUSED_PARAMETER")
 @Composable
@@ -148,10 +149,20 @@ fun DockedRestTimerPanel(
         border = null,
         shadowElevation = 0.dp,
     ) {
+        val toggleLabel = stringResource(
+            if (showExpanded) R.string.rest_panel_minimize_desc else R.string.rest_panel_expand_desc,
+        )
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .animateContentSize(),
+                .animateContentSize()
+                .clickable(
+                    enabled = !imeVisible,
+                    role = Role.Button,
+                    onClickLabel = toggleLabel,
+                ) {
+                    onToggleCollapsed(!isCollapsed)
+                },
         ) {
             ForgeTooltipBox(
                 tooltip = stringResource(R.string.tooltip_rest_bar),
@@ -160,40 +171,59 @@ fun DockedRestTimerPanel(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable(enabled = !imeVisible, role = Role.Button) {
-                            onToggleCollapsed(!isCollapsed)
-                        }
-                        .padding(horizontal = 16.dp, vertical = if (imeVisible) 8.dp else 12.dp),
-                ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = if (imeVisible) 36.dp else 38.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                        .padding(
+                            start = 16.dp,
+                            end = 16.dp,
+                            top = if (imeVisible) 8.dp else 12.dp,
+                            bottom = if (imeVisible) 8.dp else 4.dp,
+                        ),
                 ) {
                     Row(
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = if (imeVisible) 36.dp else 38.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Timer,
-                            contentDescription = null,
-                            tint = tone,
-                            modifier = Modifier.size(16.dp),
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = title,
-                            style = MaterialTheme.typography.labelLarge,
-                            color = tone,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                        )
-                    }
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Timer,
+                                contentDescription = null,
+                                tint = tone,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = title,
+                                style = MaterialTheme.typography.labelLarge,
+                                color = tone,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                            )
+                        }
 
-                    if (showExpanded && onSetRemainingSeconds != null) {
-                        ForgeTooltipBox(tooltip = stringResource(R.string.rest_panel_edit_time_desc)) {
+                        if (showExpanded && onSetRemainingSeconds != null) {
+                            ForgeTooltipBox(tooltip = stringResource(R.string.rest_panel_edit_time_desc)) {
+                                Text(
+                                    text = timeText,
+                                    style = ForgeNumericStyles.countdownHero.copy(
+                                        fontSize = if (imeVisible) 22.sp else 30.sp,
+                                        lineHeight = if (imeVisible) 26.sp else 34.sp,
+                                        letterSpacing = (-0.6).sp,
+                                    ),
+                                    color = if (expired) c.success else c.inkPrimary,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .clickable { showCustomRestDialog = true }
+                                        .padding(horizontal = 4.dp),
+                                )
+                            }
+                        } else {
                             Text(
                                 text = timeText,
                                 style = ForgeNumericStyles.countdownHero.copy(
@@ -204,59 +234,39 @@ fun DockedRestTimerPanel(
                                 color = if (expired) c.success else c.inkPrimary,
                                 maxLines = 1,
                                 softWrap = false,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .clickable { showCustomRestDialog = true }
-                                    .padding(horizontal = 4.dp),
                             )
                         }
-                    } else {
-                        Text(
-                            text = timeText,
-                            style = ForgeNumericStyles.countdownHero.copy(
-                                fontSize = if (imeVisible) 22.sp else 30.sp,
-                                lineHeight = if (imeVisible) 26.sp else 34.sp,
-                                letterSpacing = (-0.6).sp,
-                            ),
-                            color = if (expired) c.success else c.inkPrimary,
-                            maxLines = 1,
-                            softWrap = false,
+
+                        Spacer(Modifier.width(10.dp))
+                        RestDismissButton(
+                            expired = expired,
+                            onClick = {
+                                tapHaptic()
+                                onSkip()
+                            },
                         )
                     }
 
                     if (!imeVisible) {
-                        Spacer(Modifier.width(8.dp))
-                        Icon(
-                            imageVector = if (showExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                            contentDescription = stringResource(
-                                if (showExpanded) R.string.rest_panel_minimize_desc else R.string.rest_panel_expand_desc,
-                            ),
-                            tint = c.inkMuted,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-                }
-
-                if (!imeVisible) {
-                    Spacer(Modifier.height(10.dp))
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(3.dp)
-                            .clip(RoundedCornerShape(percent = 50))
-                            .background(c.hairline),
-                    ) {
-                        val fillFraction = animatedFraction.coerceIn(0f, 1f)
-                        if (fillFraction > 0f) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxHeight()
-                                    .fillMaxWidth(fillFraction)
-                                    .clip(RoundedCornerShape(percent = 50))
-                                    .background(tone),
-                            )
+                        Spacer(Modifier.height(10.dp))
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(3.dp)
+                                .clip(RoundedCornerShape(percent = 50))
+                                .background(c.hairline),
+                        ) {
+                            val fillFraction = animatedFraction.coerceIn(0f, 1f)
+                            if (fillFraction > 0f) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxHeight()
+                                        .fillMaxWidth(fillFraction)
+                                        .clip(RoundedCornerShape(percent = 50))
+                                        .background(tone),
+                                )
+                            }
                         }
-                    }
                     }
                 }
             }
@@ -264,12 +274,12 @@ fun DockedRestTimerPanel(
             if (showExpanded) {
                 HorizontalDivider(
                     color = c.hairline,
-                    modifier = Modifier.padding(horizontal = 16.dp),
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                 )
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                        .padding(horizontal = 12.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceEvenly,
                 ) {
@@ -335,15 +345,24 @@ fun DockedRestTimerPanel(
                             )
                         }
                     }
-                    ForgeTooltipBox(tooltip = stringResource(R.string.rest_panel_skip_desc)) {
-                        SkipRestButton(
-                            expired = expired,
-                            onClick = {
-                                tapHaptic()
-                                onSkip()
-                            },
-                        )
-                    }
+                }
+            }
+
+            if (!imeVisible) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 6.dp, bottom = 6.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .width(32.dp)
+                            .height(4.dp)
+                            .clip(RoundedCornerShape(percent = 50))
+                            .background(c.inkMuted.copy(alpha = 0.4f))
+                            .testTag("rest_timer_drag_handle"),
+                    )
                 }
             }
         }
@@ -372,27 +391,33 @@ fun DockedRestTimerPanel(
 }
 
 @Composable
-private fun SkipRestButton(
+private fun RestDismissButton(
     expired: Boolean,
     onClick: () -> Unit,
 ) {
     val c = ForgeThemeTokens.colors
-    Box(
-        modifier = Modifier
-            .heightIn(min = 44.dp)
-            .clip(RoundedCornerShape(percent = 50))
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = stringResource(R.string.common_skip),
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.SemiBold,
-            color = if (expired) c.success else c.accent,
-            maxLines = 1,
-            softWrap = false,
-        )
+    val desc = stringResource(
+        if (expired) R.string.rest_panel_dismiss_done_desc else R.string.rest_panel_skip_desc,
+    )
+    val bgColor = if (expired) c.successTint else c.hairline.copy(alpha = 0.75f)
+    val iconTint = if (expired) c.success else c.inkSecondary
+    ForgeTooltipBox(tooltip = desc) {
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .clip(CircleShape)
+                .background(bgColor)
+                .clickable(role = Role.Button, onClick = onClick)
+                .semantics { contentDescription = desc },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = if (expired) Icons.Default.Check else Icons.Default.Close,
+                contentDescription = null,
+                tint = iconTint,
+                modifier = Modifier.size(16.dp),
+            )
+        }
     }
 }
 
