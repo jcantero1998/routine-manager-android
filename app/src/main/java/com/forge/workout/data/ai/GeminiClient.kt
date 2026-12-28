@@ -37,6 +37,7 @@ class OkHttpGeminiClient(
     private val httpClient: OkHttpClient,
     rawHostedBaseUrl: String,
     rawDirectBaseUrl: String = GEMINI_BASE_URL,
+    private val hostedAccessTokenProvider: suspend (forceRefresh: Boolean) -> String? = { null },
     private val delayFn: suspend (Long) -> Unit = { delay(it) },
     private val randomFn: () -> Double = { Math.random() },
 ) : AiChatClient {
@@ -92,16 +93,33 @@ class OkHttpGeminiClient(
     }
 
     private suspend fun runDirectOnce(url: String, payload: String, apiKey: String): GeminiTurn {
-        val raw = postJson(url, payload, apiKeyHeader = apiKey)
+        val raw = postJson(url, payload, apiKeyHeader = apiKey, bearerToken = null)
         return parseDirectResponse(raw)
     }
 
     private suspend fun runHostedOnce(url: String, payload: String): GeminiTurn {
-        val raw = postJson(url, payload, apiKeyHeader = null)
+        val initialToken = runCatching { hostedAccessTokenProvider(false) }
+            .getOrNull()
+            ?.takeIf { it.isNotBlank() }
+        val raw = try {
+            postJson(url, payload, apiKeyHeader = null, bearerToken = initialToken)
+        } catch (e: AiClientException) {
+            if (e.statusCode != 401 || initialToken == null) throw e
+            val refreshed = runCatching { hostedAccessTokenProvider(true) }
+                .getOrNull()
+                ?.takeIf { it.isNotBlank() && it != initialToken }
+                ?: throw e
+            postJson(url, payload, apiKeyHeader = null, bearerToken = refreshed)
+        }
         return parseHostedResponse(raw)
     }
 
-    private suspend fun postJson(url: String, payload: String, apiKeyHeader: String?): String {
+    private suspend fun postJson(
+        url: String,
+        payload: String,
+        apiKeyHeader: String?,
+        bearerToken: String? = null,
+    ): String {
         val builder = Request.Builder()
             .url(url)
             .post(payload.toRequestBody(jsonMediaType))
@@ -109,6 +127,9 @@ class OkHttpGeminiClient(
             .header("Accept", "application/json")
         if (!apiKeyHeader.isNullOrBlank()) {
             builder.header("x-goog-api-key", apiKeyHeader)
+        }
+        if (!bearerToken.isNullOrBlank()) {
+            builder.header("Authorization", "Bearer $bearerToken")
         }
         val request = builder.build()
 

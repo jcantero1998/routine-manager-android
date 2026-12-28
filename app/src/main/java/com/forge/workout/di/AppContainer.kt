@@ -574,6 +574,9 @@ class AppContainer(context: Context) {
         OkHttpGeminiClient(
             httpClient = aiOkHttpClient,
             rawHostedBaseUrl = BuildConfig.AI_CHAT_BASE_URL,
+            hostedAccessTokenProvider = { forceRefresh ->
+                authManager.getValidAccessToken(forceRefresh = forceRefresh)
+            },
         )
     }
 

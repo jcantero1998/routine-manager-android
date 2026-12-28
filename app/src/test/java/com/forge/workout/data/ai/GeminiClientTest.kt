@@ -274,4 +274,63 @@ class GeminiClientTest {
         val proGenConfig = proBody["generationConfig"]!!.jsonObject
         assertTrue(!proGenConfig.containsKey("thinkingConfig"))
     }
+
+    @Test
+    fun `hosted proxy sends bearer token, refreshes once on 401, and never leaks JWT to direct endpoint`() = runTest {
+        val refreshCalls = mutableListOf<Boolean>()
+        val base = server.url("").toString().trimEnd('/')
+        val ok = OkHttpClient.Builder()
+            .connectTimeout(5, TimeUnit.SECONDS)
+            .readTimeout(5, TimeUnit.SECONDS)
+            .build()
+        val authClient = OkHttpGeminiClient(
+            httpClient = ok,
+            rawHostedBaseUrl = base,
+            rawDirectBaseUrl = base,
+            hostedAccessTokenProvider = { forceRefresh ->
+                refreshCalls += forceRefresh
+                if (forceRefresh) "refreshed-jwt" else "initial-jwt"
+            },
+            delayFn = {},
+            randomFn = { 0.0 },
+        )
+
+        server.enqueue(MockResponse().setResponseCode(401).setBody("""{"error":{"message":"expired"}}"""))
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"text":"ok after refresh","functionCalls":[]}"""))
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(200)
+                .setBody("""{"candidates":[{"content":{"role":"model","parts":[{"text":"direct ok"}]}}]}"""),
+        )
+
+        val hostedTurn = authClient.generateContent(
+            config = AiConfig(apiKey = ""),
+            history = listOf(UserMessage("u1", "hi", 1L)),
+            systemInstruction = "sys",
+            tools = emptyList(),
+        )
+        assertEquals("ok after refresh", hostedTurn.text)
+        assertEquals(listOf(false, true), refreshCalls)
+
+        val firstHosted = server.takeRequest()
+        assertEquals("Bearer initial-jwt", firstHosted.getHeader("Authorization"))
+        assertEquals(null, firstHosted.getHeader("x-goog-api-key"))
+
+        val secondHosted = server.takeRequest()
+        assertEquals("Bearer refreshed-jwt", secondHosted.getHeader("Authorization"))
+        assertEquals(null, secondHosted.getHeader("x-goog-api-key"))
+
+        val directTurn = authClient.generateContent(
+            config = AiConfig(apiKey = "AIzaDirectKey", model = "gemini-2.5-flash"),
+            history = listOf(UserMessage("u2", "hi", 2L)),
+            systemInstruction = "sys",
+            tools = emptyList(),
+        )
+        assertEquals("direct ok", directTurn.text)
+        assertEquals(listOf(false, true), refreshCalls)
+
+        val directReq = server.takeRequest()
+        assertEquals("AIzaDirectKey", directReq.getHeader("x-goog-api-key"))
+        assertEquals(null, directReq.getHeader("Authorization"))
+    }
 }
