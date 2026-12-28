@@ -17,7 +17,7 @@ Authoritative guide for autonomous AI agents and contributors working in this mu
 
 Canonical versions live in [gradle/libs.versions.toml](gradle/libs.versions.toml) and [gradle/wrapper/gradle-wrapper.properties](gradle/wrapper/gradle-wrapper.properties). Current snapshot:
 
-- **Build**: Gradle `9.9.3`, AGP `9.5.3`, Kotlin `2.5.0`, KSP `2.3.15`, Java/JVM bytecode target `17`
+- **Build**: Gradle `9.9.4`, AGP `9.5.3`, Kotlin `2.5.0`, KSP `2.3.16`, Java/JVM bytecode target `17`
 - **Phone UI**: Jetpack Compose BOM `2026.12.00`, Material 3, Navigation Compose `2.10.2`, Coil `2.7.0`
 - **Persistence & Network**: Room `2.8.5` (`exportSchema = true`), DataStore `1.3.0`, Kotlinx Serialization `1.13.0`, OkHttp `5.5.1`, AndroidX Browser `1.10.0`
 - **Wear OS**: Wear Compose `1.5.0`, Wear Ongoing `1.1.1`, Play Services Wearable `20.0.1`
