@@ -1,7 +1,6 @@
 package com.forge.workout.wear
 
 import android.Manifest
-import android.annotation.SuppressLint
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -16,9 +15,6 @@ import com.forge.workout.wear.ui.WearWorkoutScreen
 
 class WearMainActivity : ComponentActivity() {
 
-    // WearMainActivity extends ComponentActivity (not FragmentActivity), so the transitive
-    // androidx.fragment:1.1.0 pulled by play-services-basement does not affect this launcher.
-    @SuppressLint("InvalidFragmentVersionForActivityResult")
     private val requestNotificationsLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             if (granted) {

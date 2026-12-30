@@ -124,6 +124,12 @@ kotlin {
 }
 
 dependencies {
+    constraints {
+        implementation(libs.androidx.fragment) {
+            because("Upgrade transitive androidx.fragment:1.1.0 pulled by play-services-basement")
+        }
+    }
+
     implementation(project(":wear-protocol"))
     implementation(libs.play.services.wearable)
     implementation(libs.kotlinx.coroutines.play.services)
