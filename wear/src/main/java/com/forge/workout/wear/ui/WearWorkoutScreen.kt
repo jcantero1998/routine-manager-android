@@ -56,6 +56,8 @@ import com.forge.workout.wear.data.WearConnectionState
 import com.forge.workout.wear.data.WearHaptics
 import com.forge.workout.wear.data.WearRestAlertScheduler
 import com.forge.workout.wear.data.WearRestAlertTracker
+import com.forge.workout.wear.data.WearRestSoundOverride
+import com.forge.workout.wear.data.WearRestSoundPolicy
 import com.forge.workout.wear.protocol.WearCommand
 import com.forge.workout.wear.protocol.WearWorkoutSnapshot
 import kotlinx.coroutines.Dispatchers
@@ -68,14 +70,20 @@ fun WearWorkoutScreen(
     snapshot: WearWorkoutSnapshot,
     clockAnchor: WearClockAnchor?,
     connectionState: WearConnectionState,
+    restSoundOverride: WearRestSoundOverride,
     haptics: WearHaptics,
     alertPlayer: WearAlertPlayer,
+    onToggleRestSound: () -> Unit,
     onSendCommand: (WearCommand) -> Unit,
     onRequestSync: () -> Unit,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val strings = remember(snapshot.languageCode) { WearUiStrings.forLanguage(snapshot.languageCode) }
+    val effectiveRestSoundEnabled = WearRestSoundPolicy.effectiveSoundEnabled(
+        phoneSoundEnabled = snapshot.soundEnabled,
+        override = restSoundOverride,
+    )
 
     val view = LocalView.current
     DisposableEffect(snapshot.hasActiveSession) {
@@ -91,7 +99,7 @@ fun WearWorkoutScreen(
         snapshot.rest.isActive,
         snapshot.rest.isPaused,
         snapshot.rest.targetEndsAtEpochMs,
-        snapshot.soundEnabled,
+        effectiveRestSoundEnabled,
         snapshot.vibrationEnabled,
         clockAnchor,
     ) {
@@ -114,7 +122,7 @@ fun WearWorkoutScreen(
                         if (claimed) {
                             WearRestAlertScheduler.cancelAlarm(context)
                             alertPlayer.playRestComplete(
-                                soundEnabled = snapshot.soundEnabled,
+                                soundEnabled = effectiveRestSoundEnabled,
                                 vibrationEnabled = snapshot.vibrationEnabled,
                             )
                         }
@@ -143,6 +151,11 @@ fun WearWorkoutScreen(
                 IdleWatchScreen(
                     strings = strings,
                     connectionState = connectionState,
+                    restSoundEnabled = effectiveRestSoundEnabled,
+                    onToggleRestSound = {
+                        haptics.tap(enabled = snapshot.vibrationEnabled)
+                        onToggleRestSound()
+                    },
                     onRefresh = {
                         haptics.tap(enabled = snapshot.vibrationEnabled)
                         onRequestSync()
@@ -162,6 +175,8 @@ fun WearWorkoutScreen(
                             clockAnchor = clockAnchor,
                             strings = strings,
                             haptics = haptics,
+                            restSoundEnabled = effectiveRestSoundEnabled,
+                            onToggleRestSound = onToggleRestSound,
                             onSendCommand = onSendCommand,
                         )
                         1 -> QuickAdjustWatchPage(
@@ -179,6 +194,11 @@ fun WearWorkoutScreen(
                             snapshot = snapshot,
                             strings = strings,
                             isPageActive = pagerState.currentPage == 2,
+                            restSoundEnabled = effectiveRestSoundEnabled,
+                            onToggleRestSound = {
+                                haptics.tap(enabled = snapshot.vibrationEnabled)
+                                onToggleRestSound()
+                            },
                             onSelectEntry = { idx ->
                                 haptics.tap(enabled = snapshot.vibrationEnabled)
                                 onSendCommand(WearCommand(type = WearCommand.Type.SELECT_EXERCISE, entryIndex = idx))
@@ -228,6 +248,8 @@ private fun MainWorkoutWatchPage(
     clockAnchor: WearClockAnchor?,
     strings: WearUiStrings,
     haptics: WearHaptics,
+    restSoundEnabled: Boolean,
+    onToggleRestSound: () -> Unit,
     onSendCommand: (WearCommand) -> Unit,
 ) {
     val p = LocalWearPalette.current
@@ -239,6 +261,8 @@ private fun MainWorkoutWatchPage(
             clockAnchor = clockAnchor,
             strings = strings,
             haptics = haptics,
+            restSoundEnabled = restSoundEnabled,
+            onToggleRestSound = onToggleRestSound,
             onSendCommand = onSendCommand,
         )
         return
@@ -289,6 +313,11 @@ private fun MainWorkoutWatchPage(
         IdleWatchScreen(
             strings = strings,
             connectionState = WearConnectionState.CONNECTED,
+            restSoundEnabled = restSoundEnabled,
+            onToggleRestSound = {
+                haptics.tap(enabled = snapshot.vibrationEnabled)
+                onToggleRestSound()
+            },
             onRefresh = { onSendCommand(WearCommand(type = WearCommand.Type.REQUEST_SYNC)) },
         )
         return

@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.VolumeOff
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.CloudOff
@@ -31,6 +33,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.wear.compose.material3.Icon
@@ -41,6 +44,8 @@ import com.forge.workout.wear.data.WearConnectionState
 internal fun IdleWatchScreen(
     strings: WearUiStrings,
     connectionState: WearConnectionState,
+    restSoundEnabled: Boolean,
+    onToggleRestSound: () -> Unit,
     onRefresh: () -> Unit,
 ) {
     val p = LocalWearPalette.current
@@ -86,28 +91,79 @@ internal fun IdleWatchScreen(
         )
         Spacer(Modifier.height(14.dp))
         Row(
-            modifier = Modifier
-                .clip(CircleShape)
-                .background(p.surfaceElevated)
-                .border(1.dp, p.border, CircleShape)
-                .clickable(role = Role.Button, onClick = onRefresh)
-                .padding(horizontal = 16.dp, vertical = 9.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Icon(
-                imageVector = Icons.Rounded.Refresh,
-                contentDescription = null,
-                tint = p.inkPrimary,
-                modifier = Modifier.size(16.dp),
-            )
-            Text(
-                text = strings.refresh,
-                color = p.inkPrimary,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
+            Row(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(p.surfaceElevated)
+                    .border(1.dp, p.border, CircleShape)
+                    .clickable(role = Role.Button, onClick = onRefresh)
+                    .padding(horizontal = 16.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Refresh,
+                    contentDescription = null,
+                    tint = p.inkPrimary,
+                    modifier = Modifier.size(16.dp),
+                )
+                Text(
+                    text = strings.refresh,
+                    color = p.inkPrimary,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+            RestSoundToggleButton(
+                soundEnabled = restSoundEnabled,
+                contentDescription = if (restSoundEnabled) {
+                    strings.muteRestBeepDesc
+                } else {
+                    strings.unmuteRestBeepDesc
+                },
+                onClick = onToggleRestSound,
             )
         }
+    }
+}
+
+@Composable
+internal fun RestSoundToggleButton(
+    soundEnabled: Boolean,
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    size: Dp = 36.dp,
+    iconSize: Dp = 17.dp,
+) {
+    val p = LocalWearPalette.current
+    Box(
+        modifier = modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(if (soundEnabled) p.surfaceElevated else p.surface)
+            .border(
+                1.dp,
+                if (soundEnabled) p.border else p.border.copy(alpha = 0.65f),
+                CircleShape,
+            )
+            .semantics { this.contentDescription = contentDescription }
+            .clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = if (soundEnabled) {
+                Icons.AutoMirrored.Rounded.VolumeUp
+            } else {
+                Icons.AutoMirrored.Rounded.VolumeOff
+            },
+            contentDescription = null,
+            tint = if (soundEnabled) p.inkPrimary else p.inkSecondary,
+            modifier = Modifier.size(iconSize),
+        )
     }
 }
 

@@ -44,13 +44,18 @@ class WearMainActivity : ComponentActivity() {
             val snapshot by app.repository.snapshot.collectAsStateWithLifecycle()
             val clockAnchor by app.repository.clockAnchor.collectAsStateWithLifecycle()
             val connectionState by app.repository.connectionState.collectAsStateWithLifecycle()
+            val restSoundOverride by app.alertPreferences.restSoundOverride.collectAsStateWithLifecycle()
 
             WearWorkoutScreen(
                 snapshot = snapshot,
                 clockAnchor = clockAnchor,
                 connectionState = connectionState,
+                restSoundOverride = restSoundOverride,
                 haptics = app.haptics,
                 alertPlayer = app.alertPlayer,
+                onToggleRestSound = {
+                    app.alertPreferences.toggleRestSound(app.repository.snapshot.value.soundEnabled)
+                },
                 onSendCommand = app.repository::sendCommand,
                 onRequestSync = { app.repository.requestSync(force = true) },
             )

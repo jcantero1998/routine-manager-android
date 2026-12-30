@@ -28,6 +28,11 @@ class WearStringsTest {
             assertTrue(s.nextExerciseDesc.isNotBlank())
             assertTrue(s.decreaseLabel("WEIGHT").isNotBlank())
             assertTrue(s.increaseLabel("REPS").isNotBlank())
+            assertTrue(s.restBeepLabel.isNotBlank())
+            assertTrue(s.restBeepOn.isNotBlank())
+            assertTrue(s.restBeepMuted.isNotBlank())
+            assertTrue(s.muteRestBeepDesc.isNotBlank())
+            assertTrue(s.unmuteRestBeepDesc.isNotBlank())
         }
     }
 }

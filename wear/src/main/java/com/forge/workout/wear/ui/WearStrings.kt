@@ -44,6 +44,11 @@ data class WearUiStrings(
     val nextExerciseDesc: String,
     val decreaseLabel: (String) -> String,
     val increaseLabel: (String) -> String,
+    val restBeepLabel: String,
+    val restBeepOn: String,
+    val restBeepMuted: String,
+    val muteRestBeepDesc: String,
+    val unmuteRestBeepDesc: String,
 ) {
     companion object {
         fun forLanguage(languageCode: String): WearUiStrings {
@@ -97,6 +102,11 @@ data class WearUiStrings(
             nextExerciseDesc = "Siguiente ejercicio",
             decreaseLabel = { metric -> "Disminuir $metric" },
             increaseLabel = { metric -> "Aumentar $metric" },
+            restBeepLabel = "Pitido descanso",
+            restBeepOn = "Activado",
+            restBeepMuted = "Silenciado",
+            muteRestBeepDesc = "Silenciar pitido de descanso",
+            unmuteRestBeepDesc = "Activar pitido de descanso",
         )
 
         private val EN = WearUiStrings(
@@ -141,6 +151,11 @@ data class WearUiStrings(
             nextExerciseDesc = "Next exercise",
             decreaseLabel = { metric -> "Decrease $metric" },
             increaseLabel = { metric -> "Increase $metric" },
+            restBeepLabel = "Rest beep",
+            restBeepOn = "On",
+            restBeepMuted = "Muted",
+            muteRestBeepDesc = "Mute rest beep",
+            unmuteRestBeepDesc = "Unmute rest beep",
         )
     }
 }

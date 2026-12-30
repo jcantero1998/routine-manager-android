@@ -46,7 +46,14 @@ class WearRestAlertReceiver : BroadcastReceiver() {
             return
         }
 
-        val soundEnabled = intent.getBooleanExtra(EXTRA_SOUND_ENABLED, true)
+        val phoneSoundEnabled = if (currentSnapshot != null && currentSnapshot.updatedAtEpochMs > 0L) {
+            currentSnapshot.soundEnabled
+        } else {
+            intent.getBooleanExtra(EXTRA_SOUND_ENABLED, true)
+        }
+        val soundOverride = wearApp?.alertPreferences?.restSoundOverride?.value
+            ?: WearAlertPreferences.readRestSoundOverride(appCtx)
+        val soundEnabled = WearRestSoundPolicy.effectiveSoundEnabled(phoneSoundEnabled, soundOverride)
         val vibrationEnabled = intent.getBooleanExtra(EXTRA_VIBRATION_ENABLED, true)
         val exerciseName = intent.getStringExtra(EXTRA_EXERCISE_NAME).orEmpty()
         val langCode = intent.getStringExtra(EXTRA_LANG_CODE).orEmpty()

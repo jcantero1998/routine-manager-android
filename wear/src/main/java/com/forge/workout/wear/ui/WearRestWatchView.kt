@@ -51,6 +51,8 @@ internal fun RestWatchView(
     clockAnchor: WearClockAnchor?,
     strings: WearUiStrings,
     haptics: WearHaptics,
+    restSoundEnabled: Boolean,
+    onToggleRestSound: () -> Unit,
     onSendCommand: (WearCommand) -> Unit,
 ) {
     val p = LocalWearPalette.current
@@ -269,29 +271,63 @@ internal fun RestWatchView(
             contentAlignment = Alignment.Center,
         ) {
             if (expired) {
-                Box(
-                    modifier = Modifier
-                        .size(42.dp)
-                        .clip(CircleShape)
-                        .background(p.success)
-                        .clickable(role = Role.Button) {
-                            haptics.tap(enabled = snapshot.vibrationEnabled)
-                            onSendCommand(WearCommand(type = WearCommand.Type.SKIP_REST))
-                        },
-                    contentAlignment = Alignment.Center,
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Check,
-                        contentDescription = strings.skipBtn,
-                        tint = p.onSuccess,
-                        modifier = Modifier.size(22.dp),
+                    RestSoundToggleButton(
+                        soundEnabled = restSoundEnabled,
+                        contentDescription = if (restSoundEnabled) {
+                            strings.muteRestBeepDesc
+                        } else {
+                            strings.unmuteRestBeepDesc
+                        },
+                        size = 38.dp,
+                        iconSize = 18.dp,
+                        onClick = {
+                            haptics.tap(enabled = snapshot.vibrationEnabled)
+                            onToggleRestSound()
+                        },
                     )
+                    Box(
+                        modifier = Modifier
+                            .size(42.dp)
+                            .clip(CircleShape)
+                            .background(p.success)
+                            .clickable(role = Role.Button) {
+                                haptics.tap(enabled = snapshot.vibrationEnabled)
+                                onSendCommand(WearCommand(type = WearCommand.Type.SKIP_REST))
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Check,
+                            contentDescription = strings.skipBtn,
+                            tint = p.onSuccess,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
                 }
             } else {
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    RestSoundToggleButton(
+                        soundEnabled = restSoundEnabled,
+                        contentDescription = if (restSoundEnabled) {
+                            strings.muteRestBeepDesc
+                        } else {
+                            strings.unmuteRestBeepDesc
+                        },
+                        size = 36.dp,
+                        iconSize = 17.dp,
+                        onClick = {
+                            haptics.tap(enabled = snapshot.vibrationEnabled)
+                            onToggleRestSound()
+                        },
+                    )
+
                     Box(
                         modifier = Modifier
                             .size(40.dp)
@@ -321,7 +357,7 @@ internal fun RestWatchView(
 
                     Box(
                         modifier = Modifier
-                            .size(40.dp)
+                            .size(36.dp)
                             .clip(CircleShape)
                             .background(p.surfaceElevated)
                             .border(1.dp, p.border, CircleShape)
@@ -335,7 +371,7 @@ internal fun RestWatchView(
                             imageVector = Icons.Rounded.Stop,
                             contentDescription = strings.skipBtn,
                             tint = p.inkPrimary,
-                            modifier = Modifier.size(18.dp),
+                            modifier = Modifier.size(17.dp),
                         )
                     }
                 }
