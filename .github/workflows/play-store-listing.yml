@@ -1,0 +1,77 @@
+name: Play Store Listing (ASO)
+
+on:
+  workflow_dispatch:
+    inputs:
+      languages:
+        description: 'Play Store locales (auto, or comma-separated e.g. es-ES,en-US)'
+        required: false
+        default: 'auto'
+        type: string
+      title_es:
+        description: 'Optional override for Spanish title (max 30 chars; blank uses listing.json)'
+        required: false
+        default: ''
+        type: string
+      title_en:
+        description: 'Optional override for English title (max 30 chars; blank uses listing.json)'
+        required: false
+        default: ''
+        type: string
+      dry_run:
+        description: 'Validate listing updates against Play API without committing changes'
+        required: false
+        default: false
+        type: boolean
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  update-listing:
+    name: Update Play Store Listing (ASO)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '20'
+
+      - name: Update Play Store listing titles
+        env:
+          SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          INPUT_LANGUAGES: ${{ inputs.languages }}
+          INPUT_TITLE_ES: ${{ inputs.title_es }}
+          INPUT_TITLE_EN: ${{ inputs.title_en }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SERVICE_ACCOUNT_JSON}" ]; then
+            echo "::error::Falta el secret PLAY_SERVICE_ACCOUNT_JSON."
+            exit 1
+          fi
+          ARGS=(
+            scripts/play-update-listing.mjs
+            --package com.routinemanager.app
+            --config store-assets/play-store/listing.json
+            --languages "${INPUT_LANGUAGES:-auto}"
+          )
+          if [ -n "${INPUT_TITLE_ES}" ]; then
+            ARGS+=(--title-es "${INPUT_TITLE_ES}")
+          fi
+          if [ -n "${INPUT_TITLE_EN}" ]; then
+            ARGS+=(--title-en "${INPUT_TITLE_EN}")
+          fi
+          if [ "${INPUT_DRY_RUN}" = "true" ]; then
+            ARGS+=(--dry-run)
+          fi
+          node "${ARGS[@]}"

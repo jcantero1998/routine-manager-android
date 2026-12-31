@@ -1,0 +1,14 @@
+{
+  "launcherName": {
+    "note": "Short name displayed under the phone and Wear OS app icons (AndroidManifest android:label -> @string/app_name and @string/wear_app_name).",
+    "default": "Routine Manager"
+  },
+  "locales": {
+    "es": {
+      "title": "Routine Manager: Rutinas Gym"
+    },
+    "en": {
+      "title": "Routine Manager: Gym Workout"
+    }
+  }
+}

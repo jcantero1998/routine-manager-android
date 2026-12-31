@@ -103,3 +103,27 @@ node scripts/play-upload-graphics.mjs \
   --assets-dir store-assets/play-store \
   --languages auto
 ```
+
+## Títulos ASO de la ficha (vs. nombre corto del icono)
+
+- **Nombre en el icono (móvil y Wear OS)**: se mantiene corto en `"Routine Manager"` (`@string/app_name` y `@string/wear_app_name` en `AndroidManifest.xml`).
+- **Título en Play Store (máx. 30 caracteres con palabra clave)**: definido en [`store-assets/play-store/listing.json`](listing.json):
+  - `es`: `Routine Manager: Rutinas Gym` (28/30)
+  - `en`: `Routine Manager: Gym Workout` (28/30)
+
+El workflow [`.github/workflows/play-store-listing.yml`](../../.github/workflows/play-store-listing.yml) y [`scripts/play-update-listing.mjs`](../../scripts/play-update-listing.mjs) actualizan el título mediante `PATCH` en la Android Publisher API v3 **preservando intactas** las descripciones corta/larga y el vídeo ya existentes en Play Console:
+
+```bash
+gh workflow run play-store-listing.yml --ref main -f languages=auto -f dry_run=true
+gh workflow run play-store-listing.yml --ref main -f languages=auto -f dry_run=false
+```
+
+En local:
+
+```bash
+node scripts/play-update-listing.mjs \
+  --package com.routinemanager.app \
+  --config store-assets/play-store/listing.json \
+  --languages auto \
+  --dry-run
+```

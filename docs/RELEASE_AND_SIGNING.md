@@ -86,6 +86,7 @@ El workflow `.github/workflows/release.yml`:
 - Se ejecuta en tags `v*` (compila y publica en `internal` y `wear:internal`) o manualmente mediante **Run workflow (`workflow_dispatch`)** con inputs `version_name`, `version_code`, `publish_to_play`, `track` (`internal`/`alpha`/`beta`/`production`), `dry_run` y `publish_wear` (por defecto `true`).
 - Ejecuta `testAll` antes de compilar y usa [`scripts/play-publish.mjs`](../scripts/play-publish.mjs) para subir los `.aab` de teléfono y Wear OS vía Google Play Android Publisher API v3 imprimiendo cualquier error real de la API.
 - Los gráficos de ficha de Play Store se generan y suben con [`.github/workflows/play-store-graphics.yml`](../.github/workflows/play-store-graphics.yml), [`scripts/generate-play-store-assets.py`](../scripts/generate-play-store-assets.py) y [`scripts/play-upload-graphics.mjs`](../scripts/play-upload-graphics.mjs).
+- Los títulos ASO (máx. 30 caracteres, manteniendo el nombre corto `"Routine Manager"` en el icono del móvil y Wear OS) se gestionan en [`store-assets/play-store/listing.json`](../store-assets/play-store/listing.json) y se actualizan preservando descripciones existentes con [`.github/workflows/play-store-listing.yml`](../.github/workflows/play-store-listing.yml) y [`scripts/play-update-listing.mjs`](../scripts/play-update-listing.mjs).
 
 ### Los 5 Secrets en GitHub
 
